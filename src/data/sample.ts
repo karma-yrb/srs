@@ -1,0 +1,125 @@
+import type {
+  BankTransfer,
+  CareBeneficiary,
+  CareExpense,
+  CpamReimbursement,
+  MutualReimbursement,
+} from '@/types/remboursement';
+import { reconcileCareExpense } from '@/domain/resteACharge';
+
+export const sampleBeneficiaries: CareBeneficiary[] = [
+  { id: 'ben-1', displayName: 'Vous' },
+  { id: 'ben-2', displayName: 'Ayant droit' },
+];
+
+export const sampleCareExpenses: CareExpense[] = [
+  {
+    id: 'care-1',
+    beneficiaryId: 'ben-1',
+    label: 'Consultation généraliste',
+    practitioner: 'Dr Dupont',
+    careDate: '2026-12-02',
+    amountPaidCents: 3000,
+  },
+  {
+    id: 'care-2',
+    beneficiaryId: 'ben-2',
+    label: 'Consultation ophtalmologue',
+    practitioner: 'Dr Martin',
+    careDate: '2026-11-18',
+    amountPaidCents: 6500,
+  },
+  {
+    id: 'care-3',
+    beneficiaryId: 'ben-1',
+    label: 'Pharmacie',
+    careDate: '2026-12-05',
+    amountPaidCents: 1840,
+  },
+];
+
+export const sampleCpamReimbursements: CpamReimbursement[] = [
+  {
+    id: 'cpam-1',
+    careExpenseId: 'care-1',
+    amountCents: 1670,
+    paymentDate: '2026-12-05',
+    status: 'recu',
+    reference: 'AM-2026-1205',
+  },
+  {
+    id: 'cpam-2',
+    careExpenseId: 'care-2',
+    amountCents: 1670,
+    paymentDate: '2026-11-22',
+    status: 'recu',
+    reference: 'AM-2026-1122',
+  },
+  {
+    id: 'cpam-3',
+    careExpenseId: 'care-3',
+    amountCents: 980,
+    status: 'attendu',
+  },
+];
+
+export const sampleMutualReimbursements: MutualReimbursement[] = [
+  {
+    id: 'mut-1',
+    careExpenseId: 'care-1',
+    insurerName: 'Mutuelle exemple',
+    amountCents: 1130,
+    paymentDate: '2026-12-07',
+    status: 'recu',
+    reference: 'MUT-7781',
+  },
+  {
+    id: 'mut-2',
+    careExpenseId: 'care-2',
+    insurerName: 'Mutuelle exemple',
+    amountCents: 3000,
+    status: 'attendu',
+  },
+];
+
+export const sampleBankTransfers: BankTransfer[] = [
+  {
+    id: 'bank-1',
+    receivedAt: '2026-12-05',
+    amountCents: 1670,
+    label: 'CPAM PARIS',
+    source: 'cpam',
+    linkedReimbursementIds: ['cpam-1'],
+  },
+  {
+    id: 'bank-2',
+    receivedAt: '2026-12-07',
+    amountCents: 1130,
+    label: 'MUTUELLE EXEMPLE',
+    source: 'mutuelle',
+    linkedReimbursementIds: ['mut-1'],
+  },
+  {
+    id: 'bank-3',
+    receivedAt: '2026-11-22',
+    amountCents: 1670,
+    label: 'CPAM PARIS',
+    source: 'cpam',
+    linkedReimbursementIds: ['cpam-2'],
+  },
+];
+
+export function buildSampleReconciliations() {
+  return sampleCareExpenses.map((careExpense) =>
+    reconcileCareExpense({
+      careExpense,
+      cpam: sampleCpamReimbursements.find(
+        (item) => item.careExpenseId === careExpense.id,
+      ),
+      mutual: sampleMutualReimbursements.find(
+        (item) => item.careExpenseId === careExpense.id,
+      ),
+      transfers: sampleBankTransfers,
+    }),
+  );
+}
