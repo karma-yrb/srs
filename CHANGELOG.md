@@ -8,6 +8,14 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `src/version.ts`.
 
+## [0.8.0] — 2026-12-15
+
+interrupteur Consultation/Pharmacie avant import.
+
+### Fonctionnalités
+
+- preuves: interrupteur Consultation/Pharmacie avant import
+
 ## [0.7.1] — 2026-12-15
 
 ignorer les lignes CPAM réglé au destinataire (tiers payant).
@@ -135,3 +143,4 @@ déploiement GitHub Pages.
 [0.6.2]: https://github.com/karma-yrb/srs/releases/tag/v0.6.2
 [0.7.0]: https://github.com/karma-yrb/srs/releases/tag/v0.7.0
 [0.7.1]: https://github.com/karma-yrb/srs/releases/tag/v0.7.1
+[0.8.0]: https://github.com/karma-yrb/srs/releases/tag/v0.8.0
