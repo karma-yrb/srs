@@ -4,11 +4,25 @@ import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
 import { careStatusLabel } from '@/domain/careStatus';
 import { centsToEuroLabel } from '@/domain/resteACharge';
+import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
-import { confirmDestructive } from '@/utils/confirmDestructive';
 
 export default function SoinsScreen() {
   const { careExpenses, beneficiaries, deleteCareExpense } = useProofStore();
+  const confirm = useConfirm();
+
+  function askDelete(careId: string, label: string) {
+    void confirm({
+      title: 'Supprimer ce soin ?',
+      message: `« ${label} » et ses remboursements liés seront retirés. Les preuves repasseront « à classer ».`,
+      tone: 'danger',
+      confirmLabel: 'Supprimer',
+    }).then((ok) => {
+      if (ok) {
+        deleteCareExpense(careId);
+      }
+    });
+  }
 
   return (
     <Screen
@@ -35,13 +49,7 @@ export default function SoinsScreen() {
                     params: { careId: care.id },
                   })
                 }
-                onDelete={() =>
-                  confirmDestructive(
-                    'Supprimer ce soin ?',
-                    `« ${care.label} » et ses remboursements liés seront retirés. Les preuves repasseront « à classer ».`,
-                    () => deleteCareExpense(care.id),
-                  )
-                }
+                onDelete={() => askDelete(care.id, care.label)}
               />
             }
           />

@@ -5,9 +5,9 @@ import { EditFormActions } from '@/components/EditFormActions';
 import { FieldEditor } from '@/components/FieldEditor';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import type { BankTransfer } from '@/types/remboursement';
-import { confirmDestructive } from '@/utils/confirmDestructive';
 import { centsToInput, euroInputToCents } from '@/utils/money';
 
 const SOURCE_OPTIONS: BankTransfer['source'][] = [
@@ -21,6 +21,7 @@ export default function EditerVirementScreen() {
   const { transferId } = useLocalSearchParams<{ transferId: string }>();
   const { bankTransfers, updateBankTransfer, deleteBankTransfer } =
     useProofStore();
+  const confirm = useConfirm();
 
   const transfer = useMemo(
     () => bankTransfers.find((item) => item.id === transferId),
@@ -58,14 +59,19 @@ export default function EditerVirementScreen() {
   }
 
   function remove() {
-    confirmDestructive(
-      'Supprimer ce virement ?',
-      'Le virement bancaire sera retiré. Les remboursements liés restent (seuls les liens sont perdus).',
-      () => {
-        deleteBankTransfer(transfer!.id);
-        router.replace('/(tabs)/virements');
-      },
-    );
+    void confirm({
+      title: 'Supprimer ce virement ?',
+      message:
+        'Le virement bancaire sera retiré. Les remboursements liés restent (seuls les liens sont perdus).',
+      tone: 'danger',
+      confirmLabel: 'Supprimer',
+    }).then((ok) => {
+      if (!ok) {
+        return;
+      }
+      deleteBankTransfer(transfer!.id);
+      router.replace('/(tabs)/virements');
+    });
   }
 
   return (

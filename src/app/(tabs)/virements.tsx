@@ -3,11 +3,25 @@ import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
 import { centsToEuroLabel } from '@/domain/resteACharge';
+import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
-import { confirmDestructive } from '@/utils/confirmDestructive';
 
 export default function VirementsScreen() {
   const { bankTransfers, deleteBankTransfer } = useProofStore();
+  const confirm = useConfirm();
+
+  function askDelete(transferId: string, label: string) {
+    void confirm({
+      title: 'Supprimer ce virement ?',
+      message: `« ${label} » sera retiré. Les remboursements restent.`,
+      tone: 'danger',
+      confirmLabel: 'Supprimer',
+    }).then((ok) => {
+      if (ok) {
+        deleteBankTransfer(transferId);
+      }
+    });
+  }
 
   return (
     <Screen
@@ -29,13 +43,7 @@ export default function VirementsScreen() {
                   params: { transferId: transfer.id },
                 })
               }
-              onDelete={() =>
-                confirmDestructive(
-                  'Supprimer ce virement ?',
-                  `« ${transfer.label} » sera retiré. Les remboursements restent.`,
-                  () => deleteBankTransfer(transfer.id),
-                )
-              }
+              onDelete={() => askDelete(transfer.id, transfer.label)}
             />
           }
         />

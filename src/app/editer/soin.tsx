@@ -6,9 +6,9 @@ import { FieldEditor } from '@/components/FieldEditor';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { careStatusLabel } from '@/domain/careStatus';
+import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import type { CareStatus } from '@/types/remboursement';
-import { confirmDestructive } from '@/utils/confirmDestructive';
 import { centsToInput, euroInputToCents } from '@/utils/money';
 
 const CARE_STATUSES: CareStatus[] = [
@@ -28,6 +28,7 @@ export default function EditerSoinScreen() {
     updateCareExpense,
     deleteCareExpense,
   } = useProofStore();
+  const confirm = useConfirm();
 
   const care = useMemo(
     () => careExpenses.find((item) => item.id === careId),
@@ -71,14 +72,19 @@ export default function EditerSoinScreen() {
   }
 
   function remove() {
-    confirmDestructive(
-      'Supprimer ce soin ?',
-      'Les remboursements CPAM/mutuelle liés seront aussi supprimés. Les preuves repasseront « à classer ». Les virements perdent ces liens.',
-      () => {
-        deleteCareExpense(care!.id);
-        router.replace('/(tabs)/soins');
-      },
-    );
+    void confirm({
+      title: 'Supprimer ce soin ?',
+      message:
+        'Les remboursements CPAM/mutuelle liés seront aussi supprimés. Les preuves repasseront « à classer ». Les virements perdent ces liens.',
+      tone: 'danger',
+      confirmLabel: 'Supprimer',
+    }).then((ok) => {
+      if (!ok) {
+        return;
+      }
+      deleteCareExpense(care!.id);
+      router.replace('/(tabs)/soins');
+    });
   }
 
   return (

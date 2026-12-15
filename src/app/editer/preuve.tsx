@@ -15,12 +15,13 @@ import {
   PROOF_TYPES,
   type ProofType,
 } from '@/types/preuve';
-import { confirmDestructive } from '@/utils/confirmDestructive';
+import { useConfirm } from '@/state/ConfirmDialog';
 import { centsToInput, euroInputToCents } from '@/utils/money';
 
 export default function EditerPreuveScreen() {
   const { lineId } = useLocalSearchParams<{ lineId: string }>();
   const { lines, careExpenses, updateLine, deleteLine } = useProofStore();
+  const confirm = useConfirm();
 
   const line = useMemo(
     () => lines.find((item) => item.id === lineId),
@@ -58,14 +59,19 @@ export default function EditerPreuveScreen() {
   }
 
   function remove() {
-    confirmDestructive(
-      'Supprimer cette preuve ?',
-      'La ligne OCR sera retirée. Les soins / remboursements déjà créés restent, mais le lien sera perdu.',
-      () => {
-        deleteLine(line!.id);
-        router.replace('/(tabs)/preuves');
-      },
-    );
+    void confirm({
+      title: 'Supprimer cette preuve ?',
+      message:
+        'La ligne OCR sera retirée. Les soins / remboursements déjà créés restent, mais le lien sera perdu.',
+      tone: 'danger',
+      confirmLabel: 'Supprimer',
+    }).then((ok) => {
+      if (!ok) {
+        return;
+      }
+      deleteLine(line!.id);
+      router.replace('/(tabs)/preuves');
+    });
   }
 
   return (

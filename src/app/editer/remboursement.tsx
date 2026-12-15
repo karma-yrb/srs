@@ -10,8 +10,8 @@ import { careStatusLabel } from '@/domain/careStatus';
 import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
+import { useConfirm } from '@/state/ConfirmDialog';
 import type { ReimbursementStatus } from '@/types/remboursement';
-import { confirmDestructive } from '@/utils/confirmDestructive';
 import { centsToInput, euroInputToCents } from '@/utils/money';
 
 const STATUS_OPTIONS: ReimbursementStatus[] = [
@@ -35,6 +35,7 @@ export default function EditerRemboursementScreen() {
     updateMutualReimbursement,
     deleteMutualReimbursement,
   } = useProofStore();
+  const confirm = useConfirm();
 
   const isCpam = kind !== 'mutuelle';
 
@@ -94,18 +95,23 @@ export default function EditerRemboursementScreen() {
   }
 
   function remove() {
-    confirmDestructive(
-      'Supprimer ce remboursement ?',
-      'Les virements qui pointaient vers cette entrée perdront le lien (pas d’orphelins cassés).',
-      () => {
-        if (isCpam) {
-          deleteCpamReimbursement(item!.id);
-        } else {
-          deleteMutualReimbursement(item!.id);
-        }
-        router.replace('/(tabs)/remboursements');
-      },
-    );
+    void confirm({
+      title: 'Supprimer ce remboursement ?',
+      message:
+        'Les virements qui pointaient vers cette entrée perdront le lien (pas d’orphelins cassés).',
+      tone: 'danger',
+      confirmLabel: 'Supprimer',
+    }).then((ok) => {
+      if (!ok) {
+        return;
+      }
+      if (isCpam) {
+        deleteCpamReimbursement(item!.id);
+      } else {
+        deleteMutualReimbursement(item!.id);
+      }
+      router.replace('/(tabs)/remboursements');
+    });
   }
 
   return (

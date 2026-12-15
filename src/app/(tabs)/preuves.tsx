@@ -5,10 +5,10 @@ import { InfoCard } from '@/components/InfoCard';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { centsToEuroLabel } from '@/domain/resteACharge';
+import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS } from '@/types/preuve';
-import { confirmDestructive } from '@/utils/confirmDestructive';
 
 export default function PreuvesScreen() {
   const {
@@ -19,6 +19,7 @@ export default function PreuvesScreen() {
     careExpenses,
     deleteLine,
   } = useProofStore();
+  const confirm = useConfirm();
   const pendingValidation = lines.filter(
     (line) => line.validationStatus === 'a_valider',
   );
@@ -31,11 +32,16 @@ export default function PreuvesScreen() {
   }
 
   function askDelete(lineId: string, title: string) {
-    confirmDestructive(
-      'Supprimer cette preuve ?',
-      `« ${title} » sera retirée de la file / des preuves enregistrées.`,
-      () => deleteLine(lineId),
-    );
+    void confirm({
+      title: 'Supprimer cette preuve ?',
+      message: `« ${title} » sera retirée de la file / des preuves enregistrées.`,
+      tone: 'danger',
+      confirmLabel: 'Supprimer',
+    }).then((ok) => {
+      if (ok) {
+        deleteLine(lineId);
+      }
+    });
   }
 
   return (

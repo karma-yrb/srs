@@ -1,0 +1,165 @@
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors } from '@/theme/colors';
+
+export type ConfirmTone = 'danger' | 'primary' | 'edit';
+
+type ConfirmModalProps = {
+  visible: boolean;
+  title: string;
+  message: string;
+  confirmLabel: string;
+  cancelLabel: string;
+  tone: ConfirmTone;
+  onConfirm: () => void;
+  onCancel: () => void;
+};
+
+/**
+ * Modal de confirmation interne (jamais window.confirm / Alert système).
+ */
+export function ConfirmModal({
+  visible,
+  title,
+  message,
+  confirmLabel,
+  cancelLabel,
+  tone,
+  onConfirm,
+  onCancel,
+}: ConfirmModalProps) {
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onCancel}
+      statusBarTranslucent
+    >
+      <View style={styles.backdrop}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Fermer la confirmation"
+          style={StyleSheet.absoluteFill}
+          onPress={onCancel}
+        />
+        <View style={styles.card} accessibilityRole="summary">
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.message}>{message}</Text>
+          <View style={styles.actions}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onCancel}
+              style={({ pressed }) => [
+                styles.button,
+                styles.cancelButton,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.cancelLabel}>{cancelLabel}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={onConfirm}
+              style={({ pressed }) => [
+                styles.button,
+                tone === 'danger' && styles.dangerButton,
+                tone === 'primary' && styles.primaryButton,
+                tone === 'edit' && styles.editButton,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.confirmLabel,
+                  tone === 'danger' && styles.dangerLabel,
+                  tone === 'edit' && styles.editLabel,
+                ]}
+              >
+                {confirmLabel}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(27, 43, 40, 0.45)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  card: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 20,
+    gap: 12,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  message: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.textMuted,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 8,
+  },
+  button: {
+    flex: 1,
+    borderRadius: 12,
+    paddingVertical: 13,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+  },
+  cancelButton: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  primaryButton: {
+    backgroundColor: colors.accent,
+  },
+  dangerButton: {
+    backgroundColor: colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: '#F0B4B4',
+  },
+  editButton: {
+    backgroundColor: colors.editSoft,
+    borderWidth: 1,
+    borderColor: colors.editBorder,
+  },
+  pressed: {
+    opacity: 0.85,
+  },
+  cancelLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  confirmLabel: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  dangerLabel: {
+    color: colors.danger,
+  },
+  editLabel: {
+    color: colors.edit,
+  },
+});

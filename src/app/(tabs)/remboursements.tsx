@@ -4,9 +4,9 @@ import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
 import { centsToEuroLabel } from '@/domain/resteACharge';
+import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
-import { confirmDestructive } from '@/utils/confirmDestructive';
 
 export default function RemboursementsScreen() {
   const {
@@ -16,12 +16,39 @@ export default function RemboursementsScreen() {
     deleteCpamReimbursement,
     deleteMutualReimbursement,
   } = useProofStore();
+  const confirm = useConfirm();
 
   function careLabel(careExpenseId: string): string {
     return (
       careExpenses.find((item) => item.id === careExpenseId)?.label ??
       careExpenseId
     );
+  }
+
+  function askDeleteCpam(id: string) {
+    void confirm({
+      title: 'Supprimer ce remboursement CPAM ?',
+      message: 'Les virements liés perdront uniquement ce lien.',
+      tone: 'danger',
+      confirmLabel: 'Supprimer',
+    }).then((ok) => {
+      if (ok) {
+        deleteCpamReimbursement(id);
+      }
+    });
+  }
+
+  function askDeleteMutual(id: string) {
+    void confirm({
+      title: 'Supprimer ce remboursement mutuelle ?',
+      message: 'Les virements liés perdront uniquement ce lien.',
+      tone: 'danger',
+      confirmLabel: 'Supprimer',
+    }).then((ok) => {
+      if (ok) {
+        deleteMutualReimbursement(id);
+      }
+    });
   }
 
   return (
@@ -47,13 +74,7 @@ export default function RemboursementsScreen() {
                   params: { kind: 'cpam', id: item.id },
                 })
               }
-              onDelete={() =>
-                confirmDestructive(
-                  'Supprimer ce remboursement CPAM ?',
-                  'Les virements liés perdront uniquement ce lien.',
-                  () => deleteCpamReimbursement(item.id),
-                )
-              }
+              onDelete={() => askDeleteCpam(item.id)}
             />
           }
         />
@@ -77,13 +98,7 @@ export default function RemboursementsScreen() {
                   params: { kind: 'mutuelle', id: item.id },
                 })
               }
-              onDelete={() =>
-                confirmDestructive(
-                  'Supprimer ce remboursement mutuelle ?',
-                  'Les virements liés perdront uniquement ce lien.',
-                  () => deleteMutualReimbursement(item.id),
-                )
-              }
+              onDelete={() => askDeleteMutual(item.id)}
             />
           }
         />
