@@ -8,6 +8,14 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `src/version.ts`.
 
+## [0.6.2] — 2026-12-15
+
+retirer l'avertissement OCR démo web.
+
+### UI
+
+- retirer l'avertissement OCR démo web
+
 ## [0.6.1] — 2026-12-15
 
 servir le worker PDF depuis la base /srs/.
@@ -108,3 +116,4 @@ déploiement GitHub Pages.
 [0.5.0]: https://github.com/karma-yrb/srs/releases/tag/v0.5.0
 [0.6.0]: https://github.com/karma-yrb/srs/releases/tag/v0.6.0
 [0.6.1]: https://github.com/karma-yrb/srs/releases/tag/v0.6.1
+[0.6.2]: https://github.com/karma-yrb/srs/releases/tag/v0.6.2

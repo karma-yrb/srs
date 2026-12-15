@@ -3,7 +3,7 @@
  * Garder aligné avec package.json, app.json et CHANGELOG.md
  * (utiliser `npm run bump`).
  */
-export const APP_VERSION = '0.6.1';
+export const APP_VERSION = '0.6.2';
 
 export type ReleaseSection = {
   heading: string;
@@ -19,6 +19,20 @@ export type ReleaseNote = {
 
 /** Notes affichées dans l’app (miroir lisible de CHANGELOG.md). */
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '0.6.2',
+    date: '2026-12-15',
+    summary:
+      "retirer l'avertissement OCR démo web.",
+    sections: [
+      {
+        heading: "UI",
+        items: [
+          "retirer l'avertissement OCR démo web",
+        ],
+      },
+    ],
+  },
   {
     version: '0.6.1',
     date: '2026-12-15',
