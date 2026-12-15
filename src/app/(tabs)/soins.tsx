@@ -1,14 +1,22 @@
 import { router } from 'expo-router';
+import { Text } from 'react-native';
+import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
+import { beneficiaryDisplayName } from '@/domain/beneficiary';
 import { careStatusLabel } from '@/domain/careStatus';
 import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
+import { colors } from '@/theme/colors';
 
 export default function SoinsScreen() {
-  const { careExpenses, beneficiaries, deleteCareExpense } = useProofStore();
+  const {
+    activeCareExpenses,
+    beneficiaries,
+    deleteCareExpense,
+  } = useProofStore();
   const confirm = useConfirm();
 
   function askDelete(careId: string, label: string) {
@@ -27,9 +35,15 @@ export default function SoinsScreen() {
   return (
     <Screen
       title="Soins"
-      subtitle="Consultations et frais médicaux payés, point de départ du suivi."
+      subtitle="Consultations et frais du bénéficiaire actif."
     >
-      {careExpenses.map((care) => {
+      <ActiveBeneficiaryPicker />
+      {activeCareExpenses.length === 0 ? (
+        <Text style={{ color: colors.textMuted, fontSize: 13, lineHeight: 19 }}>
+          Aucun soin pour ce bénéficiaire.
+        </Text>
+      ) : null}
+      {activeCareExpenses.map((care) => {
         const beneficiary = beneficiaries.find(
           (item) => item.id === care.beneficiaryId,
         );
@@ -38,7 +52,7 @@ export default function SoinsScreen() {
           <InfoCard
             key={care.id}
             title={care.label}
-            meta={`${care.careDate}${care.practitioner ? ` · ${care.practitioner}` : ''} · ${beneficiary?.displayName ?? 'Bénéficiaire'}`}
+            meta={`${care.careDate}${care.practitioner ? ` · ${care.practitioner}` : ''} · ${beneficiary ? beneficiaryDisplayName(beneficiary) : 'Bénéficiaire'}`}
             amount={centsToEuroLabel(care.amountPaidCents)}
             badge={careStatusLabel(care.status)}
             actions={

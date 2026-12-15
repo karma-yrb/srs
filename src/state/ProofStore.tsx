@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -32,9 +33,39 @@ import type {
   MutualReimbursement,
   ReimbursementStatus,
 } from '@/types/remboursement';
+import { loadJson, saveJson } from '@/utils/persist';
+
+const BENEFICIARIES_KEY = 'srs.beneficiaries';
+const ACTIVE_BENEFICIARY_KEY = 'srs.activeBeneficiaryId';
 
 function createId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function loadBeneficiaries(): CareBeneficiary[] {
+  const stored = loadJson<CareBeneficiary[] | null>(BENEFICIARIES_KEY, null);
+  if (
+    Array.isArray(stored) &&
+    stored.length > 0 &&
+    stored.every(
+      (item) =>
+        item &&
+        typeof item.id === 'string' &&
+        typeof item.firstName === 'string' &&
+        typeof item.lastName === 'string',
+    )
+  ) {
+    return stored;
+  }
+  return sampleBeneficiaries;
+}
+
+function loadActiveId(beneficiaries: CareBeneficiary[]): string {
+  const stored = loadJson<string | null>(ACTIVE_BENEFICIARY_KEY, null);
+  if (stored && beneficiaries.some((item) => item.id === stored)) {
+    return stored;
+  }
+  return beneficiaries[0]?.id ?? 'ben-1';
 }
 
 type DraftLineInput = {
@@ -43,6 +74,7 @@ type DraftLineInput = {
   amountCents?: number;
   label?: string;
   reference?: string;
+  beneficiaryId?: string;
   /** Conservé seulement jusqu’à validation humaine. */
   rawText?: string;
   confidence: number;
@@ -96,13 +128,25 @@ export type LineEditablePatch = Partial<
     | 'amountCents'
     | 'label'
     | 'reference'
+    | 'beneficiaryId'
     | 'careExpenseId'
     | 'validationStatus'
   >
 >;
 
+export type BeneficiaryInput = {
+  firstName: string;
+  lastName: string;
+};
+
 type ProofStoreValue = {
   beneficiaries: CareBeneficiary[];
+  activeBeneficiaryId: string;
+  activeBeneficiary: CareBeneficiary | undefined;
+  setActiveBeneficiaryId: (id: string) => void;
+  addBeneficiary: (input: BeneficiaryInput) => string;
+  updateBeneficiary: (id: string, input: BeneficiaryInput) => void;
+  deleteBeneficiary: (id: string) => void;
   careExpenses: CareExpense[];
   cpamReimbursements: CpamReimbursement[];
   mutualReimbursements: MutualReimbursement[];
@@ -112,6 +156,8 @@ type ProofStoreValue = {
   reconciliations: CareReconciliation[];
   linesToClassify: ExtractedLine[];
   registeredLines: ExtractedLine[];
+  /** Soins du bénéficiaire actif. */
+  activeCareExpenses: CareExpense[];
   createBatchWithLines: (input: {
     proofType: ProofType;
     drafts: DraftLineInput[];
@@ -153,7 +199,10 @@ function stripReimbursementLinks(
 }
 
 export function ProofStoreProvider({ children }: { children: ReactNode }) {
-  const [beneficiaries] = useState(sampleBeneficiaries);
+  const [beneficiaries, setBeneficiaries] = useState(loadBeneficiaries);
+  const [activeBeneficiaryId, setActiveBeneficiaryIdState] = useState(() =>
+    loadActiveId(loadBeneficiaries()),
+  );
   const [careExpenses, setCareExpenses] = useState(sampleCareExpenses);
   const [cpamReimbursements, setCpamReimbursements] = useState(
     sampleCpamReimbursements,
@@ -164,6 +213,68 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   const [bankTransfers, setBankTransfers] = useState(sampleBankTransfers);
   const [batches, setBatches] = useState<ProofBatch[]>([]);
   const [lines, setLines] = useState<ExtractedLine[]>([]);
+
+  useEffect(() => {
+    saveJson(BENEFICIARIES_KEY, beneficiaries);
+  }, [beneficiaries]);
+
+  useEffect(() => {
+    saveJson(ACTIVE_BENEFICIARY_KEY, activeBeneficiaryId);
+  }, [activeBeneficiaryId]);
+
+  const setActiveBeneficiaryId = useCallback(
+    (id: string) => {
+      if (beneficiaries.some((item) => item.id === id)) {
+        setActiveBeneficiaryIdState(id);
+      }
+    },
+    [beneficiaries],
+  );
+
+  const addBeneficiary = useCallback((input: BeneficiaryInput) => {
+    const id = createId('ben');
+    const next: CareBeneficiary = {
+      id,
+      firstName: input.firstName.trim(),
+      lastName: input.lastName.trim(),
+    };
+    setBeneficiaries((prev) => [...prev, next]);
+    setActiveBeneficiaryIdState(id);
+    return id;
+  }, []);
+
+  const updateBeneficiary = useCallback(
+    (id: string, input: BeneficiaryInput) => {
+      setBeneficiaries((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                firstName: input.firstName.trim(),
+                lastName: input.lastName.trim(),
+              }
+            : item,
+        ),
+      );
+    },
+    [],
+  );
+
+  const deleteBeneficiary = useCallback(
+    (id: string) => {
+      setBeneficiaries((prev) => {
+        if (prev.length <= 1) {
+          return prev;
+        }
+        const next = prev.filter((item) => item.id !== id);
+        setActiveBeneficiaryIdState((current) =>
+          current === id ? (next[0]?.id ?? current) : current,
+        );
+        return next;
+      });
+    },
+    [],
+  );
 
   const createBatchWithLines = useCallback(
     (input: {
@@ -178,7 +289,6 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         id: batchId,
         proofType: input.proofType,
         createdAt: new Date().toISOString(),
-        // Pas d’URI / octets d’image : uniquement une provenance légère.
         sourceKind: input.sourceKind,
         sourceFileNames: input.sourceFileNames,
         note: input.note,
@@ -191,6 +301,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         amountCents: draft.amountCents,
         label: draft.label,
         reference: draft.reference,
+        beneficiaryId: draft.beneficiaryId,
         rawText: draft.rawText,
         confidence: draft.confidence,
         validationStatus: 'a_valider',
@@ -259,14 +370,13 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
             return line;
           }
           const merged: ExtractedLine = { ...line, ...patch };
-          // Minimisation : après validation, uniquement champs de suivi.
-          // rawText / champs nominatifs ne sont pas recopiés.
           const careExpenseId = Object.prototype.hasOwnProperty.call(
             patch ?? {},
             'careExpenseId',
           )
             ? patch?.careExpenseId
             : merged.careExpenseId;
+          // Minimisation : date / montant / intitulé + type / lien / id bénéficiaire.
           const minimized: ExtractedLine = {
             id: merged.id,
             batchId: merged.batchId,
@@ -275,6 +385,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
             amountCents: merged.amountCents,
             label: merged.label,
             reference: merged.reference,
+            beneficiaryId: merged.beneficiaryId,
             confidence: merged.confidence,
             careExpenseId,
             ocrSource: merged.ocrSource,
@@ -482,12 +593,16 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       const careId = createId('care');
       const care: CareExpense = {
         id: careId,
-        beneficiaryId: beneficiaries[0]?.id ?? 'ben-1',
+        beneficiaryId:
+          line?.beneficiaryId ??
+          activeBeneficiaryId ??
+          beneficiaries[0]?.id ??
+          'ben-1',
         label: line?.label ?? 'Nouveau soin',
         careDate: line?.date ?? new Date().toISOString().slice(0, 10),
         amountPaidCents: line?.amountCents ?? 0,
         status: 'paye' as CareStatus,
-        notes: line?.reference ? `Réf OCR ${line.reference}` : undefined,
+        notes: line?.reference ? `Réf ${line.reference}` : undefined,
       };
       setCareExpenses((prev) => [care, ...prev]);
       setLines((prev) =>
@@ -508,7 +623,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       }
       return careId;
     },
-    [applyProofSideEffects, beneficiaries, lines],
+    [activeBeneficiaryId, applyProofSideEffects, beneficiaries, lines],
   );
 
   const updateCareExpense = useCallback(
@@ -602,9 +717,22 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     setBankTransfers((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
+  const activeBeneficiary = useMemo(
+    () => beneficiaries.find((item) => item.id === activeBeneficiaryId),
+    [activeBeneficiaryId, beneficiaries],
+  );
+
+  const activeCareExpenses = useMemo(
+    () =>
+      careExpenses.filter(
+        (care) => care.beneficiaryId === activeBeneficiaryId,
+      ),
+    [activeBeneficiaryId, careExpenses],
+  );
+
   const reconciliations = useMemo(
     () =>
-      careExpenses.map((careExpense) =>
+      activeCareExpenses.map((careExpense) =>
         reconcileCareExpense({
           careExpense,
           cpam: cpamReimbursements.find(
@@ -616,27 +744,46 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
           transfers: bankTransfers,
         }),
       ),
-    [bankTransfers, careExpenses, cpamReimbursements, mutualReimbursements],
+    [
+      activeCareExpenses,
+      bankTransfers,
+      cpamReimbursements,
+      mutualReimbursements,
+    ],
   );
 
   const linesToClassify = useMemo(
     () =>
       lines.filter(
         (line) =>
-          line.validationStatus === 'a_classer' ||
-          (line.validationStatus === 'validee' && !line.careExpenseId),
+          (line.beneficiaryId == null ||
+            line.beneficiaryId === activeBeneficiaryId) &&
+          (line.validationStatus === 'a_classer' ||
+            (line.validationStatus === 'validee' && !line.careExpenseId)),
       ),
-    [lines],
+    [activeBeneficiaryId, lines],
   );
 
   const registeredLines = useMemo(
-    () => lines.filter((line) => line.validationStatus === 'classee'),
-    [lines],
+    () =>
+      lines.filter(
+        (line) =>
+          line.validationStatus === 'classee' &&
+          (line.beneficiaryId == null ||
+            line.beneficiaryId === activeBeneficiaryId),
+      ),
+    [activeBeneficiaryId, lines],
   );
 
   const value = useMemo<ProofStoreValue>(
     () => ({
       beneficiaries,
+      activeBeneficiaryId,
+      activeBeneficiary,
+      setActiveBeneficiaryId,
+      addBeneficiary,
+      updateBeneficiary,
+      deleteBeneficiary,
       careExpenses,
       cpamReimbursements,
       mutualReimbursements,
@@ -646,6 +793,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       reconciliations,
       linesToClassify,
       registeredLines,
+      activeCareExpenses,
       createBatchWithLines,
       updateLine,
       deleteLine,
@@ -663,6 +811,10 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       deleteBankTransfer,
     }),
     [
+      activeBeneficiary,
+      activeBeneficiaryId,
+      activeCareExpenses,
+      addBeneficiary,
       bankTransfers,
       batches,
       beneficiaries,
@@ -672,6 +824,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       createBatchWithLines,
       createCareFromLine,
       deleteBankTransfer,
+      deleteBeneficiary,
       deleteCareExpense,
       deleteCpamReimbursement,
       deleteLine,
@@ -682,8 +835,10 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       mutualReimbursements,
       registeredLines,
       reconciliations,
+      setActiveBeneficiaryId,
       unlinkLineFromCare,
       updateBankTransfer,
+      updateBeneficiary,
       updateCareExpense,
       updateCpamReimbursement,
       updateLine,

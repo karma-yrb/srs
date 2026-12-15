@@ -1,9 +1,11 @@
 /** Identifiants stables pour relier soin, CPAM, mutuelle et virement. */
 export type EntityId = string;
 
+/** Profil bénéficiaire enregistrable (prénom / nom). */
 export type CareBeneficiary = {
   id: EntityId;
-  displayName: string;
+  firstName: string;
+  lastName: string;
 };
 
 /**

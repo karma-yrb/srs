@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
+import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { PrimaryButton } from '@/components/PrimaryButton';
@@ -17,11 +18,15 @@ export default function PreuvesScreen() {
     lines,
     batches,
     careExpenses,
+    activeBeneficiaryId,
     deleteLine,
   } = useProofStore();
   const confirm = useConfirm();
   const pendingValidation = lines.filter(
-    (line) => line.validationStatus === 'a_valider',
+    (line) =>
+      line.validationStatus === 'a_valider' &&
+      (line.beneficiaryId == null ||
+        line.beneficiaryId === activeBeneficiaryId),
   );
 
   function careLabel(careExpenseId?: string): string | undefined {
@@ -47,8 +52,9 @@ export default function PreuvesScreen() {
   return (
     <Screen
       title="Preuves"
-      subtitle="Imports image / Excel à valider, puis file des lignes à classer vers un soin."
+      subtitle="Imports filtrés sur le bénéficiaire actif, puis file à classer vers un soin."
     >
+      <ActiveBeneficiaryPicker />
       <PrimaryButton
         label="Ajouter une preuve"
         onPress={() => router.push('/preuves/ajouter')}

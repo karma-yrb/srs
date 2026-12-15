@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
 import { careStatusLabel } from '@/domain/careStatus';
@@ -22,8 +23,9 @@ export default function DashboardScreen() {
   return (
     <Screen
       title="Synthèse"
-      subtitle="Recoupement soin → CPAM → mutuelle → virement bancaire."
+      subtitle="Recoupement soin → CPAM → mutuelle → virement bancaire (bénéficiaire actif)."
     >
+      <ActiveBeneficiaryPicker />
       <View style={styles.summaryRow}>
         <View style={styles.summaryCard}>
           <Text style={styles.summaryLabel}>Reste à charge</Text>

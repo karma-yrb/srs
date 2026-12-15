@@ -18,6 +18,7 @@ export default function RootLayout() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="preuves" options={{ headerShown: false }} />
           <Stack.Screen name="editer" options={{ headerShown: false }} />
+          <Stack.Screen name="profils" options={{ headerShown: false }} />
           <Stack.Screen name="notes" options={{ headerShown: false }} />
         </Stack>
       </ConfirmDialogProvider>

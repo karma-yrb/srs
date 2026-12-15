@@ -137,7 +137,8 @@ export function fallbackDemoText(proofType: ProofType): string[] {
     case 'paiement_soin':
       return [
         'Consultation généraliste',
-        'Dr Dupont',
+        'Bénéficiaire Camille Dupont',
+        'Dr Moreau',
         'Payé le 02/12/2026',
         'Montant 30,00 €',
         'Carte bancaire',
@@ -146,6 +147,7 @@ export function fallbackDemoText(proofType: ProofType): string[] {
       return [
         'Assurance Maladie',
         'Remboursement CPAM PARIS',
+        'Bénéficiaire Camille Dupont',
         'Date 05/12/2026',
         'Montant 16,70 €',
         'Réf AM-2026-1205',
@@ -154,6 +156,7 @@ export function fallbackDemoText(proofType: ProofType): string[] {
       return [
         'Mutuelle exemple',
         'Remboursement complémentaire',
+        'Bénéficiaire Camille Dupont',
         'Date 07/12/2026',
         'Montant 11,30 €',
         'Réf MUT-7781',
@@ -162,6 +165,7 @@ export function fallbackDemoText(proofType: ProofType): string[] {
       return [
         'Virement reçu',
         'CPAM PARIS',
+        'Camille Dupont',
         '05/12/2026',
         '16,70 EUR',
         'Libellé SEPA CPAM',

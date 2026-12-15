@@ -5,6 +5,7 @@ import { EditFormActions } from '@/components/EditFormActions';
 import { FieldEditor } from '@/components/FieldEditor';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { beneficiaryDisplayName } from '@/domain/beneficiary';
 import { careStatusLabel } from '@/domain/careStatus';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
@@ -25,6 +26,7 @@ export default function EditerSoinScreen() {
   const {
     careExpenses,
     beneficiaries,
+    activeBeneficiaryId,
     updateCareExpense,
     deleteCareExpense,
   } = useProofStore();
@@ -42,7 +44,7 @@ export default function EditerSoinScreen() {
   const [notes, setNotes] = useState(care?.notes ?? '');
   const [status, setStatus] = useState<CareStatus>(care?.status ?? 'paye');
   const [beneficiaryId, setBeneficiaryId] = useState(
-    care?.beneficiaryId ?? beneficiaries[0]?.id ?? 'ben-1',
+    care?.beneficiaryId ?? activeBeneficiaryId ?? beneficiaries[0]?.id ?? 'ben-1',
   );
 
   if (!care) {
@@ -122,7 +124,7 @@ export default function EditerSoinScreen() {
         onChange={setBeneficiaryId}
         options={beneficiaries.map((item) => ({
           value: item.id,
-          label: item.displayName,
+          label: beneficiaryDisplayName(item),
         }))}
       />
 

@@ -112,7 +112,7 @@ export default function ValiderOcrScreen() {
       <NoticeBanner
         tone="info"
         title="Minimisation des données"
-        message="Après validation, le texte brut et les fichiers sources (images / Excel / PDF) ne sont pas conservés — uniquement date, montant, intitulé, type et lien soin."
+        message="Après validation : date, montant, intitulé, type, lien soin et id bénéficiaire. Pas de texte brut ni de fichier source."
       />
 
       <View style={styles.metaBox}>

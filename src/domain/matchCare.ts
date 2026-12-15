@@ -18,7 +18,11 @@ export function suggestCareMatches(
   line: ExtractedLine,
   cares: CareExpense[],
 ): CareExpense[] {
-  const scored = cares.map((care) => {
+  const scoped = line.beneficiaryId
+    ? cares.filter((care) => care.beneficiaryId === line.beneficiaryId)
+    : cares;
+
+  const scored = scoped.map((care) => {
     let score = 0;
     if (
       line.amountCents != null &&

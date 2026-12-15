@@ -11,9 +11,14 @@ import {
   Text,
   View,
 } from 'react-native';
+import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import {
+  beneficiaryDisplayName,
+  filterRowsForActiveBeneficiary,
+} from '@/domain/beneficiary';
 import { detectImportKind, type ImportKind } from '@/import/detectImport';
 import { fetchArrayBuffer, parseExcelBuffer } from '@/import/parseExcel';
 import { parsePdfBuffer } from '@/import/parsePdf';
@@ -71,7 +76,12 @@ function mixedNote(kinds: PendingKind[]): string | undefined {
 }
 
 export default function AjouterPreuveScreen() {
-  const { createBatchWithLines } = useProofStore();
+  const {
+    createBatchWithLines,
+    beneficiaries,
+    activeBeneficiary,
+    activeBeneficiaryId,
+  } = useProofStore();
   const [proofType, setProofType] = useState<ProofType>('releve_cpam');
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [busy, setBusy] = useState(false);
@@ -179,6 +189,7 @@ export default function AjouterPreuveScreen() {
         amountCents?: number;
         label?: string;
         reference?: string;
+        beneficiaryId?: string;
         rawText?: string;
         confidence: number;
         ocrSource: LineExtractionSource;
@@ -188,18 +199,28 @@ export default function AjouterPreuveScreen() {
       const excelFiles = files.filter((file) => file.kind === 'excel');
       const pdfFiles = files.filter((file) => file.kind === 'pdf');
 
+      const activeName = activeBeneficiary
+        ? beneficiaryDisplayName(activeBeneficiary)
+        : 'bénéficiaire actif';
+
       if (imageFiles.length > 0) {
         const ocrResults = await runOcrOnImages(
           imageFiles.map((file) => file.uri),
           proofType,
         );
-        for (const result of ocrResults) {
+        const kept = filterRowsForActiveBeneficiary(
+          ocrResults,
+          activeBeneficiary,
+          beneficiaries,
+        );
+        for (const result of kept) {
           drafts.push({
             proofType,
             date: result.date,
             amountCents: result.amountCents,
             label: result.label,
             reference: result.reference,
+            beneficiaryId: activeBeneficiaryId,
             rawText: result.rawText,
             confidence: result.confidence,
             ocrSource: result.ocrSource,
@@ -215,13 +236,25 @@ export default function AjouterPreuveScreen() {
             `Aucune ligne exploitable dans ${excel.fileName ?? 'le fichier Excel'}.`,
           );
         }
-        for (const row of rows) {
+        const kept = filterRowsForActiveBeneficiary(
+          rows,
+          activeBeneficiary,
+          beneficiaries,
+          (row) => row.beneficiaryText,
+        );
+        if (kept.length === 0) {
+          throw new Error(
+            `Aucune ligne pour ${activeName} dans ${excel.fileName ?? 'le Excel'}.`,
+          );
+        }
+        for (const row of kept) {
           drafts.push({
             proofType,
             date: row.date,
             amountCents: row.amountCents,
             label: row.label,
             reference: row.reference,
+            beneficiaryId: activeBeneficiaryId,
             rawText: row.rawText,
             confidence: row.confidence,
             ocrSource: row.ocrSource,
@@ -237,13 +270,24 @@ export default function AjouterPreuveScreen() {
             `Aucune ligne textuelle dans ${pdf.fileName ?? 'le PDF'} (scan sans texte ?). Exportez en image ou utilisez un PDF avec couche texte.`,
           );
         }
-        for (const row of rows) {
+        const kept = filterRowsForActiveBeneficiary(
+          rows,
+          activeBeneficiary,
+          beneficiaries,
+        );
+        if (kept.length === 0) {
+          throw new Error(
+            `Aucune ligne pour ${activeName} dans ${pdf.fileName ?? 'le PDF'}.`,
+          );
+        }
+        for (const row of kept) {
           drafts.push({
             proofType,
             date: row.date,
             amountCents: row.amountCents,
             label: row.label,
             reference: row.reference,
+            beneficiaryId: activeBeneficiaryId,
             rawText: row.rawText,
             confidence: row.confidence,
             ocrSource: row.ocrSource,
@@ -252,7 +296,9 @@ export default function AjouterPreuveScreen() {
       }
 
       if (drafts.length === 0) {
-        throw new Error('Aucune ligne extraite.');
+        throw new Error(
+          `Aucune ligne extraite pour ${activeName}. Changez de bénéficiaire actif ou vérifiez le fichier.`,
+        );
       }
 
       const kinds = files.map((file) => file.kind);
@@ -309,19 +355,20 @@ export default function AjouterPreuveScreen() {
   return (
     <Screen
       title="Ajouter une preuve"
-      subtitle="Choisissez le type, importez une ou plusieurs images, Excel (.xlsx / .xls) et/ou PDF, puis lancez l’extraction."
+      subtitle="Import filtré sur le bénéficiaire actif (image / Excel / PDF)."
     >
+      <ActiveBeneficiaryPicker />
       {isWeb ? (
         <NoticeBanner
           tone="warning"
           title="Mode web — OCR démo pour les images"
-          message="L’OCR natif n’est pas disponible dans le navigateur : les images utilisent un texte d’exemple. Excel et PDF textuels sont lus réellement. Les fichiers sources ne sont pas conservés après extraction."
+          message="L’OCR natif n’est pas disponible dans le navigateur : les images utilisent un texte d’exemple (Camille Dupont). Excel et PDF textuels sont lus réellement. Seules les lignes matchant le bénéficiaire actif sont traitées."
         />
       ) : (
         <NoticeBanner
           tone="info"
           title="Images, Excel et PDF"
-          message="Même bouton Importer pour captures, tableurs et PDF (sélection multiple). Après extraction, seules date / montant / intitulé sont gardés (pas de fichier ni de texte brut durable)."
+          message="Même bouton Importer (multi-fichiers). Filtrage sur le bénéficiaire actif ; conservation minimale : date / montant / intitulé + type / lien / id bénéficiaire."
         />
       )}
 

@@ -1,14 +1,53 @@
 import { router } from 'expo-router';
+import { useMemo } from 'react';
+import { Text } from 'react-native';
+import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
 import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
+import { colors } from '@/theme/colors';
 
 export default function VirementsScreen() {
-  const { bankTransfers, deleteBankTransfer } = useProofStore();
+  const {
+    bankTransfers,
+    activeCareExpenses,
+    cpamReimbursements,
+    mutualReimbursements,
+    deleteBankTransfer,
+  } = useProofStore();
   const confirm = useConfirm();
+
+  const activeReimbursementIds = useMemo(() => {
+    const careIds = new Set(activeCareExpenses.map((care) => care.id));
+    const ids = new Set<string>();
+    for (const item of cpamReimbursements) {
+      if (careIds.has(item.careExpenseId)) {
+        ids.add(item.id);
+      }
+    }
+    for (const item of mutualReimbursements) {
+      if (careIds.has(item.careExpenseId)) {
+        ids.add(item.id);
+      }
+    }
+    return ids;
+  }, [activeCareExpenses, cpamReimbursements, mutualReimbursements]);
+
+  const visibleTransfers = useMemo(
+    () =>
+      bankTransfers.filter((transfer) => {
+        if (transfer.linkedReimbursementIds.length === 0) {
+          return true;
+        }
+        return transfer.linkedReimbursementIds.some((id) =>
+          activeReimbursementIds.has(id),
+        );
+      }),
+    [activeReimbursementIds, bankTransfers],
+  );
 
   function askDelete(transferId: string, label: string) {
     void confirm({
@@ -26,9 +65,15 @@ export default function VirementsScreen() {
   return (
     <Screen
       title="Virements"
-      subtitle="Preuve bancaire réelle. Un virement peut couvrir plusieurs remboursements."
+      subtitle="Virements liés aux remboursements du bénéficiaire actif."
     >
-      {bankTransfers.map((transfer) => (
+      <ActiveBeneficiaryPicker />
+      {visibleTransfers.length === 0 ? (
+        <Text style={{ color: colors.textMuted, fontSize: 13, lineHeight: 19 }}>
+          Aucun virement pour ce bénéficiaire.
+        </Text>
+      ) : null}
+      {visibleTransfers.map((transfer) => (
         <InfoCard
           key={transfer.id}
           title={transfer.label}

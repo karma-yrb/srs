@@ -8,8 +8,8 @@ import type {
 import { reconcileCareExpense } from '@/domain/resteACharge';
 
 export const sampleBeneficiaries: CareBeneficiary[] = [
-  { id: 'ben-1', displayName: 'Vous' },
-  { id: 'ben-2', displayName: 'Ayant droit' },
+  { id: 'ben-1', firstName: 'Camille', lastName: 'Dupont' },
+  { id: 'ben-2', firstName: 'Léa', lastName: 'Dupont' },
 ];
 
 export const sampleCareExpenses: CareExpense[] = [
@@ -17,7 +17,7 @@ export const sampleCareExpenses: CareExpense[] = [
     id: 'care-1',
     beneficiaryId: 'ben-1',
     label: 'Consultation généraliste',
-    practitioner: 'Dr Dupont',
+    practitioner: 'Dr Moreau',
     careDate: '2026-12-02',
     amountPaidCents: 3000,
     status: 'mutuelle_vire',

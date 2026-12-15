@@ -23,7 +23,9 @@ Dépôt GitHub : [karma-yrb/srs](https://github.com/karma-yrb/srs)
 
 Entrée principale = **import de preuves** : captures d'écran (ameli, mutuelle, banque) via **OCR**, **Excel** (`.xlsx` / `.xls`) ou **PDF** textuel via le **même bouton Importer** (sélection multiple), puis **validation humaine** avant enregistrement.
 
-**Minimisation des données** : après extraction / validation, seuls **date**, **montant**, **intitulé** (plus type de preuve et lien soin, éventuellement une référence opérationnelle) sont conservés. Le texte brut et les fichiers sources (images / Excel / PDF) ne sont **pas** persistés.
+**Minimisation des données** : après extraction / validation, seuls **date**, **montant**, **intitulé** (plus type de preuve, lien soin, **id bénéficiaire**, éventuellement une référence opérationnelle) sont conservés. Le texte brut et les fichiers sources (images / Excel / PDF) ne sont **pas** persistés.
+
+**Bénéficiaires** : profils prénom/nom enregistrables, **bénéficiaire actif** choisi à l’ouverture / dans l’UI ; l’import (image / Excel / PDF) ne traite que les lignes matchant ce profil ; les entrées sont rattachées à son id.
 
 Types de preuves :
 

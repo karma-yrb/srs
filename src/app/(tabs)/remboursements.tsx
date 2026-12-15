@@ -1,5 +1,7 @@
 import { router } from 'expo-router';
+import { useMemo } from 'react';
 import { Text } from 'react-native';
+import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
@@ -10,7 +12,7 @@ import { colors } from '@/theme/colors';
 
 export default function RemboursementsScreen() {
   const {
-    careExpenses,
+    activeCareExpenses,
     cpamReimbursements,
     mutualReimbursements,
     deleteCpamReimbursement,
@@ -18,9 +20,30 @@ export default function RemboursementsScreen() {
   } = useProofStore();
   const confirm = useConfirm();
 
+  const activeCareIds = useMemo(
+    () => new Set(activeCareExpenses.map((care) => care.id)),
+    [activeCareExpenses],
+  );
+
+  const activeCpam = useMemo(
+    () =>
+      cpamReimbursements.filter((item) =>
+        activeCareIds.has(item.careExpenseId),
+      ),
+    [activeCareIds, cpamReimbursements],
+  );
+
+  const activeMutual = useMemo(
+    () =>
+      mutualReimbursements.filter((item) =>
+        activeCareIds.has(item.careExpenseId),
+      ),
+    [activeCareIds, mutualReimbursements],
+  );
+
   function careLabel(careExpenseId: string): string {
     return (
-      careExpenses.find((item) => item.id === careExpenseId)?.label ??
+      activeCareExpenses.find((item) => item.id === careExpenseId)?.label ??
       careExpenseId
     );
   }
@@ -54,12 +77,13 @@ export default function RemboursementsScreen() {
   return (
     <Screen
       title="Remboursements"
-      subtitle="Parts Assurance Maladie et mutuelle, avant ou après virement."
+      subtitle="Parts CPAM et mutuelle du bénéficiaire actif."
     >
+      <ActiveBeneficiaryPicker />
       <Text style={{ fontWeight: '700', fontSize: 16, color: colors.text }}>
         CPAM
       </Text>
-      {cpamReimbursements.map((item) => (
+      {activeCpam.map((item) => (
         <InfoCard
           key={item.id}
           title={careLabel(item.careExpenseId)}
@@ -83,7 +107,7 @@ export default function RemboursementsScreen() {
       <Text style={{ fontWeight: '700', fontSize: 16, color: colors.text }}>
         Mutuelle
       </Text>
-      {mutualReimbursements.map((item) => (
+      {activeMutual.map((item) => (
         <InfoCard
           key={item.id}
           title={careLabel(item.careExpenseId)}

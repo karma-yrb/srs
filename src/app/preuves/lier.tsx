@@ -12,8 +12,12 @@ import { PROOF_TYPE_LABELS } from '@/types/preuve';
 
 export default function LierPreuveScreen() {
   const { lineId } = useLocalSearchParams<{ lineId: string }>();
-  const { lines, careExpenses, linkLineToCare, createCareFromLine } =
-    useProofStore();
+  const {
+    lines,
+    activeCareExpenses,
+    linkLineToCare,
+    createCareFromLine,
+  } = useProofStore();
 
   const line = useMemo(
     () => lines.find((item) => item.id === lineId),
@@ -21,8 +25,8 @@ export default function LierPreuveScreen() {
   );
 
   const suggestions = useMemo(
-    () => (line ? suggestCareMatches(line, careExpenses) : []),
-    [careExpenses, line],
+    () => (line ? suggestCareMatches(line, activeCareExpenses) : []),
+    [activeCareExpenses, line],
   );
 
   if (!line) {
@@ -83,8 +87,8 @@ export default function LierPreuveScreen() {
         ))
       )}
 
-      <Text style={styles.section}>Tous les soins</Text>
-      {careExpenses.map((care) => (
+      <Text style={styles.section}>Soins du bénéficiaire actif</Text>
+      {activeCareExpenses.map((care) => (
         <Pressable
           key={care.id}
           style={styles.careRow}

@@ -12,6 +12,8 @@ export type ExcelParsedRow = {
   amountCents?: number;
   label?: string;
   reference?: string;
+  /** Texte nominatif éventuel (colonne bénéficiaire) — utilisé pour filtrer, non persisté. */
+  beneficiaryText?: string;
   confidence: number;
   rawText: string;
   ocrSource: LineExtractionSource;
@@ -42,6 +44,15 @@ const LABEL_HEADERS = [
   'désignation',
 ];
 const REF_HEADERS = ['reference', 'référence', 'ref', 'réf', 'numero', 'numéro'];
+const BENEFICIARY_HEADERS = [
+  'beneficiaire',
+  'beneficiary',
+  'assure',
+  'assuree',
+  'patient',
+  'prenomnom',
+  'ayantdroit',
+];
 
 function normalizeHeader(value: unknown): string {
   return String(value ?? '')
@@ -156,8 +167,16 @@ export function parseExcelBuffer(
   const amountCol = findColumnIndex(normalizedHeaders, AMOUNT_HEADERS);
   const labelCol = findColumnIndex(normalizedHeaders, LABEL_HEADERS);
   const refCol = findColumnIndex(normalizedHeaders, REF_HEADERS);
+  const beneficiaryCol = findColumnIndex(
+    normalizedHeaders,
+    BENEFICIARY_HEADERS,
+  );
   const hasHeaders =
-    dateCol != null || amountCol != null || labelCol != null || refCol != null;
+    dateCol != null ||
+    amountCol != null ||
+    labelCol != null ||
+    refCol != null ||
+    beneficiaryCol != null;
 
   const dataRows = hasHeaders ? rows.slice(1) : rows;
   const results: ExcelParsedRow[] = [];
@@ -173,12 +192,15 @@ export function parseExcelBuffer(
       const amountRaw = amountCol != null ? cells[amountCol] ?? '' : '';
       const labelRaw = labelCol != null ? cells[labelCol] ?? '' : '';
       const refRaw = refCol != null ? cells[refCol] ?? '' : '';
+      const beneficiaryRaw =
+        beneficiaryCol != null ? cells[beneficiaryCol] ?? '' : '';
       const date = dateFromCell(dateRaw);
       const amountCents = amountFromCell(amountRaw);
       const reference = refRaw ? extractReference(refRaw) ?? refRaw : undefined;
       const label =
         labelRaw.trim() ||
         parseOcrText(cells.filter(Boolean), proofType).label;
+      const beneficiaryText = beneficiaryRaw.trim() || undefined;
 
       if (date == null && amountCents == null && !labelRaw) {
         continue;
@@ -194,6 +216,7 @@ export function parseExcelBuffer(
         amountCents,
         label,
         reference,
+        beneficiaryText,
         confidence: Math.min(0.95, confidence),
         rawText: cells.filter(Boolean).join(' | '),
         ocrSource: 'excel',

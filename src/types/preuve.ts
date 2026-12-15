@@ -21,7 +21,7 @@ export type LineExtractionSource = 'native' | 'fallback' | 'excel' | 'pdf';
 
 /**
  * Ligne extraite (OCR, Excel ou PDF), corrigible avant enregistrement.
- * Après validation : uniquement date / montant / intitulé (+ type, lien, réf utiles).
+ * Après validation : date / montant / intitulé (+ type, lien, réf, id bénéficiaire).
  * `rawText` n’existe que pendant `a_valider` (aide à la correction), puis est purgé.
  */
 export type ExtractedLine = {
@@ -33,6 +33,8 @@ export type ExtractedLine = {
   label?: string;
   /** Référence opérationnelle (AM/MUT…) — pas de donnée nominative. */
   reference?: string;
+  /** Profil bénéficiaire actif au moment de l’import / création. */
+  beneficiaryId?: EntityId;
   /** Texte brut temporaire, purgé à la validation. */
   rawText?: string;
   confidence: number;
