@@ -5,12 +5,13 @@ Décision : **extraction dès le départ** (OCR image, parse Excel ou PDF textue
 ## Flux utilisateur
 
 1. Choisir le **bénéficiaire actif** (profils prénom/nom).
-2. Ajouter une preuve (paiement, relevé CPAM, relevé mutuelle, virement banque).
-3. **Importer** une ou plusieurs images, Excel (`.xlsx` / `.xls`) et/ou PDF — **même bouton**, sélection multiple.
-4. Lancer l’extraction (OCR et/ou lecture tableur / PDF) — **seules les lignes matchant le bénéficiaire actif** sont traitées.
-5. Valider / corriger les champs extraits (date, montant, intitulé).
-6. Choisir la suite après validation (voir ci-dessous).
-7. Mettre à jour la timeline :
+2. Choisir la **catégorie** : **Consultation** ou **Pharmacie** (interrupteur manuel avant le parseur).
+3. Ajouter une preuve (paiement, relevé CPAM, relevé mutuelle, virement banque).
+4. **Importer** une ou plusieurs images, Excel (`.xlsx` / `.xls`) et/ou PDF — **même bouton**, sélection multiple.
+5. Lancer l’extraction (OCR et/ou lecture tableur / PDF) — **seules les lignes de la catégorie choisie** et **matchant le bénéficiaire actif** sont traitées.
+6. Valider / corriger les champs extraits (date, montant, intitulé).
+7. Choisir la suite après validation (voir ci-dessous).
+8. Mettre à jour la timeline :
    `paye → cpam_annonce → cpam_vire → mutuelle_annonce → mutuelle_vire → clos`
 
 ## Valider une ligne : les 2 boutons
@@ -50,7 +51,8 @@ Pour `releve_cpam`, un parseur dédié (`src/ocr/parseCpamReleve.ts`) lit le tab
 - **intitulé** propre (`PHARMACIE (PH7)`, `HONOR. DISPENS. (HD7)`, …) ;
 - **montant** = colonne **montant versé** (pas le payé, pas le total « réglé le ») ;
 - codes **PH7 / HD7 / HDR / FRT** (FRT négatif, date héritée de la ligne précédente) ;
-- lignes **réglé le …** et PII (nom, adresse, date de naissance) **ignorées**.
+- lignes **réglé le …** et PII (nom, adresse, date de naissance) **ignorées** ;
+- filtre manuel **Pharmacie** = uniquement PH7 / HD7 / HDR / FRT ; **Consultation** = les autres actes.
 
 ## Règle métier
 

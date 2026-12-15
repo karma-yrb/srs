@@ -163,6 +163,8 @@ export function fallbackDemoText(proofType: ProofType): string[] {
         '27/12/2025 HONOR. DISPENS. (HD7) 1,02 1,02 65 % 0,66',
         '27/12/2025 HONOR.DISPENS.REM (HDR) 0,61 0,61 65 % 0,40',
         'réglé le 02/01/2026 au destinataire PHARMACIE EXEMPLE : 1,78 euro(s)',
+        'réf 0010 2601150099999',
+        '15/01/2026 CONSULTATION (CS) 30,00 25,00 70 % 17,50',
         'réf 0010 2601210023102',
         '07/01/2026 PHARMACIE (PH7) 28,65 28,65 65 % 18,62',
         'franchise à retenir (FRT) -1,00',

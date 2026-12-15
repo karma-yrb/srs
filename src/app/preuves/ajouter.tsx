@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
+import { ChoiceChips } from '@/components/ChoiceChips';
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
@@ -19,6 +20,11 @@ import {
   beneficiaryDisplayName,
   filterRowsForActiveBeneficiary,
 } from '@/domain/beneficiary';
+import {
+  CARE_IMPORT_OPTIONS,
+  careCategoryLabel,
+  type CareImportCategory,
+} from '@/import/careCategory';
 import { detectImportKind, type ImportKind } from '@/import/detectImport';
 import { fetchArrayBuffer, parseExcelBuffer } from '@/import/parseExcel';
 import { parsePdfBuffer } from '@/import/parsePdf';
@@ -83,9 +89,12 @@ export default function AjouterPreuveScreen() {
     activeBeneficiaryId,
   } = useProofStore();
   const [proofType, setProofType] = useState<ProofType>('releve_cpam');
+  const [careCategory, setCareCategory] =
+    useState<CareImportCategory>('consultation');
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const careLabel = careCategoryLabel(careCategory);
 
   function appendFiles(next: PendingFile[]) {
     setFiles((prev) => [...prev, ...next]);
@@ -207,6 +216,7 @@ export default function AjouterPreuveScreen() {
         const ocrResults = await runOcrOnImages(
           imageFiles.map((file) => file.uri),
           proofType,
+          careCategory,
         );
         const kept = filterRowsForActiveBeneficiary(
           ocrResults,
@@ -230,10 +240,10 @@ export default function AjouterPreuveScreen() {
 
       for (const excel of excelFiles) {
         const buffer = await fetchArrayBuffer(excel.uri);
-        const rows = parseExcelBuffer(buffer, proofType);
+        const rows = parseExcelBuffer(buffer, proofType, careCategory);
         if (rows.length === 0) {
           throw new Error(
-            `Aucune ligne exploitable dans ${excel.fileName ?? 'le fichier Excel'}.`,
+            `Aucune ligne ${careLabel.toLowerCase()} exploitable dans ${excel.fileName ?? 'le fichier Excel'}.`,
           );
         }
         const kept = filterRowsForActiveBeneficiary(
@@ -244,7 +254,7 @@ export default function AjouterPreuveScreen() {
         );
         if (kept.length === 0) {
           throw new Error(
-            `Aucune ligne pour ${activeName} dans ${excel.fileName ?? 'le Excel'}.`,
+            `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName} dans ${excel.fileName ?? 'le Excel'}.`,
           );
         }
         for (const row of kept) {
@@ -264,10 +274,10 @@ export default function AjouterPreuveScreen() {
 
       for (const pdf of pdfFiles) {
         const buffer = await fetchArrayBuffer(pdf.uri);
-        const rows = await parsePdfBuffer(buffer, proofType);
+        const rows = await parsePdfBuffer(buffer, proofType, careCategory);
         if (rows.length === 0) {
           throw new Error(
-            `Aucune ligne textuelle dans ${pdf.fileName ?? 'le PDF'} (scan sans texte ?). Exportez en image ou utilisez un PDF avec couche texte.`,
+            `Aucune ligne ${careLabel.toLowerCase()} dans ${pdf.fileName ?? 'le PDF'} (scan sans texte, ou hors catégorie ?). Exportez en image ou utilisez un PDF avec couche texte.`,
           );
         }
         const kept = filterRowsForActiveBeneficiary(
@@ -277,7 +287,7 @@ export default function AjouterPreuveScreen() {
         );
         if (kept.length === 0) {
           throw new Error(
-            `Aucune ligne pour ${activeName} dans ${pdf.fileName ?? 'le PDF'}.`,
+            `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName} dans ${pdf.fileName ?? 'le PDF'}.`,
           );
         }
         for (const row of kept) {
@@ -297,7 +307,7 @@ export default function AjouterPreuveScreen() {
 
       if (drafts.length === 0) {
         throw new Error(
-          `Aucune ligne extraite pour ${activeName}. Changez de bénéficiaire actif ou vérifiez le fichier.`,
+          `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}. Changez de catégorie (Consultation / Pharmacie), de bénéficiaire actif, ou vérifiez le fichier.`,
         );
       }
 
@@ -355,13 +365,19 @@ export default function AjouterPreuveScreen() {
   return (
     <Screen
       title="Ajouter une preuve"
-      subtitle="Import filtré sur le bénéficiaire actif (image / Excel / PDF)."
+      subtitle="Choisir Consultation ou Pharmacie, puis importer (image / Excel / PDF)."
     >
       <ActiveBeneficiaryPicker />
+      <ChoiceChips
+        label="Catégorie à importer"
+        options={CARE_IMPORT_OPTIONS}
+        value={careCategory}
+        onChange={setCareCategory}
+      />
       <NoticeBanner
         tone="info"
         title="Images, Excel et PDF"
-        message="Même bouton Importer (multi-fichiers). Filtrage sur le bénéficiaire actif ; conservation minimale : date / montant / intitulé + type / lien / id bénéficiaire."
+        message={`Mode ${careLabel} : Pharmacie = codes PH7 / HD7 / HDR / FRT ; Consultation = les autres actes. Filtrage aussi sur le bénéficiaire actif.`}
       />
 
       <Text style={styles.section}>Type de preuve</Text>

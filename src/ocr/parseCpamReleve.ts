@@ -1,4 +1,8 @@
 import {
+  filterRowsByCareCategory,
+  type CareImportCategory,
+} from '@/import/careCategory';
+import {
   isCpamTiersPayantLine,
   stripCpamTiersPayantLines,
 } from '@/ocr/cpamTiersPayant';
@@ -260,8 +264,12 @@ function parseLine(
 /**
  * Scanne le texte d’un relevé CPAM et renvoie une ligne SRS par acte
  * (label propre + montant versé signé). Les règlements tiers payant sont ignorés.
+ * Si `careCategory` est fourni : Pharmacie = PH7/HD7/HDR/FRT ; Consultation = le reste.
  */
-export function parseCpamReleveText(text: string): CpamParsedRow[] {
+export function parseCpamReleveText(
+  text: string,
+  careCategory?: CareImportCategory,
+): CpamParsedRow[] {
   if (!text.trim()) {
     return [];
   }
@@ -338,7 +346,10 @@ export function parseCpamReleveText(text: string): CpamParsedRow[] {
     rows.push(parsed);
   }
 
-  return rows;
+  if (!careCategory) {
+    return rows;
+  }
+  return filterRowsByCareCategory(rows, careCategory);
 }
 
 /** Mapping pratique vers ParsedOcrFields (sans exposer code en stockage). */

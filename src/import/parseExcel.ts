@@ -1,4 +1,8 @@
 import * as XLSX from 'xlsx';
+import {
+  filterRowsByCareCategory,
+  type CareImportCategory,
+} from '@/import/careCategory';
 import { isCpamTiersPayantLine } from '@/ocr/cpamTiersPayant';
 import {
   extractAmountCents,
@@ -135,10 +139,12 @@ function dateFromCell(raw: string): string | undefined {
 /**
  * Parse un classeur Excel (.xlsx / .xls) en lignes date / montant / intitulé.
  * Première feuille ; en-têtes FR/EN reconnus, sinon heuristique ligne par ligne.
+ * Filtre optionnel Consultation / Pharmacie (codes PH7/HD7/HDR/FRT).
  */
 export function parseExcelBuffer(
   data: ArrayBuffer,
   proofType: ProofType,
+  careCategory?: CareImportCategory,
 ): ExcelParsedRow[] {
   const workbook = XLSX.read(data, {
     type: 'array',
@@ -251,7 +257,10 @@ export function parseExcelBuffer(
     });
   }
 
-  return results;
+  if (!careCategory) {
+    return results;
+  }
+  return filterRowsByCareCategory(results, careCategory);
 }
 
 export async function fetchArrayBuffer(uri: string): Promise<ArrayBuffer> {

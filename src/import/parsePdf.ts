@@ -1,4 +1,8 @@
 import {
+  filterRowsByCareCategory,
+  type CareImportCategory,
+} from '@/import/careCategory';
+import {
   isCpamTiersPayantLine,
   stripCpamTiersPayantLines,
 } from '@/ocr/cpamTiersPayant';
@@ -154,6 +158,7 @@ function blockLooksUseful(block: string): boolean {
 export async function parsePdfBuffer(
   data: ArrayBuffer,
   proofType: ProofType,
+  careCategory?: CareImportCategory,
 ): Promise<PdfParsedRow[]> {
   const pdfjs = await loadPdfjs();
   const loadingTask = pdfjs.getDocument({
@@ -182,7 +187,10 @@ export async function parsePdfBuffer(
     (proofType === 'releve_cpam' || looksLikeCpamReleve(fullText)) &&
     looksLikeCpamReleve(fullText)
   ) {
-    const cpamRows = parseCpamReleveText(fullText.replace(/\f/g, '\n'));
+    const cpamRows = parseCpamReleveText(
+      fullText.replace(/\f/g, '\n'),
+      careCategory,
+    );
     if (cpamRows.length > 0) {
       return cpamRowsToOcrFields(cpamRows).map((parsed) => ({
         date: parsed.date,
@@ -195,6 +203,10 @@ export async function parsePdfBuffer(
           .join(' · '),
         ocrSource: 'pdf' as const,
       }));
+    }
+    // Document CPAM reconnu mais filtre catégorie vide → pas de fallback générique.
+    if (careCategory) {
+      return [];
     }
   }
 
@@ -235,5 +247,8 @@ export async function parsePdfBuffer(
     });
   }
 
-  return results;
+  if (!careCategory) {
+    return results;
+  }
+  return filterRowsByCareCategory(results, careCategory);
 }

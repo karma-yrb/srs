@@ -1,3 +1,5 @@
+import type { CareImportCategory } from '@/import/careCategory';
+import { filterRowsByCareCategory } from '@/import/careCategory';
 import type { LineExtractionSource, ProofType } from '@/types/preuve';
 import { isCpamTiersPayantLine } from '@/ocr/cpamTiersPayant';
 import {
@@ -38,6 +40,7 @@ function parseImageLines(
   rawLines: string[],
   proofType: ProofType,
   ocrSource: Exclude<LineExtractionSource, 'excel' | 'pdf'>,
+  careCategory?: CareImportCategory,
 ): OcrRunResult[] {
   const fullText = rawLines.join('\n');
 
@@ -45,7 +48,7 @@ function parseImageLines(
     proofType === 'releve_cpam' &&
     looksLikeCpamReleve(fullText)
   ) {
-    const cpamRows = parseCpamReleveText(fullText);
+    const cpamRows = parseCpamReleveText(fullText, careCategory);
     if (cpamRows.length > 0) {
       return cpamRowsToOcrFields(cpamRows).map((parsed) => {
         const amountLabel =
@@ -62,6 +65,10 @@ function parseImageLines(
         };
       });
     }
+    // Parseur CPAM OK mais filtre catégorie vide → ne pas retomber sur le générique.
+    if (looksLikeCpamReleve(fullText) && careCategory) {
+      return [];
+    }
   }
 
   // Fallback générique : ignorer un OCR réduit à une ligne « réglé le … ».
@@ -73,13 +80,15 @@ function parseImageLines(
   if (parsed.confidence === 0 && parsed.date == null && parsed.amountCents == null) {
     return [];
   }
-  return [
-    {
-      ...parsed,
-      rawText: fullText,
-      ocrSource,
-    },
-  ];
+  const row = {
+    ...parsed,
+    rawText: fullText,
+    ocrSource,
+  };
+  if (!careCategory) {
+    return [row];
+  }
+  return filterRowsByCareCategory([row], careCategory);
 }
 
 /**
@@ -94,20 +103,22 @@ function parseImageLines(
 export async function runOcrOnImage(
   imageUri: string,
   proofType: ProofType,
+  careCategory?: CareImportCategory,
 ): Promise<OcrRunResult[]> {
   const nativeLines = await tryNativeExtract(imageUri);
   const ocrSource = nativeLines ? 'native' : 'fallback';
   const rawLines = nativeLines ?? fallbackDemoText(proofType);
-  return parseImageLines(rawLines, proofType, ocrSource);
+  return parseImageLines(rawLines, proofType, ocrSource, careCategory);
 }
 
 export async function runOcrOnImages(
   imageUris: string[],
   proofType: ProofType,
+  careCategory?: CareImportCategory,
 ): Promise<OcrRunResult[]> {
   const results: OcrRunResult[] = [];
   for (const uri of imageUris) {
-    results.push(...(await runOcrOnImage(uri, proofType)));
+    results.push(...(await runOcrOnImage(uri, proofType, careCategory)));
   }
   return results;
 }
