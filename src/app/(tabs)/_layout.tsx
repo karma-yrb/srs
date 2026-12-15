@@ -47,13 +47,16 @@ function SideNav() {
         return (
           <Link key={item.href} href={item.href} asChild>
             <Pressable
-              style={[styles.sideItem, focused && styles.sideItemFocused]}
+              style={StyleSheet.flatten([
+                styles.sideItem,
+                focused && styles.sideItemFocused,
+              ])}
             >
               <Text
-                style={[
+                style={StyleSheet.flatten([
                   styles.sideItemLabel,
                   focused && styles.sideItemLabelFocused,
-                ]}
+                ])}
               >
                 {item.label}
               </Text>
