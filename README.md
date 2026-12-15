@@ -167,6 +167,7 @@ npx eas-cli@latest build --profile development
 5. Après validation, deux suites possibles (même enregistrement) :
    - **Valider puis lier à un soin** → écran de rattachement immédiat
    - **Valider sans lier (à classer)** → file **à classer** dans Preuves, à lier plus tard
+   - **Écarter** → retire la ligne du lot sans la conserver comme opération (confirmation modale), puis enchaîne la suivante
 6. Rattacher à un soin existant, créer le soin, ou reporter
 
 Détail : [docs/processus-ocr.md](docs/processus-ocr.md).

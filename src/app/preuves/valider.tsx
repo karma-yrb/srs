@@ -49,6 +49,7 @@ export default function ValiderOcrScreen() {
     activeBeneficiaryId,
     confirmLineValidation,
     ignoreLine,
+    deleteLine,
   } = useProofStore();
   const confirm = useConfirm();
   const line = useMemo(
@@ -215,6 +216,27 @@ export default function ValiderOcrScreen() {
     });
   }
 
+  /** Retire la ligne du flux sans la conserver comme opération / preuve. */
+  function askDiscardLine() {
+    void confirm({
+      title: 'Écarter cette ligne ?',
+      message: hasMoreInBatch
+        ? 'La ligne sera retirée du lot sans être enregistrée comme opération. Aucune preuve ni soin ne sera créé. La validation enchaînera sur la ligne suivante du lot.'
+        : 'La ligne sera retirée du flux sans être enregistrée comme opération. Aucune preuve ni soin ne sera créé. Retour à Preuves ensuite.',
+      tone: 'danger',
+      confirmLabel: 'Écarter',
+      cancelLabel: 'Annuler',
+    }).then((ok) => {
+      if (!ok) {
+        return;
+      }
+      const batchId = currentLine.batchId;
+      const excludedId = currentLine.id;
+      deleteLine(excludedId);
+      continueBatchOrPreuves(lines, batchId, excludedId);
+    });
+  }
+
   const sourceLabel =
     currentLine.ocrSource === 'excel'
       ? 'Excel'
@@ -259,7 +281,7 @@ export default function ValiderOcrScreen() {
           title={`Lot multi-lignes · ${progress.current} / ${progress.total}`}
           message={
             hasMoreInBatch
-              ? `Encore ${progress.remainingToValidate - 1} autre(s) ligne(s) à valider dans ce lot après celle-ci. Chaque ligne est traitée une par une (lier ou non) avant le retour à Preuves.`
+              ? `Encore ${progress.remainingToValidate - 1} autre(s) ligne(s) à valider dans ce lot après celle-ci. Chaque ligne est traitée une par une (lier, sans lier, ou écarter) avant le retour à Preuves.`
               : 'Dernière ligne à valider de ce lot. Après cette étape, retour à Preuves.'
           }
         />
@@ -324,8 +346,8 @@ export default function ValiderOcrScreen() {
       {hasDuplicate ? (
         <>
           <Text style={styles.actionsIntro}>
-            Doublon signalé clairement : ignorez-le, ou validez pour le
-            conserver volontairement.
+            Doublon signalé clairement : ignorez-le, validez pour le conserver
+            volontairement, ou écartez-le du lot sans l’enregistrer.
           </Text>
           <PrimaryButton
             label="Ignorer ce doublon"
@@ -335,8 +357,8 @@ export default function ValiderOcrScreen() {
         </>
       ) : (
         <Text style={styles.actionsIntro}>
-          Les deux choix enregistrent la même chose (date, montant, intitulé) et
-          effacent le texte source. Seule la suite change :
+          Valider enregistre date, montant et intitulé (texte source effacé).
+          Écarter retire la ligne du flux sans la conserver comme opération :
         </Text>
       )}
 
@@ -371,6 +393,17 @@ export default function ValiderOcrScreen() {
           : hasMoreInBatch
             ? 'Place la ligne « à classer », puis enchaîne automatiquement la ligne suivante du même lot.'
             : 'Remet la ligne dans la file « à classer » de Preuves, pour la lier plus tard.'}
+      </Text>
+
+      <PrimaryButton
+        label="Écarter"
+        variant="danger"
+        onPress={askDiscardLine}
+      />
+      <Text style={styles.actionHint}>
+        {hasMoreInBatch
+          ? 'Retire cette ligne du lot sans l’enregistrer, puis enchaîne la suivante.'
+          : 'Retire cette ligne du flux sans l’enregistrer comme opération.'}
       </Text>
     </Screen>
   );
