@@ -10,6 +10,7 @@ import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS } from '@/types/preuve';
+import { formatDisplayDate } from '@/utils/date';
 import { centsToInput, euroInputToCents } from '@/utils/money';
 
 export default function ValiderOcrScreen() {
@@ -112,6 +113,9 @@ export default function ValiderOcrScreen() {
         <Text style={styles.metaTitle}>
           {PROOF_TYPE_LABELS[currentLine.proofType]}
         </Text>
+        <Text style={styles.metaDate}>
+          Date de l&apos;opération : {formatDisplayDate(date || currentLine.date)}
+        </Text>
         <Text style={styles.metaText}>
           Source : {sourceLabel} · confiance{' '}
           {Math.round(currentLine.confidence * 100)}%
@@ -183,6 +187,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: colors.accent,
+  },
+  metaDate: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.text,
   },
   metaText: {
     fontSize: 13,

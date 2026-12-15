@@ -4,23 +4,26 @@ import { colors } from '@/theme/colors';
 
 type InfoCardProps = {
   title: string;
+  /** Date d’opération, toujours visible (non tronquée) avant la meta. */
+  date?: string;
   meta?: string;
   amount?: string;
   badge?: string;
-  /** Actions collées sur la ligne meta/source (ou titre si pas de meta). */
+  /** Actions collées sur la ligne titre/date/source (ou titre si pas de meta). */
   actions?: ReactNode;
   children?: ReactNode;
 };
 
 export function InfoCard({
   title,
+  date,
   meta,
   amount,
   badge,
   actions,
   children,
 }: InfoCardProps) {
-  const showMetaRow = Boolean(meta) || Boolean(actions);
+  const showMetaRow = Boolean(date) || Boolean(meta) || Boolean(actions);
 
   return (
     <View style={styles.card}>
@@ -32,13 +35,18 @@ export function InfoCard({
       </View>
       {showMetaRow ? (
         <View style={styles.metaRow}>
+          {date ? (
+            <Text style={styles.date} numberOfLines={1}>
+              {date}
+            </Text>
+          ) : null}
           {meta ? (
             <Text style={styles.meta} numberOfLines={1}>
-              {meta}
+              {date ? `· ${meta}` : meta}
             </Text>
-          ) : (
+          ) : date || actions ? (
             <View style={styles.metaSpacer} />
-          )}
+          ) : null}
           {actions}
         </View>
       ) : null}
@@ -77,9 +85,16 @@ const styles = StyleSheet.create({
   metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    // Pas de wrap : la meta tronque, les actions restent sur la même ligne.
+    gap: 6,
+    // Pas de wrap : la date reste entière, la meta tronque, les actions restent.
     flexWrap: 'nowrap',
+  },
+  date: {
+    flexShrink: 0,
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.text,
+    letterSpacing: 0.2,
   },
   meta: {
     flex: 1,

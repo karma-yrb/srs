@@ -10,6 +10,7 @@ import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS } from '@/types/preuve';
+import { formatDisplayDate } from '@/utils/date';
 
 export default function PreuvesScreen() {
   const {
@@ -89,7 +90,8 @@ export default function PreuvesScreen() {
           <InfoCard
             key={line.id}
             title={line.label ?? 'Ligne OCR'}
-            meta={`${PROOF_TYPE_LABELS[line.proofType]} · ${line.date ?? 'Date ?'} · conf. ${Math.round(line.confidence * 100)}%`}
+            date={formatDisplayDate(line.date)}
+            meta={`${PROOF_TYPE_LABELS[line.proofType]} · conf. ${Math.round(line.confidence * 100)}%`}
             amount={
               line.amountCents != null
                 ? centsToEuroLabel(line.amountCents)
@@ -131,6 +133,7 @@ export default function PreuvesScreen() {
             <InfoCard
               key={line.id}
               title={line.label ?? 'Extraction OCR'}
+              date={formatDisplayDate(line.date)}
               meta={`${PROOF_TYPE_LABELS[line.proofType]} · source ${line.ocrSource}`}
               amount={
                 line.amountCents != null
@@ -166,7 +169,8 @@ export default function PreuvesScreen() {
           <InfoCard
             key={line.id}
             title={line.label ?? 'Preuve classée'}
-            meta={`${PROOF_TYPE_LABELS[line.proofType]} · ${line.date ?? 'Date ?'}${careLabel(line.careExpenseId) ? ` · ${careLabel(line.careExpenseId)}` : ''}`}
+            date={formatDisplayDate(line.date)}
+            meta={`${PROOF_TYPE_LABELS[line.proofType]}${careLabel(line.careExpenseId) ? ` · ${careLabel(line.careExpenseId)}` : ''}`}
             amount={
               line.amountCents != null
                 ? centsToEuroLabel(line.amountCents)
