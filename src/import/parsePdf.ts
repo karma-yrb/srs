@@ -38,11 +38,16 @@ type PdfjsDocument = {
 
 let pdfjsPromise: Promise<PdfjsModule> | null = null;
 
+/** Base web Expo (`experiments.baseUrl`) — worker servi depuis public/, pas la route. */
+const APP_BASE_URL = '/srs/';
+
 function resolveWorkerSrc(version: string): string {
-  // Même origine (fichier copié dans public/) — compatible Expo baseUrl `/srs/`.
-  if (typeof document !== 'undefined' && document.baseURI) {
+  // Toujours ancré sur la base de l'app (`/srs/`), jamais sur document.baseURI
+  // (sinon /srs/preuves/… → 404 pour pdf.worker.min.mjs sur GitHub Pages).
+  if (typeof window !== 'undefined' && window.location?.origin) {
     try {
-      return new URL('pdf.worker.min.mjs', document.baseURI).href;
+      return new URL('pdf.worker.min.mjs', `${window.location.origin}${APP_BASE_URL}`)
+        .href;
     } catch {
       // ignore
     }
