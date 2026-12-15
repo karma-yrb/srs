@@ -58,9 +58,11 @@ export default function ValiderOcrScreen() {
   const sourceLabel =
     currentLine.ocrSource === 'excel'
       ? 'Excel'
-      : currentLine.ocrSource === 'fallback'
-        ? 'fallback (démo web / sans module natif)'
-        : 'native';
+      : currentLine.ocrSource === 'pdf'
+        ? 'PDF'
+        : currentLine.ocrSource === 'fallback'
+          ? 'fallback (démo web / sans module natif)'
+          : 'native';
 
   return (
     <Screen
@@ -83,10 +85,18 @@ export default function ValiderOcrScreen() {
         />
       ) : null}
 
+      {currentLine.ocrSource === 'pdf' ? (
+        <NoticeBanner
+          tone="info"
+          title="Import PDF"
+          message="Texte extrait d’un PDF. Seuls date, montant et intitulé seront conservés après validation. Les scans sans couche texte ne sont pas lus."
+        />
+      ) : null}
+
       <NoticeBanner
         tone="info"
         title="Minimisation des données"
-        message="Après validation, le texte brut et les fichiers sources (images / Excel) ne sont pas conservés — uniquement date, montant, intitulé, type et lien soin."
+        message="Après validation, le texte brut et les fichiers sources (images / Excel / PDF) ne sont pas conservés — uniquement date, montant, intitulé, type et lien soin."
       />
 
       <View style={styles.metaBox}>

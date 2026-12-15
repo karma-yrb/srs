@@ -21,9 +21,9 @@ Dépôt GitHub : [karma-yrb/srs](https://github.com/karma-yrb/srs)
 
 ## Approche produit
 
-Entrée principale = **import de preuves** : captures d'écran (ameli, mutuelle, banque) via **OCR**, ou **Excel** (`.xlsx` / `.xls`) via le **même bouton Importer**, puis **validation humaine** avant enregistrement.
+Entrée principale = **import de preuves** : captures d'écran (ameli, mutuelle, banque) via **OCR**, **Excel** (`.xlsx` / `.xls`) ou **PDF** textuel via le **même bouton Importer** (sélection multiple), puis **validation humaine** avant enregistrement.
 
-**Minimisation des données** : après extraction / validation, seuls **date**, **montant**, **intitulé** (plus type de preuve et lien soin, éventuellement une référence opérationnelle) sont conservés. Le texte OCR brut et les fichiers sources (images / Excel) ne sont **pas** persistés.
+**Minimisation des données** : après extraction / validation, seuls **date**, **montant**, **intitulé** (plus type de preuve et lien soin, éventuellement une référence opérationnelle) sont conservés. Le texte brut et les fichiers sources (images / Excel / PDF) ne sont **pas** persistés.
 
 Types de preuves :
 
@@ -43,11 +43,12 @@ Lib retenue : **`expo-text-extractor`** (ML Kit sur Android, Apple Vision sur iO
 
 Compléments :
 
-- **`expo-document-picker`** : bouton **Importer** (images + Excel)
+- **`expo-document-picker`** : bouton **Importer** (images + Excel + PDF, multi-fichiers)
 - **`expo-image-picker`** : caméra native uniquement
 - **`xlsx`** : lecture locale des classeurs (colonnes date / montant / intitulé)
+- **`pdfjs-dist`** : extraction de la couche texte des PDF
 - parsing heuristique local (`src/ocr/parseOcrText.ts`)
-- **fallback démo** si le module natif est indisponible (**navigateur**, Expo Go sans development build) : texte d'exemple + même parsing pour les images ; l’Excel est lu réellement
+- **fallback démo** si le module natif est indisponible (**navigateur**, Expo Go sans development build) : texte d'exemple + même parsing pour les images ; Excel et PDF textuels sont lus réellement
 
 OCR natif réel = **development build** (`npx expo run:ios|android` ou EAS `development`), pas le navigateur.
 
@@ -56,7 +57,7 @@ OCR natif réel = **development build** (`npx expo run:ios|android` ou EAS `deve
 - Expo SDK 58 + Expo Router (`src/app/`)
 - React Native Web (`react-dom`, `react-native-web`, `@expo/metro-runtime`)
 - PWA : `public/manifest.json`, icônes, service worker léger `public/sw.js`
-- `expo-text-extractor` + `expo-document-picker` + `expo-image-picker` + `xlsx`
+- `expo-text-extractor` + `expo-document-picker` + `expo-image-picker` + `xlsx` + `pdfjs-dist`
 
 ## Structure
 
@@ -70,7 +71,7 @@ src/
   components/
   hooks/useLayoutMode.ts # breakpoint desktop web
   ocr/
-  import/                # détection image/Excel + parse Excel
+  import/                # détection image/Excel/PDF + parse Excel/PDF
   state/ProofStore.tsx   # create + update/delete (cascade liens)
   version.ts             # APP_VERSION + RELEASE_NOTES (UI)
 CHANGELOG.md             # notes semver (humain / git)
@@ -158,12 +159,12 @@ npx eas-cli@latest build --profile development
 ## Flux import / OCR (MVP)
 
 1. Onglet **Preuves** → **Ajouter une preuve**
-2. Choisir le type, puis **Importer** (images et/ou `.xlsx` / `.xls`) — caméra native en option
-3. Extraire → OCR pour les images, parse Excel pour les tableurs → champs préremplis (date, montant, intitulé)
+2. Choisir le type, puis **Importer** une ou plusieurs images, `.xlsx` / `.xls` et/ou PDF — caméra native en option
+3. Extraire → OCR pour les images, parse Excel / PDF → champs préremplis (date, montant, intitulé)
 4. Corriger puis valider (obligatoire) → purge du texte brut ; fichiers sources non conservés
 5. Rattacher à un soin existant, créer le soin, ou laisser dans la file **à classer**
 
-Sur **web**, une bannière indique le **mode OCR démo (fallback)** pour les images ; l’import Excel fonctionne vraiment.
+Sur **web**, une bannière indique le **mode OCR démo (fallback)** pour les images ; l’import Excel et PDF textuel fonctionne vraiment.
 
 ## Modifier / supprimer
 
@@ -177,13 +178,14 @@ Sur Preuves (file à classer + preuves enregistrées), Soins, Remboursements et 
 
 - Contenu centré (max ~960px) sur grand écran
 - Navigation latérale desktop ; barre d’onglets en bas sur mobile web
-- Écran Preuves : bouton **Importer** (images + Excel), pas de caméra web
+- Écran Preuves : bouton **Importer** (images + Excel + PDF, multi), pas de caméra web
 
 ## Limites connues
 
 - OCR dans le navigateur = **fallback démo**, pas d’extraction réelle des pixels
-- Caméra web non proposée (bouton **Importer** + Excel)
+- Caméra web non proposée (bouton **Importer** : images + Excel + PDF)
 - Excel : première feuille ; en-têtes FR/EN reconnus (`date`, `montant`, `intitulé` / `libellé`, …) sinon heuristique cellule par cellule
+- PDF : couche texte uniquement (scans image-only non supportés pour l’instant)
 - Service worker minimal : utile pour l’installabilité / offline léger ; ne remplace pas une app native
 - Données encore locales en mémoire (store MVP), pas de backend — et volontairement minimisées après validation
 

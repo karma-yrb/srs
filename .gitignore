@@ -39,3 +39,6 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# PDF.js worker (copié depuis node_modules via scripts/copy-pdf-worker.mjs)
+/public/pdf.worker.min.mjs

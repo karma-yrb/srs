@@ -7,8 +7,8 @@ export type ProofType =
   | 'releve_mutuelle'
   | 'virement_banque';
 
-/** Provenance d’un lot — sans URI d’image persistée. */
-export type ProofSourceKind = 'image' | 'excel';
+/** Provenance d’un lot — sans URI / octets persistés. */
+export type ProofSourceKind = 'image' | 'excel' | 'pdf';
 
 export type ExtractedLineValidationStatus =
   | 'a_valider'
@@ -17,10 +17,10 @@ export type ExtractedLineValidationStatus =
   | 'classee'
   | 'ignoree';
 
-export type LineExtractionSource = 'native' | 'fallback' | 'excel';
+export type LineExtractionSource = 'native' | 'fallback' | 'excel' | 'pdf';
 
 /**
- * Ligne extraite (OCR ou Excel), corrigible avant enregistrement.
+ * Ligne extraite (OCR, Excel ou PDF), corrigible avant enregistrement.
  * Après validation : uniquement date / montant / intitulé (+ type, lien, réf utiles).
  * `rawText` n’existe que pendant `a_valider` (aide à la correction), puis est purgé.
  */
@@ -45,7 +45,7 @@ export type ProofBatch = {
   id: EntityId;
   proofType: ProofType;
   createdAt: string;
-  /** image | excel — les octets / URI ne sont pas conservés après extraction. */
+  /** image | excel | pdf — les octets / URI ne sont pas conservés après extraction. */
   sourceKind?: ProofSourceKind;
   sourceFileNames?: string[];
   note?: string;

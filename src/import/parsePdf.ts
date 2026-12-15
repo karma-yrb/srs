@@ -1,0 +1,192 @@
+import {
+  extractAmountCents,
+  extractDate,
+  parseOcrText,
+} from '@/ocr/parseOcrText';
+import type { LineExtractionSource, ProofType } from '@/types/preuve';
+
+export type PdfParsedRow = {
+  date?: string;
+  amountCents?: number;
+  label?: string;
+  reference?: string;
+  confidence: number;
+  rawText: string;
+  ocrSource: LineExtractionSource;
+};
+
+type PdfjsTextItem = {
+  str?: string;
+  hasEOL?: boolean;
+};
+
+type PdfjsModule = {
+  version: string;
+  GlobalWorkerOptions: { workerSrc: string };
+  getDocument: (params: {
+    data: ArrayBuffer | Uint8Array;
+    verbosity?: number;
+  }) => { promise: Promise<PdfjsDocument> };
+};
+
+type PdfjsDocument = {
+  numPages: number;
+  getPage: (pageNumber: number) => Promise<{
+    getTextContent: () => Promise<{ items: PdfjsTextItem[] }>;
+  }>;
+};
+
+let pdfjsPromise: Promise<PdfjsModule> | null = null;
+
+function resolveWorkerSrc(version: string): string {
+  // Même origine (fichier copié dans public/) — compatible Expo baseUrl `/srs/`.
+  if (typeof document !== 'undefined' && document.baseURI) {
+    try {
+      return new URL('pdf.worker.min.mjs', document.baseURI).href;
+    } catch {
+      // ignore
+    }
+  }
+  // Secours CDN piné (navigateur hors Pages / tests).
+  return `https://unpkg.com/pdfjs-dist@${version}/build/pdf.worker.min.mjs`;
+}
+
+async function loadPdfjs(): Promise<PdfjsModule> {
+  if (!pdfjsPromise) {
+    pdfjsPromise = (async () => {
+      const mod = (await import('pdfjs-dist')) as unknown as PdfjsModule;
+      // Évite le bug Metro `import.meta.url` pour le worker.
+      mod.GlobalWorkerOptions.workerSrc = resolveWorkerSrc(mod.version);
+      return mod;
+    })();
+  }
+  return pdfjsPromise;
+}
+
+function itemsToText(items: PdfjsTextItem[]): string {
+  let out = '';
+  for (const item of items) {
+    if (!item || typeof item.str !== 'string') {
+      continue;
+    }
+    out += item.str;
+    if (item.hasEOL) {
+      out += '\n';
+    } else if (item.str && !item.str.endsWith(' ')) {
+      out += ' ';
+    }
+  }
+  return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/**
+ * Découpe un texte PDF en blocs candidats (pages / paragraphes / entrées datées).
+ */
+export function splitPdfTextIntoBlocks(text: string): string[] {
+  const cleaned = text.replace(/\r\n/g, '\n').trim();
+  if (!cleaned) {
+    return [];
+  }
+
+  const byPage = cleaned
+    .split(/\f+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const seeds = byPage.length > 1 ? byPage : [cleaned];
+  const blocks: string[] = [];
+
+  for (const seed of seeds) {
+    const paragraphs = seed
+      .split(/\n{2,}/)
+      .map((part) => part.trim())
+      .filter((part) => part.length >= 4);
+
+    if (paragraphs.length > 1) {
+      blocks.push(...paragraphs);
+      continue;
+    }
+
+    // Nouvelle entrée potentielle avant chaque date en début de ligne.
+    const dated = seed
+      .split(
+        /(?=(?:^|\n)\s*(?:\d{2}[./-]\d{2}[./-]\d{4}|\d{4}[./-]\d{2}[./-]\d{2}))/,
+      )
+      .map((part) => part.trim())
+      .filter((part) => part.length >= 4);
+
+    if (dated.length > 1) {
+      blocks.push(...dated);
+      continue;
+    }
+
+    blocks.push(seed);
+  }
+
+  return blocks;
+}
+
+function blockLooksUseful(block: string): boolean {
+  return extractDate(block) != null || extractAmountCents(block) != null;
+}
+
+/**
+ * Parse un PDF textuel en lignes date / montant / intitulé.
+ * Les PDF scannés (sans couche texte) renvoient [].
+ */
+export async function parsePdfBuffer(
+  data: ArrayBuffer,
+  proofType: ProofType,
+): Promise<PdfParsedRow[]> {
+  const pdfjs = await loadPdfjs();
+  const loadingTask = pdfjs.getDocument({
+    data: data.slice(0),
+    verbosity: 0,
+  });
+  const pdf = await loadingTask.promise;
+
+  const pageTexts: string[] = [];
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    const page = await pdf.getPage(pageNumber);
+    const content = await page.getTextContent();
+    const pageText = itemsToText(content.items);
+    if (pageText) {
+      pageTexts.push(pageText);
+    }
+  }
+
+  const fullText = pageTexts.join('\f');
+  if (!fullText.trim()) {
+    return [];
+  }
+
+  const blocks = splitPdfTextIntoBlocks(fullText);
+  const usefulBlocks = blocks.filter(blockLooksUseful);
+  const targets = usefulBlocks.length > 0 ? usefulBlocks : [fullText];
+
+  const results: PdfParsedRow[] = [];
+  for (const block of targets) {
+    const lines = block
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const parsed = parseOcrText(lines.length > 0 ? lines : [block], proofType);
+    if (
+      parsed.date == null &&
+      parsed.amountCents == null &&
+      block.replace(/\s/g, '').length < 8
+    ) {
+      continue;
+    }
+    results.push({
+      date: parsed.date,
+      amountCents: parsed.amountCents,
+      label: parsed.label,
+      reference: parsed.reference,
+      confidence: Math.max(0.4, parsed.confidence),
+      rawText: block,
+      ocrSource: 'pdf',
+    });
+  }
+
+  return results;
+}

@@ -8,7 +8,7 @@ import {
 export type OcrRunResult = ParsedOcrFields & {
   /** Texte brut temporaire — purgé à la validation. */
   rawText: string;
-  ocrSource: Exclude<LineExtractionSource, 'excel'>;
+  ocrSource: Exclude<LineExtractionSource, 'excel' | 'pdf'>;
 };
 
 async function tryNativeExtract(imageUri: string): Promise<string[] | null> {

@@ -14,26 +14,61 @@ import {
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
-import { detectImportKind } from '@/import/detectImport';
+import { detectImportKind, type ImportKind } from '@/import/detectImport';
 import { fetchArrayBuffer, parseExcelBuffer } from '@/import/parseExcel';
+import { parsePdfBuffer } from '@/import/parsePdf';
 import { runOcrOnImages } from '@/ocr/runOcr';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import {
   PROOF_TYPE_LABELS,
   PROOF_TYPES,
+  type LineExtractionSource,
   type ProofSourceKind,
   type ProofType,
 } from '@/types/preuve';
 
 const isWeb = Platform.OS === 'web';
 
+type PendingKind = Exclude<ImportKind, 'unknown'>;
+
 type PendingFile = {
   id: string;
-  kind: 'image' | 'excel';
+  kind: PendingKind;
   uri: string;
   fileName?: string;
 };
+
+const KIND_LABEL: Record<PendingKind, string> = {
+  image: 'Image',
+  excel: 'Tableur',
+  pdf: 'PDF',
+};
+
+const KIND_BADGE: Record<Exclude<PendingKind, 'image'>, string> = {
+  excel: 'XLS',
+  pdf: 'PDF',
+};
+
+function uniqueSourceKind(kinds: PendingKind[]): ProofSourceKind | undefined {
+  const set = new Set(kinds);
+  if (set.size !== 1) {
+    return undefined;
+  }
+  return [...set][0];
+}
+
+function mixedNote(kinds: PendingKind[]): string | undefined {
+  const set = new Set(kinds);
+  if (set.size <= 1) {
+    return undefined;
+  }
+  const parts: string[] = [];
+  if (set.has('image')) parts.push('image');
+  if (set.has('excel')) parts.push('Excel');
+  if (set.has('pdf')) parts.push('PDF');
+  return `Import mixte ${parts.join(' + ')}`;
+}
 
 export default function AjouterPreuveScreen() {
   const { createBatchWithLines } = useProofStore();
@@ -53,6 +88,7 @@ export default function AjouterPreuveScreen() {
       copyToCacheDirectory: true,
       type: [
         'image/*',
+        'application/pdf',
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         'application/vnd.ms-excel',
       ],
@@ -63,6 +99,7 @@ export default function AjouterPreuveScreen() {
     }
 
     const next: PendingFile[] = [];
+    const rejected: string[] = [];
     for (const [index, asset] of result.assets.entries()) {
       const kind = detectImportKind({
         fileName: asset.name,
@@ -70,9 +107,7 @@ export default function AjouterPreuveScreen() {
         uri: asset.uri,
       });
       if (kind === 'unknown') {
-        setError(
-          `Format non reconnu : ${asset.name || 'fichier'}. Utilisez une image ou un Excel (.xlsx / .xls).`,
-        );
+        rejected.push(asset.name || 'fichier');
         continue;
       }
       next.push({
@@ -81,6 +116,11 @@ export default function AjouterPreuveScreen() {
         uri: asset.uri,
         fileName: asset.name || undefined,
       });
+    }
+    if (rejected.length > 0) {
+      setError(
+        `Format non reconnu : ${rejected.join(', ')}. Utilisez image, Excel (.xlsx / .xls) ou PDF.`,
+      );
     }
     if (next.length > 0) {
       appendFiles(next);
@@ -126,7 +166,7 @@ export default function AjouterPreuveScreen() {
 
   async function launchExtraction() {
     if (files.length === 0) {
-      setError('Ajoutez au moins une image ou un fichier Excel.');
+      setError('Ajoutez au moins une image, un Excel ou un PDF.');
       return;
     }
 
@@ -141,11 +181,12 @@ export default function AjouterPreuveScreen() {
         reference?: string;
         rawText?: string;
         confidence: number;
-        ocrSource: 'native' | 'fallback' | 'excel';
+        ocrSource: LineExtractionSource;
       }[] = [];
 
       const imageFiles = files.filter((file) => file.kind === 'image');
       const excelFiles = files.filter((file) => file.kind === 'excel');
+      const pdfFiles = files.filter((file) => file.kind === 'pdf');
 
       if (imageFiles.length > 0) {
         const ocrResults = await runOcrOnImages(
@@ -188,12 +229,34 @@ export default function AjouterPreuveScreen() {
         }
       }
 
+      for (const pdf of pdfFiles) {
+        const buffer = await fetchArrayBuffer(pdf.uri);
+        const rows = await parsePdfBuffer(buffer, proofType);
+        if (rows.length === 0) {
+          throw new Error(
+            `Aucune ligne textuelle dans ${pdf.fileName ?? 'le PDF'} (scan sans texte ?). Exportez en image ou utilisez un PDF avec couche texte.`,
+          );
+        }
+        for (const row of rows) {
+          drafts.push({
+            proofType,
+            date: row.date,
+            amountCents: row.amountCents,
+            label: row.label,
+            reference: row.reference,
+            rawText: row.rawText,
+            confidence: row.confidence,
+            ocrSource: row.ocrSource,
+          });
+        }
+      }
+
       if (drafts.length === 0) {
         throw new Error('Aucune ligne extraite.');
       }
 
-      const sourceKind: ProofSourceKind =
-        excelFiles.length > 0 && imageFiles.length === 0 ? 'excel' : 'image';
+      const kinds = files.map((file) => file.kind);
+      const sourceKind = uniqueSourceKind(kinds);
       const sourceFileNames = files
         .map((file) => file.fileName)
         .filter((name): name is string => Boolean(name));
@@ -202,15 +265,10 @@ export default function AjouterPreuveScreen() {
       const { lineIds } = createBatchWithLines({
         proofType,
         drafts,
-        sourceKind: excelFiles.length > 0 && imageFiles.length > 0
-          ? undefined
-          : sourceKind,
+        sourceKind,
         sourceFileNames:
           sourceFileNames.length > 0 ? sourceFileNames : undefined,
-        note:
-          excelFiles.length > 0 && imageFiles.length > 0
-            ? 'Import mixte image + Excel'
-            : undefined,
+        note: mixedNote(kinds),
       });
 
       const firstLineId = lineIds[0];
@@ -235,23 +293,35 @@ export default function AjouterPreuveScreen() {
 
   const imageCount = files.filter((file) => file.kind === 'image').length;
   const excelCount = files.filter((file) => file.kind === 'excel').length;
+  const pdfCount = files.filter((file) => file.kind === 'pdf').length;
+
+  const extractLabel =
+    files.length === 0
+      ? 'Extraire'
+      : imageCount > 0 && excelCount === 0 && pdfCount === 0
+        ? "Lancer l'OCR"
+        : excelCount > 0 && imageCount === 0 && pdfCount === 0
+          ? 'Lire le Excel'
+          : pdfCount > 0 && imageCount === 0 && excelCount === 0
+            ? 'Lire le PDF'
+            : 'Extraire';
 
   return (
     <Screen
       title="Ajouter une preuve"
-      subtitle="Choisissez le type, importez des images et/ou un Excel (.xlsx / .xls), puis lancez l’extraction."
+      subtitle="Choisissez le type, importez une ou plusieurs images, Excel (.xlsx / .xls) et/ou PDF, puis lancez l’extraction."
     >
       {isWeb ? (
         <NoticeBanner
           tone="warning"
           title="Mode web — OCR démo pour les images"
-          message="L’OCR natif n’est pas disponible dans le navigateur : les images utilisent un texte d’exemple. L’import Excel lit vraiment le classeur. Les fichiers sources ne sont pas conservés après extraction."
+          message="L’OCR natif n’est pas disponible dans le navigateur : les images utilisent un texte d’exemple. Excel et PDF textuels sont lus réellement. Les fichiers sources ne sont pas conservés après extraction."
         />
       ) : (
         <NoticeBanner
           tone="info"
-          title="Images et Excel"
-          message="Même bouton Importer pour captures et tableurs. Après extraction, seules date / montant / intitulé sont gardés (pas d’image ni de texte brut durable)."
+          title="Images, Excel et PDF"
+          message="Même bouton Importer pour captures, tableurs et PDF (sélection multiple). Après extraction, seules date / montant / intitulé sont gardés (pas de fichier ni de texte brut durable)."
         />
       )}
 
@@ -308,16 +378,18 @@ export default function AjouterPreuveScreen() {
               {file.kind === 'image' ? (
                 <Image source={{ uri: file.uri }} style={styles.preview} />
               ) : (
-                <View style={styles.excelBadge}>
-                  <Text style={styles.excelBadgeText}>XLS</Text>
+                <View style={styles.fileBadge}>
+                  <Text style={styles.fileBadgeText}>
+                    {KIND_BADGE[file.kind]}
+                  </Text>
                 </View>
               )}
               <View style={styles.fileMeta}>
                 <Text style={styles.fileName} numberOfLines={2}>
-                  {file.fileName ?? (file.kind === 'excel' ? 'Excel' : 'Image')}
+                  {file.fileName ?? KIND_LABEL[file.kind]}
                 </Text>
                 <Text style={styles.fileKind}>
-                  {file.kind === 'excel' ? 'Tableur' : 'Image'} — aperçu local
+                  {KIND_LABEL[file.kind]} — aperçu local
                 </Text>
               </View>
               <Pressable onPress={() => removeFile(file.id)} hitSlop={8}>
@@ -326,16 +398,21 @@ export default function AjouterPreuveScreen() {
             </View>
           ))}
           <Text style={styles.hint}>
-            {imageCount > 0 ? `${imageCount} image(s)` : null}
-            {imageCount > 0 && excelCount > 0 ? ' · ' : null}
-            {excelCount > 0 ? `${excelCount} Excel` : null}
+            {[
+              imageCount > 0 ? `${imageCount} image(s)` : null,
+              excelCount > 0 ? `${excelCount} Excel` : null,
+              pdfCount > 0 ? `${pdfCount} PDF` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
             {' — non conservé(s) après extraction.'}
           </Text>
         </View>
       ) : (
         <Text style={styles.hint}>
-          Aucun fichier pour l&apos;instant. Importez une image (OCR) ou un
-          Excel avec colonnes date / montant / intitulé.
+          Aucun fichier pour l&apos;instant. Importez une ou plusieurs images
+          (OCR), Excel ou PDF textuels — colonnes / texte date · montant ·
+          intitulé.
         </Text>
       )}
 
@@ -348,13 +425,7 @@ export default function AjouterPreuveScreen() {
         </View>
       ) : (
         <PrimaryButton
-          label={
-            excelCount > 0 && imageCount === 0
-              ? 'Lire le Excel'
-              : imageCount > 0 && excelCount === 0
-                ? "Lancer l'OCR"
-                : 'Extraire'
-          }
+          label={extractLabel}
           onPress={() => {
             void launchExtraction();
           }}
@@ -428,7 +499,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: colors.border,
   },
-  excelBadge: {
+  fileBadge: {
     width: 56,
     height: 56,
     borderRadius: 10,
@@ -436,7 +507,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  excelBadgeText: {
+  fileBadgeText: {
     fontSize: 13,
     fontWeight: '800',
     color: colors.accent,
