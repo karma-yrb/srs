@@ -8,6 +8,11 @@ import { Screen } from '@/components/Screen';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import type { BankTransfer } from '@/types/remboursement';
+import {
+  DATE_FIELD_LABEL,
+  toInputDate,
+  toStorageDate,
+} from '@/utils/date';
 import { centsToInput, euroInputToCents } from '@/utils/money';
 
 const SOURCE_OPTIONS: BankTransfer['source'][] = [
@@ -29,7 +34,9 @@ export default function EditerVirementScreen() {
   );
 
   const [label, setLabel] = useState(transfer?.label ?? '');
-  const [receivedAt, setReceivedAt] = useState(transfer?.receivedAt ?? '');
+  const [receivedAt, setReceivedAt] = useState(
+    toInputDate(transfer?.receivedAt),
+  );
   const [amount, setAmount] = useState(centsToInput(transfer?.amountCents));
   const [source, setSource] = useState<BankTransfer['source']>(
     transfer?.source ?? 'inconnu',
@@ -50,7 +57,7 @@ export default function EditerVirementScreen() {
     const amountCents = euroInputToCents(amount);
     updateBankTransfer(transfer!.id, {
       label: label.trim() || transfer!.label,
-      receivedAt: receivedAt || transfer!.receivedAt,
+      receivedAt: toStorageDate(receivedAt) || transfer!.receivedAt,
       amountCents:
         amountCents != null ? amountCents : transfer!.amountCents,
       source,
@@ -81,9 +88,10 @@ export default function EditerVirementScreen() {
     >
       <FieldEditor label="Libellé" value={label} onChangeText={setLabel} />
       <FieldEditor
-        label="Date (AAAA-MM-JJ)"
+        label={DATE_FIELD_LABEL}
         value={receivedAt}
         onChangeText={setReceivedAt}
+        placeholder="JJ/MM/AAAA"
       />
       <FieldEditor
         label="Montant (€)"

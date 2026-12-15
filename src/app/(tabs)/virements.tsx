@@ -9,6 +9,7 @@ import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
+import { formatDisplayDate } from '@/utils/date';
 
 export default function VirementsScreen() {
   const {
@@ -77,7 +78,7 @@ export default function VirementsScreen() {
         <InfoCard
           key={transfer.id}
           title={transfer.label}
-          meta={`${transfer.receivedAt} · ${transfer.linkedReimbursementIds.length} lien(s)`}
+          meta={`${formatDisplayDate(transfer.receivedAt)} · ${transfer.linkedReimbursementIds.length} lien(s)`}
           amount={centsToEuroLabel(transfer.amountCents)}
           badge={`Source · ${transfer.source}`}
           actions={

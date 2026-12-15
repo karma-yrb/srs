@@ -10,6 +10,7 @@ import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
+import { formatDisplayDate } from '@/utils/date';
 
 export default function SoinsScreen() {
   const {
@@ -52,7 +53,7 @@ export default function SoinsScreen() {
           <InfoCard
             key={care.id}
             title={care.label}
-            meta={`${care.careDate}${care.practitioner ? ` · ${care.practitioner}` : ''} · ${beneficiary ? beneficiaryDisplayName(beneficiary) : 'Bénéficiaire'}`}
+            meta={`${formatDisplayDate(care.careDate)}${care.practitioner ? ` · ${care.practitioner}` : ''} · ${beneficiary ? beneficiaryDisplayName(beneficiary) : 'Bénéficiaire'}`}
             amount={centsToEuroLabel(care.amountPaidCents)}
             badge={careStatusLabel(care.status)}
             actions={

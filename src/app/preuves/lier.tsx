@@ -14,6 +14,7 @@ import {
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS, type ExtractedLine } from '@/types/preuve';
+import { formatDisplayDate } from '@/utils/date';
 
 /** Après liaison (ou report) : enchaîne la prochaine validation du lot. */
 function continueBatchOrPreuves(
@@ -101,7 +102,7 @@ export default function LierPreuveScreen() {
         <Text style={styles.summaryTitle}>{line.label ?? 'Ligne OCR'}</Text>
         <Text style={styles.summaryMeta}>
           {PROOF_TYPE_LABELS[line.proofType]}
-          {line.date ? ` · ${line.date}` : ''}
+          {line.date ? ` · ${formatDisplayDate(line.date)}` : ''}
           {line.amountCents != null
             ? ` · ${centsToEuroLabel(line.amountCents)}`
             : ''}
@@ -124,7 +125,8 @@ export default function LierPreuveScreen() {
             <View style={styles.careMain}>
               <Text style={styles.careTitle}>{care.label}</Text>
               <Text style={styles.careMeta}>
-                {care.careDate} · {careStatusLabel(care.status)}
+                {formatDisplayDate(care.careDate)} ·{' '}
+                {careStatusLabel(care.status)}
               </Text>
             </View>
             <Text style={styles.careAmount}>
@@ -144,7 +146,8 @@ export default function LierPreuveScreen() {
           <View style={styles.careMain}>
             <Text style={styles.careTitle}>{care.label}</Text>
             <Text style={styles.careMeta}>
-              {care.careDate} · {careStatusLabel(care.status)}
+              {formatDisplayDate(care.careDate)} ·{' '}
+              {careStatusLabel(care.status)}
             </Text>
           </View>
           <Text style={styles.careAmount}>

@@ -20,3 +20,38 @@ export function formatDisplayDate(
   }
   return trimmed;
 }
+
+/** Libellé des champs date saisis dans l’UI. */
+export const DATE_FIELD_LABEL = 'Date (JJ/MM/AAAA)';
+
+/**
+ * Valeur pour un champ de saisie : JJ/MM/AAAA, ou chaîne vide si absente.
+ * Ne change pas une valeur non reconnue (la laisse telle quelle).
+ */
+export function toInputDate(value: string | undefined): string {
+  if (!value?.trim()) {
+    return '';
+  }
+  return formatDisplayDate(value, '');
+}
+
+/**
+ * Canonique AAAA-MM-JJ pour stockage / comparaison.
+ * Accepte ISO ou JJ/MM/AAAA (séparateurs / . -).
+ * Renvoie la chaîne normalisée en minuscules si le format n’est pas reconnu.
+ */
+export function toStorageDate(value: string | undefined): string {
+  if (!value) {
+    return '';
+  }
+  const trimmed = value.trim();
+  const iso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) {
+    return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  }
+  const fr = trimmed.match(/^(\d{2})[/.-](\d{2})[/.-](\d{4})$/);
+  if (fr) {
+    return `${fr[3]}-${fr[2]}-${fr[1]}`;
+  }
+  return trimmed.toLowerCase();
+}

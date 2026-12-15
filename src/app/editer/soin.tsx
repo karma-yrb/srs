@@ -10,6 +10,11 @@ import { careStatusLabel } from '@/domain/careStatus';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import type { CareStatus } from '@/types/remboursement';
+import {
+  DATE_FIELD_LABEL,
+  toInputDate,
+  toStorageDate,
+} from '@/utils/date';
 import { centsToInput, euroInputToCents } from '@/utils/money';
 
 const CARE_STATUSES: CareStatus[] = [
@@ -38,7 +43,7 @@ export default function EditerSoinScreen() {
   );
 
   const [label, setLabel] = useState(care?.label ?? '');
-  const [careDate, setCareDate] = useState(care?.careDate ?? '');
+  const [careDate, setCareDate] = useState(toInputDate(care?.careDate));
   const [amount, setAmount] = useState(centsToInput(care?.amountPaidCents));
   const [practitioner, setPractitioner] = useState(care?.practitioner ?? '');
   const [notes, setNotes] = useState(care?.notes ?? '');
@@ -62,7 +67,7 @@ export default function EditerSoinScreen() {
     const amountPaidCents = euroInputToCents(amount);
     updateCareExpense(care!.id, {
       label: label.trim() || care!.label,
-      careDate: careDate || care!.careDate,
+      careDate: toStorageDate(careDate) || care!.careDate,
       amountPaidCents:
         amountPaidCents != null ? amountPaidCents : care!.amountPaidCents,
       practitioner: practitioner || undefined,
@@ -96,9 +101,10 @@ export default function EditerSoinScreen() {
     >
       <FieldEditor label="Libellé" value={label} onChangeText={setLabel} />
       <FieldEditor
-        label="Date (AAAA-MM-JJ)"
+        label={DATE_FIELD_LABEL}
         value={careDate}
         onChangeText={setCareDate}
+        placeholder="JJ/MM/AAAA"
       />
       <FieldEditor
         label="Montant payé (€)"

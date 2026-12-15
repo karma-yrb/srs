@@ -18,7 +18,12 @@ import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS, type ExtractedLine } from '@/types/preuve';
-import { formatDisplayDate } from '@/utils/date';
+import {
+  DATE_FIELD_LABEL,
+  formatDisplayDate,
+  toInputDate,
+  toStorageDate,
+} from '@/utils/date';
 import { centsToInput, euroInputToCents } from '@/utils/money';
 
 /** Après une ligne du lot : enchaîne la suivante à valider, sinon retour Preuves. */
@@ -83,7 +88,7 @@ export default function ValiderOcrScreen() {
     [line, lines],
   );
 
-  const [date, setDate] = useState(line?.date ?? '');
+  const [date, setDate] = useState(toInputDate(line?.date));
   const [amount, setAmount] = useState(centsToInput(line?.amountCents));
   const [label, setLabel] = useState(line?.label ?? '');
   const [reference, setReference] = useState(line?.reference ?? '');
@@ -93,7 +98,7 @@ export default function ValiderOcrScreen() {
   if (lineId !== formLineId) {
     setFormLineId(lineId);
     const nextLine = lines.find((item) => item.id === lineId);
-    setDate(nextLine?.date ?? '');
+    setDate(toInputDate(nextLine?.date));
     setAmount(centsToInput(nextLine?.amountCents));
     setLabel(nextLine?.label ?? '');
     setReference(nextLine?.reference ?? '');
@@ -143,7 +148,7 @@ export default function ValiderOcrScreen() {
 
   function saveAndContinue(goToLink: boolean) {
     const patch = {
-      date: date || undefined,
+      date: toStorageDate(date) || undefined,
       amountCents,
       label: label || undefined,
       reference: reference || undefined,
@@ -319,7 +324,12 @@ export default function ValiderOcrScreen() {
         </Text>
       </View>
 
-      <FieldEditor label="Date (AAAA-MM-JJ)" value={date} onChangeText={setDate} />
+      <FieldEditor
+        label={DATE_FIELD_LABEL}
+        value={date}
+        onChangeText={setDate}
+        placeholder="JJ/MM/AAAA"
+      />
       <FieldEditor
         label="Montant (€)"
         value={amount}

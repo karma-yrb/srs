@@ -6,6 +6,7 @@ import { careStatusLabel } from '@/domain/careStatus';
 import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
+import { formatDisplayDate } from '@/utils/date';
 
 export default function DashboardScreen() {
   const { reconciliations, linesToClassify } = useProofStore();
@@ -61,7 +62,7 @@ export default function DashboardScreen() {
           <InfoCard
             key={item.careExpense.id}
             title={item.careExpense.label}
-            meta={`${item.careExpense.careDate} · ${statusParts.join(' · ')}`}
+            meta={`${formatDisplayDate(item.careExpense.careDate)} · ${statusParts.join(' · ')}`}
             amount={centsToEuroLabel(item.remainingChargeCents)}
             badge="Reste à charge"
           />

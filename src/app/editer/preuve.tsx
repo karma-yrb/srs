@@ -16,6 +16,12 @@ import {
   type ProofType,
 } from '@/types/preuve';
 import { useConfirm } from '@/state/ConfirmDialog';
+import {
+  DATE_FIELD_LABEL,
+  formatDisplayDate,
+  toInputDate,
+  toStorageDate,
+} from '@/utils/date';
 import { centsToInput, euroInputToCents } from '@/utils/money';
 
 export default function EditerPreuveScreen() {
@@ -31,7 +37,7 @@ export default function EditerPreuveScreen() {
   const [proofType, setProofType] = useState<ProofType>(
     line?.proofType ?? 'paiement_soin',
   );
-  const [date, setDate] = useState(line?.date ?? '');
+  const [date, setDate] = useState(toInputDate(line?.date));
   const [amount, setAmount] = useState(centsToInput(line?.amountCents));
   const [label, setLabel] = useState(line?.label ?? '');
   const [careExpenseId, setCareExpenseId] = useState(line?.careExpenseId);
@@ -50,7 +56,7 @@ export default function EditerPreuveScreen() {
   function save() {
     updateLine(line!.id, {
       proofType,
-      date: date || undefined,
+      date: toStorageDate(date) || undefined,
       amountCents: euroInputToCents(amount),
       label: label || undefined,
       careExpenseId,
@@ -89,7 +95,12 @@ export default function EditerPreuveScreen() {
         }))}
       />
 
-      <FieldEditor label="Date (AAAA-MM-JJ)" value={date} onChangeText={setDate} />
+      <FieldEditor
+        label={DATE_FIELD_LABEL}
+        value={date}
+        onChangeText={setDate}
+        placeholder="JJ/MM/AAAA"
+      />
       <FieldEditor
         label="Montant (€)"
         value={amount}
@@ -116,7 +127,8 @@ export default function EditerPreuveScreen() {
             <View style={styles.careMain}>
               <Text style={styles.careTitle}>{care.label}</Text>
               <Text style={styles.careMeta}>
-                {care.careDate} · {careStatusLabel(care.status)}
+                {formatDisplayDate(care.careDate)} ·{' '}
+                {careStatusLabel(care.status)}
               </Text>
             </View>
             <Text style={styles.careAmount}>

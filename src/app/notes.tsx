@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { colors } from '@/theme/colors';
+import { formatDisplayDate } from '@/utils/date';
 import { APP_VERSION, RELEASE_NOTES } from '@/version';
 
 export default function NotesDeVersionScreen() {
@@ -28,7 +29,9 @@ export default function NotesDeVersionScreen() {
         <View key={release.version} style={styles.release}>
           <View style={styles.releaseHeader}>
             <Text style={styles.versionLabel}>v{release.version}</Text>
-            <Text style={styles.dateLabel}>{release.date}</Text>
+            <Text style={styles.dateLabel}>
+              {formatDisplayDate(release.date)}
+            </Text>
           </View>
           <Text style={styles.summary}>{release.summary}</Text>
           {release.sections.map((section) => (

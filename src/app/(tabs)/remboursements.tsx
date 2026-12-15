@@ -9,6 +9,7 @@ import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
+import { formatDisplayDate } from '@/utils/date';
 
 export default function RemboursementsScreen() {
   const {
@@ -87,7 +88,7 @@ export default function RemboursementsScreen() {
         <InfoCard
           key={item.id}
           title={careLabel(item.careExpenseId)}
-          meta={`${item.paymentDate ?? 'Date à confirmer'}${item.reference ? ` · ${item.reference}` : ''}`}
+          meta={`${item.paymentDate ? formatDisplayDate(item.paymentDate) : 'Date à confirmer'}${item.reference ? ` · ${item.reference}` : ''}`}
           amount={centsToEuroLabel(item.amountCents)}
           badge={`CPAM · ${item.status}`}
           actions={
@@ -111,7 +112,7 @@ export default function RemboursementsScreen() {
         <InfoCard
           key={item.id}
           title={careLabel(item.careExpenseId)}
-          meta={`${item.insurerName} · ${item.paymentDate ?? 'Date à confirmer'}${item.reference ? ` · ${item.reference}` : ''}`}
+          meta={`${item.insurerName} · ${item.paymentDate ? formatDisplayDate(item.paymentDate) : 'Date à confirmer'}${item.reference ? ` · ${item.reference}` : ''}`}
           amount={centsToEuroLabel(item.amountCents)}
           badge={`Mutuelle · ${item.status}`}
           actions={

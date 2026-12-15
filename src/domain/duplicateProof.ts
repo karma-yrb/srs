@@ -1,6 +1,6 @@
 import { centsToEuroLabel } from '@/domain/resteACharge';
 import type { ExtractedLine } from '@/types/preuve';
-import { formatDisplayDate } from '@/utils/date';
+import { formatDisplayDate, toStorageDate } from '@/utils/date';
 
 export type ProofIdentityFields = {
   date?: string;
@@ -10,21 +10,7 @@ export type ProofIdentityFields = {
 };
 
 /** Date canonique AAAA-MM-JJ pour comparaison (accepte aussi JJ/MM/AAAA). */
-export function normalizeProofDate(value: string | undefined): string {
-  if (!value) {
-    return '';
-  }
-  const trimmed = value.trim();
-  const iso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (iso) {
-    return `${iso[1]}-${iso[2]}-${iso[3]}`;
-  }
-  const fr = trimmed.match(/^(\d{2})[/.-](\d{2})[/.-](\d{4})$/);
-  if (fr) {
-    return `${fr[3]}-${fr[2]}-${fr[1]}`;
-  }
-  return trimmed.toLowerCase();
-}
+export const normalizeProofDate = toStorageDate;
 
 /**
  * Intitulé normalisé : casse, accents, ponctuation et espaces collapsés.

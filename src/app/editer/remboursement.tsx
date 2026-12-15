@@ -12,6 +12,12 @@ import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { useConfirm } from '@/state/ConfirmDialog';
 import type { ReimbursementStatus } from '@/types/remboursement';
+import {
+  DATE_FIELD_LABEL,
+  formatDisplayDate,
+  toInputDate,
+  toStorageDate,
+} from '@/utils/date';
 import { centsToInput, euroInputToCents } from '@/utils/money';
 
 const STATUS_OPTIONS: ReimbursementStatus[] = [
@@ -54,7 +60,9 @@ export default function EditerRemboursementScreen() {
     item?.careExpenseId ?? '',
   );
   const [amount, setAmount] = useState(centsToInput(item?.amountCents));
-  const [paymentDate, setPaymentDate] = useState(item?.paymentDate ?? '');
+  const [paymentDate, setPaymentDate] = useState(
+    toInputDate(item?.paymentDate),
+  );
   const [status, setStatus] = useState<ReimbursementStatus>(
     item?.status ?? 'attendu',
   );
@@ -78,7 +86,7 @@ export default function EditerRemboursementScreen() {
       careExpenseId: careExpenseId || item!.careExpenseId,
       amountCents:
         amountCents != null ? amountCents : item!.amountCents,
-      paymentDate: paymentDate || undefined,
+      paymentDate: toStorageDate(paymentDate) || undefined,
       status,
       reference: reference || undefined,
     };
@@ -133,9 +141,10 @@ export default function EditerRemboursementScreen() {
         keyboardType="decimal-pad"
       />
       <FieldEditor
-        label="Date (AAAA-MM-JJ)"
+        label={DATE_FIELD_LABEL}
         value={paymentDate}
         onChangeText={setPaymentDate}
+        placeholder="JJ/MM/AAAA"
       />
       <FieldEditor
         label="Référence"
@@ -165,7 +174,8 @@ export default function EditerRemboursementScreen() {
             <View style={styles.careMain}>
               <Text style={styles.careTitle}>{care.label}</Text>
               <Text style={styles.careMeta}>
-                {care.careDate} · {careStatusLabel(care.status)}
+                {formatDisplayDate(care.careDate)} ·{' '}
+                {careStatusLabel(care.status)}
               </Text>
             </View>
             <Text style={styles.careAmount}>
