@@ -69,7 +69,8 @@ src/
   state/ProofStore.tsx   # create + update/delete (cascade liens)
   version.ts             # APP_VERSION + RELEASE_NOTES (UI)
 CHANGELOG.md             # notes semver (humain / git)
-scripts/bump-version.mjs # npm run bump
+scripts/bump-version.mjs # npm run bump (secours)
+scripts/release.mjs      # npm run release (auto patch/minor/major)
 public/
   index.html             # meta PWA + enregistrement SW
   manifest.json
@@ -188,42 +189,55 @@ Source de vérité : **`package.json` → `version`** (semver), alignée avec :
 - `src/version.ts` → `APP_VERSION` + `RELEASE_NOTES` (affichage UI)
 - `CHANGELOG.md` (notes humaines)
 
-Dans l’app, le numéro **v0.1.0** apparaît à côté de **SRS** (nav latérale et en-tête d’écran). Un clic ouvre la page **Notes de version** (`/notes` → [https://karma-yrb.github.io/srs/notes](https://karma-yrb.github.io/srs/notes)).
+Dans l’app, le numéro **vX.Y.Z** apparaît à côté de **SRS** (nav latérale et en-tête d’écran). Un clic ouvre la page **Notes de version** (`/notes` → [https://karma-yrb.github.io/srs/notes](https://karma-yrb.github.io/srs/notes)).
 
-### Convention de commits
+**Préférence Project** : bump à chaque livraison visible ; push direct `main` (pas de PR) ; Pages se déploie ensuite.
 
-Messages **clairs et détaillés** (verbe à l’infinitif / passé composé, contexte métier) :
+### Convention de commits (Conventional Commits)
 
-- une intention par commit, assez précise pour relire l’historique sans le diff ;
-- à chaque **livraison visible** : bump de version + entrée changelog **dans le même commit** (ou immédiatement avant le push `main`) ;
-- éviter les messages vagues (`fix`, `wip`, `update`).
+Préfixe obligatoire pour piloter le bump automatique :
 
-Exemples :
+| Préfixe | Bump | Exemple |
+| --- | --- | --- |
+| `feat:` / `feat(scope):` | **minor** | `feat(ocr): extraire le numéro AM` |
+| `fix:` / `perf:` / `refactor:` / `style:` | **patch** | `fix(ui): coller Modifier sur la ligne meta` |
+| `feat!:` / `fix!:` / `BREAKING CHANGE:` dans le corps | **major** | `feat!: nouveau modèle de données` |
+| `chore:` / `docs:` / `ci:` / `test:` / `build:` | **aucun** | `chore: ignorer dist local` |
 
-```text
-Ajouter modification et suppression des entrées (preuves, soins, remboursements, virements).
-Configurer le déploiement GitHub Pages pour l'export Expo web.
-Bump 0.1.0 : première version web/PWA, OCR, édition et Pages.
-```
+Règles :
 
-### Bumper une version
+- une intention par commit, sujet clair (l’historique doit se lire sans le diff) ;
+- les commits `Bump X.Y.Z : …` sont produits par la release — ne pas les écrire à la main ;
+- sans préfixe conventional, le script applique une heuristique FR (`Corriger…` → patch, `Ajouter…` → minor, etc.) : préférer quand même les préfixes ci-dessus.
 
-```bash
-# patch 0.1.0 → 0.1.1
-npm run bump -- patch --summary "Corrige le libellé des stats Preuves." --notes "UI: Stats Preuves plus courtes."
-
-# minor / major, ou version explicite
-npm run bump -- minor --summary "…"
-npm run bump -- 0.2.0 --summary "…" --notes "Web: …" "OCR: …"
-```
-
-Le script met à jour `package.json`, `app.json`, `src/version.ts` et préfixe `CHANGELOG.md`. Relire les notes, puis :
+### Release automatique (recommandé)
 
 ```bash
+# Voir la décision sans modifier les fichiers
+npm run release -- --dry-run
+
+# Après les commits de livraison, sur main propre :
 npm run typecheck && npm run lint
-git add -A
-git commit -m "Bump 0.1.1 : …"
-git push origin main   # déclenche GitHub Pages
+npm run release -- --push
+# → déduit patch|minor|major, met à jour notes + CHANGELOG,
+#   commit « Bump X.Y.Z : … », push main → GitHub Pages
+```
+
+Autres modes :
+
+```bash
+npm run release -- --yes      # bump les fichiers seulement (sans commit)
+npm run release -- --check    # exit 1 s’il reste des commits à releaser
+```
+
+Le workflow GitHub **Auto release** (`.github/workflows/auto-release.yml`) sert de filet : sur push `main` non-`Bump`, s’il reste des commits visibles non releasés, il bump, push, et redéploie Pages (car `GITHUB_TOKEN` ne relance pas les autres workflows).
+
+### Bump manuel (secours)
+
+```bash
+npm run bump -- patch --summary "…" --notes "UI: …"
+npm run bump -- minor --summary "…"
+npm run bump -- 0.2.0 --summary "…" --notes "Web: …"
 ```
 
 ## Remotes

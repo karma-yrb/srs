@@ -2,15 +2,15 @@
 /**
  * Bump semver + aligne package.json, app.json, src/version.ts et CHANGELOG.md.
  *
- * Usage :
+ * Préférer en général : npm run release -- --push
+ * (déduit patch/minor/major depuis les Conventional Commits).
+ *
+ * Usage manuel :
  *   npm run bump -- patch
  *   npm run bump -- minor
  *   npm run bump -- major
  *   npm run bump -- 0.2.0
  *   npm run bump -- patch --date 2026-12-20 --summary "Corrige X" --notes "Web: Y" "OCR: Z"
- *
- * Après bump : compléter CHANGELOG.md / RELEASE_NOTES si besoin, puis commit
- * détaillé et push main (déploie Pages).
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
