@@ -8,6 +8,14 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `src/version.ts`.
 
+## [0.3.0] — 2026-12-15
+
+minimiser les données et importer Excel.
+
+### Fonctionnalités
+
+- preuves: minimiser les données et importer Excel
+
 ## [0.2.0] — 2026-12-15
 
 automatiser le bump semver depuis les Conventional Commits.
@@ -63,3 +71,4 @@ déploiement GitHub Pages.
 [0.1.0]: https://github.com/karma-yrb/srs/releases/tag/v0.1.0
 [0.1.1]: https://github.com/karma-yrb/srs/releases/tag/v0.1.1
 [0.2.0]: https://github.com/karma-yrb/srs/releases/tag/v0.2.0
+[0.3.0]: https://github.com/karma-yrb/srs/releases/tag/v0.3.0
