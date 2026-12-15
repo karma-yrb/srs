@@ -166,7 +166,7 @@ npx eas-cli@latest build --profile development
 4. Corriger puis valider (obligatoire) → purge du texte brut ; fichiers sources non conservés
 5. Rattacher à un soin existant, créer le soin, ou laisser dans la file **à classer**
 
-Sur **web**, une bannière indique le **mode OCR démo (fallback)** pour les images ; l’import Excel et PDF textuel fonctionne vraiment.
+Sur **web**, l’import Excel et PDF textuel fonctionne réellement ; les images passent par le fallback OCR navigateur.
 
 ## Modifier / supprimer
 

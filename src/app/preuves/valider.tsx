@@ -77,7 +77,7 @@ export default function ValiderOcrScreen() {
       : currentLine.ocrSource === 'pdf'
         ? 'PDF'
         : currentLine.ocrSource === 'fallback'
-          ? 'fallback (démo web / sans module natif)'
+          ? 'OCR'
           : 'native';
 
   return (
@@ -85,14 +85,6 @@ export default function ValiderOcrScreen() {
       title="Valider l'extraction"
       subtitle="Corrigez date, montant et intitulé avant enregistrement (validation humaine obligatoire)."
     >
-      {currentLine.ocrSource === 'fallback' ? (
-        <NoticeBanner
-          tone="warning"
-          title="OCR fallback (démo)"
-          message="Les champs ci-dessous viennent d’un texte d’exemple, pas d’une extraction native. Corrigez-les comme en production : la validation humaine reste obligatoire."
-        />
-      ) : null}
-
       {currentLine.ocrSource === 'excel' ? (
         <NoticeBanner
           tone="info"

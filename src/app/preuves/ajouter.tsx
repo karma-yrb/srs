@@ -358,19 +358,11 @@ export default function AjouterPreuveScreen() {
       subtitle="Import filtré sur le bénéficiaire actif (image / Excel / PDF)."
     >
       <ActiveBeneficiaryPicker />
-      {isWeb ? (
-        <NoticeBanner
-          tone="warning"
-          title="Mode web — OCR démo pour les images"
-          message="L’OCR natif n’est pas disponible dans le navigateur : les images utilisent un texte d’exemple (Camille Dupont). Excel et PDF textuels sont lus réellement. Seules les lignes matchant le bénéficiaire actif sont traitées."
-        />
-      ) : (
-        <NoticeBanner
-          tone="info"
-          title="Images, Excel et PDF"
-          message="Même bouton Importer (multi-fichiers). Filtrage sur le bénéficiaire actif ; conservation minimale : date / montant / intitulé + type / lien / id bénéficiaire."
-        />
-      )}
+      <NoticeBanner
+        tone="info"
+        title="Images, Excel et PDF"
+        message="Même bouton Importer (multi-fichiers). Filtrage sur le bénéficiaire actif ; conservation minimale : date / montant / intitulé + type / lien / id bénéficiaire."
+      />
 
       <Text style={styles.section}>Type de preuve</Text>
       <View style={styles.typeGrid}>
