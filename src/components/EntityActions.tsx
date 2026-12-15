@@ -9,7 +9,7 @@ type EntityActionsProps = {
   deleteLabel?: string;
 };
 
-/** Actions compactes sur une seule ligne (peu de hauteur verticale). */
+/** Pastilles compactes à coller sur la ligne titre / meta (pas de ligne dédiée). */
 export function EntityActions({
   onEdit,
   onDelete,
@@ -24,7 +24,7 @@ export function EntityActions({
         onPress={onEdit}
         style={({ pressed }) => [styles.chip, styles.editChip, pressed && styles.pressed]}
       >
-        <Ionicons name="pencil" size={14} color={colors.accent} />
+        <Ionicons name="pencil" size={13} color={colors.edit} />
         <Text style={styles.editLabel}>{editLabel}</Text>
       </Pressable>
       <Pressable
@@ -37,7 +37,7 @@ export function EntityActions({
           pressed && styles.pressed,
         ]}
       >
-        <Ionicons name="trash" size={14} color={colors.danger} />
+        <Ionicons name="trash" size={13} color={colors.danger} />
         <Text style={styles.deleteLabel}>{deleteLabel}</Text>
       </Pressable>
     </View>
@@ -49,33 +49,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 2,
+    gap: 6,
+    flexShrink: 0,
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
   },
   editChip: {
-    backgroundColor: colors.accentSoft,
-    borderColor: '#B7DFD6',
+    backgroundColor: colors.editSoft,
+    borderColor: colors.editBorder,
   },
   deleteChip: {
     backgroundColor: colors.dangerSoft,
     borderColor: '#F5C2C2',
   },
   editLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
-    color: colors.accent,
+    color: colors.edit,
   },
   deleteLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: colors.danger,
   },

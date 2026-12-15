@@ -84,18 +84,20 @@ export default function PreuvesScreen() {
                 : undefined
             }
             badge="À classer"
+            actions={
+              <EntityActions
+                onEdit={() =>
+                  router.push({
+                    pathname: '/editer/preuve',
+                    params: { lineId: line.id },
+                  })
+                }
+                onDelete={() =>
+                  askDelete(line.id, line.label ?? 'Ligne OCR')
+                }
+              />
+            }
           >
-            <EntityActions
-              onEdit={() =>
-                router.push({
-                  pathname: '/editer/preuve',
-                  params: { lineId: line.id },
-                })
-              }
-              onDelete={() =>
-                askDelete(line.id, line.label ?? 'Ligne OCR')
-              }
-            />
             <PrimaryButton
               label="Rattacher à un soin"
               variant="secondary"
@@ -124,19 +126,20 @@ export default function PreuvesScreen() {
                   : undefined
               }
               badge="À corriger"
-            >
-              <EntityActions
-                onEdit={() =>
-                  router.push({
-                    pathname: '/preuves/valider',
-                    params: { lineId: line.id },
-                  })
-                }
-                onDelete={() =>
-                  askDelete(line.id, line.label ?? 'Extraction OCR')
-                }
-              />
-            </InfoCard>
+              actions={
+                <EntityActions
+                  onEdit={() =>
+                    router.push({
+                      pathname: '/preuves/valider',
+                      params: { lineId: line.id },
+                    })
+                  }
+                  onDelete={() =>
+                    askDelete(line.id, line.label ?? 'Extraction OCR')
+                  }
+                />
+              }
+            />
           ))}
         </>
       ) : null}
@@ -158,19 +161,20 @@ export default function PreuvesScreen() {
                 : undefined
             }
             badge="Classée"
-          >
-            <EntityActions
-              onEdit={() =>
-                router.push({
-                  pathname: '/editer/preuve',
-                  params: { lineId: line.id },
-                })
-              }
-              onDelete={() =>
-                askDelete(line.id, line.label ?? 'Preuve classée')
-              }
-            />
-          </InfoCard>
+            actions={
+              <EntityActions
+                onEdit={() =>
+                  router.push({
+                    pathname: '/editer/preuve',
+                    params: { lineId: line.id },
+                  })
+                }
+                onDelete={() =>
+                  askDelete(line.id, line.label ?? 'Preuve classée')
+                }
+              />
+            }
+          />
         ))
       )}
     </Screen>

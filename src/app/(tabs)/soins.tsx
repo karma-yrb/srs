@@ -27,23 +27,24 @@ export default function SoinsScreen() {
             meta={`${care.careDate}${care.practitioner ? ` · ${care.practitioner}` : ''} · ${beneficiary?.displayName ?? 'Bénéficiaire'}`}
             amount={centsToEuroLabel(care.amountPaidCents)}
             badge={careStatusLabel(care.status)}
-          >
-            <EntityActions
-              onEdit={() =>
-                router.push({
-                  pathname: '/editer/soin',
-                  params: { careId: care.id },
-                })
-              }
-              onDelete={() =>
-                confirmDestructive(
-                  'Supprimer ce soin ?',
-                  `« ${care.label} » et ses remboursements liés seront retirés. Les preuves repasseront « à classer ».`,
-                  () => deleteCareExpense(care.id),
-                )
-              }
-            />
-          </InfoCard>
+            actions={
+              <EntityActions
+                onEdit={() =>
+                  router.push({
+                    pathname: '/editer/soin',
+                    params: { careId: care.id },
+                  })
+                }
+                onDelete={() =>
+                  confirmDestructive(
+                    'Supprimer ce soin ?',
+                    `« ${care.label} » et ses remboursements liés seront retirés. Les preuves repasseront « à classer ».`,
+                    () => deleteCareExpense(care.id),
+                  )
+                }
+              />
+            }
+          />
         );
       })}
     </Screen>

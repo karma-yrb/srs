@@ -21,23 +21,24 @@ export default function VirementsScreen() {
           meta={`${transfer.receivedAt} · ${transfer.linkedReimbursementIds.length} lien(s)`}
           amount={centsToEuroLabel(transfer.amountCents)}
           badge={`Source · ${transfer.source}`}
-        >
-          <EntityActions
-            onEdit={() =>
-              router.push({
-                pathname: '/editer/virement',
-                params: { transferId: transfer.id },
-              })
-            }
-            onDelete={() =>
-              confirmDestructive(
-                'Supprimer ce virement ?',
-                `« ${transfer.label} » sera retiré. Les remboursements restent.`,
-                () => deleteBankTransfer(transfer.id),
-              )
-            }
-          />
-        </InfoCard>
+          actions={
+            <EntityActions
+              onEdit={() =>
+                router.push({
+                  pathname: '/editer/virement',
+                  params: { transferId: transfer.id },
+                })
+              }
+              onDelete={() =>
+                confirmDestructive(
+                  'Supprimer ce virement ?',
+                  `« ${transfer.label} » sera retiré. Les remboursements restent.`,
+                  () => deleteBankTransfer(transfer.id),
+                )
+              }
+            />
+          }
+        />
       ))}
     </Screen>
   );

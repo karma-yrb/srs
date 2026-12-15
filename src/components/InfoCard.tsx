@@ -7,6 +7,8 @@ type InfoCardProps = {
   meta?: string;
   amount?: string;
   badge?: string;
+  /** Actions collées sur la ligne meta (ou titre si pas de meta). */
+  actions?: ReactNode;
   children?: ReactNode;
 };
 
@@ -15,14 +17,23 @@ export function InfoCard({
   meta,
   amount,
   badge,
+  actions,
   children,
 }: InfoCardProps) {
   return (
     <View style={styles.card}>
       <View style={styles.row}>
         <View style={styles.main}>
-          <Text style={styles.title}>{title}</Text>
-          {meta ? <Text style={styles.meta}>{meta}</Text> : null}
+          <View style={styles.titleRow}>
+            <Text style={styles.title}>{title}</Text>
+            {!meta && actions ? actions : null}
+          </View>
+          {meta ? (
+            <View style={styles.metaRow}>
+              <Text style={styles.meta}>{meta}</Text>
+              {actions}
+            </View>
+          ) : null}
         </View>
         {amount ? <Text style={styles.amount}>{amount}</Text> : null}
       </View>
@@ -53,15 +64,30 @@ const styles = StyleSheet.create({
   main: {
     flex: 1,
     gap: 4,
+    minWidth: 0,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   title: {
     fontSize: 16,
     fontWeight: '600',
     color: colors.text,
+    flexShrink: 1,
+  },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   meta: {
     fontSize: 13,
     color: colors.textMuted,
+    flexShrink: 1,
   },
   amount: {
     fontSize: 16,

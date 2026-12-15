@@ -39,23 +39,24 @@ export default function RemboursementsScreen() {
           meta={`${item.paymentDate ?? 'Date à confirmer'}${item.reference ? ` · ${item.reference}` : ''}`}
           amount={centsToEuroLabel(item.amountCents)}
           badge={`CPAM · ${item.status}`}
-        >
-          <EntityActions
-            onEdit={() =>
-              router.push({
-                pathname: '/editer/remboursement',
-                params: { kind: 'cpam', id: item.id },
-              })
-            }
-            onDelete={() =>
-              confirmDestructive(
-                'Supprimer ce remboursement CPAM ?',
-                'Les virements liés perdront uniquement ce lien.',
-                () => deleteCpamReimbursement(item.id),
-              )
-            }
-          />
-        </InfoCard>
+          actions={
+            <EntityActions
+              onEdit={() =>
+                router.push({
+                  pathname: '/editer/remboursement',
+                  params: { kind: 'cpam', id: item.id },
+                })
+              }
+              onDelete={() =>
+                confirmDestructive(
+                  'Supprimer ce remboursement CPAM ?',
+                  'Les virements liés perdront uniquement ce lien.',
+                  () => deleteCpamReimbursement(item.id),
+                )
+              }
+            />
+          }
+        />
       ))}
 
       <Text style={{ fontWeight: '700', fontSize: 16, color: colors.text }}>
@@ -68,23 +69,24 @@ export default function RemboursementsScreen() {
           meta={`${item.insurerName} · ${item.paymentDate ?? 'Date à confirmer'}${item.reference ? ` · ${item.reference}` : ''}`}
           amount={centsToEuroLabel(item.amountCents)}
           badge={`Mutuelle · ${item.status}`}
-        >
-          <EntityActions
-            onEdit={() =>
-              router.push({
-                pathname: '/editer/remboursement',
-                params: { kind: 'mutuelle', id: item.id },
-              })
-            }
-            onDelete={() =>
-              confirmDestructive(
-                'Supprimer ce remboursement mutuelle ?',
-                'Les virements liés perdront uniquement ce lien.',
-                () => deleteMutualReimbursement(item.id),
-              )
-            }
-          />
-        </InfoCard>
+          actions={
+            <EntityActions
+              onEdit={() =>
+                router.push({
+                  pathname: '/editer/remboursement',
+                  params: { kind: 'mutuelle', id: item.id },
+                })
+              }
+              onDelete={() =>
+                confirmDestructive(
+                  'Supprimer ce remboursement mutuelle ?',
+                  'Les virements liés perdront uniquement ce lien.',
+                  () => deleteMutualReimbursement(item.id),
+                )
+              }
+            />
+          }
+        />
       ))}
     </Screen>
   );
