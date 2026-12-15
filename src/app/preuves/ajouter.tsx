@@ -83,6 +83,34 @@ function mixedNote(kinds: PendingKind[]): string | undefined {
   return `Import mixte ${parts.join(' + ')}`;
 }
 
+type FileFailure = {
+  fileName: string;
+  reason: string;
+};
+
+function formatFileFailures(failures: FileFailure[]): string {
+  return failures
+    .map((failure) => `• ${failure.fileName} — ${failure.reason}`)
+    .join('\n');
+}
+
+function composeBatchNote(
+  kinds: PendingKind[],
+  failures: FileFailure[],
+): string | undefined {
+  const parts: string[] = [];
+  const mixed = mixedNote(kinds);
+  if (mixed) {
+    parts.push(mixed);
+  }
+  if (failures.length > 0) {
+    parts.push(
+      `Échecs partiels (${failures.length}) :\n${formatFileFailures(failures)}`,
+    );
+  }
+  return parts.length > 0 ? parts.join('\n') : undefined;
+}
+
 export default function AjouterPreuveScreen() {
   const {
     createBatchWithLines,
@@ -242,74 +270,122 @@ export default function AjouterPreuveScreen() {
         }
       }
 
+      const fileFailures: FileFailure[] = [];
+      const successFileNames: string[] = [];
+
       for (const excel of excelFiles) {
-        const buffer = await fetchArrayBuffer(excel.uri);
-        const rows = parseExcelBuffer(buffer, proofType, careCategory);
-        if (rows.length === 0) {
-          throw new Error(
-            `Aucune ligne ${careLabel.toLowerCase()} exploitable dans ${excel.fileName ?? 'le fichier Excel'}.`,
+        const fileName = excel.fileName ?? 'fichier Excel';
+        try {
+          const buffer = await fetchArrayBuffer(excel.uri);
+          const rows = parseExcelBuffer(buffer, proofType, careCategory);
+          if (rows.length === 0) {
+            fileFailures.push({
+              fileName,
+              reason: `Aucune ligne ${careLabel.toLowerCase()} exploitable`,
+            });
+            continue;
+          }
+          const kept = filterRowsForActiveBeneficiary(
+            rows,
+            activeBeneficiary,
+            beneficiaries,
+            (row) => row.beneficiaryText,
           );
-        }
-        const kept = filterRowsForActiveBeneficiary(
-          rows,
-          activeBeneficiary,
-          beneficiaries,
-          (row) => row.beneficiaryText,
-        );
-        if (kept.length === 0) {
-          throw new Error(
-            `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName} dans ${excel.fileName ?? 'le Excel'}.`,
-          );
-        }
-        for (const row of kept) {
-          drafts.push({
-            proofType,
-            date: row.date,
-            amountCents: row.amountCents,
-            label: row.label,
-            reference: row.reference,
-            beneficiaryId: activeBeneficiaryId,
-            rawText: row.rawText,
-            confidence: row.confidence,
-            ocrSource: row.ocrSource,
+          if (kept.length === 0) {
+            fileFailures.push({
+              fileName,
+              reason: `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}`,
+            });
+            continue;
+          }
+          for (const row of kept) {
+            drafts.push({
+              proofType,
+              date: row.date,
+              amountCents: row.amountCents,
+              label: row.label,
+              reference: row.reference,
+              beneficiaryId: activeBeneficiaryId,
+              rawText: row.rawText,
+              confidence: row.confidence,
+              ocrSource: row.ocrSource,
+            });
+          }
+          successFileNames.push(fileName);
+        } catch (err) {
+          fileFailures.push({
+            fileName,
+            reason:
+              err instanceof Error ? err.message : 'Échec de lecture Excel',
           });
         }
       }
 
       for (const pdf of pdfFiles) {
-        const buffer = await fetchArrayBuffer(pdf.uri);
-        const rows = await parsePdfBuffer(buffer, proofType, careCategory);
-        if (rows.length === 0) {
-          throw new Error(
-            `Aucune ligne ${careLabel.toLowerCase()} dans ${pdf.fileName ?? 'le PDF'} (scan sans texte, ou hors catégorie ?). Exportez en image ou utilisez un PDF avec couche texte.`,
+        const fileName = pdf.fileName ?? 'fichier PDF';
+        try {
+          const buffer = await fetchArrayBuffer(pdf.uri);
+          const rows = await parsePdfBuffer(buffer, proofType, careCategory);
+          if (rows.length === 0) {
+            fileFailures.push({
+              fileName,
+              reason: `Aucune ligne ${careLabel.toLowerCase()} (scan sans texte, ou hors catégorie ?). Exportez en image ou utilisez un PDF avec couche texte`,
+            });
+            continue;
+          }
+          const kept = filterRowsForActiveBeneficiary(
+            rows,
+            activeBeneficiary,
+            beneficiaries,
           );
-        }
-        const kept = filterRowsForActiveBeneficiary(
-          rows,
-          activeBeneficiary,
-          beneficiaries,
-        );
-        if (kept.length === 0) {
-          throw new Error(
-            `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName} dans ${pdf.fileName ?? 'le PDF'}.`,
-          );
-        }
-        for (const row of kept) {
-          drafts.push({
-            proofType,
-            date: row.date,
-            amountCents: row.amountCents,
-            label: row.label,
-            reference: row.reference,
-            beneficiaryId: activeBeneficiaryId,
-            rawText: row.rawText,
-            confidence: row.confidence,
-            ocrSource: row.ocrSource,
+          if (kept.length === 0) {
+            fileFailures.push({
+              fileName,
+              reason: `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}`,
+            });
+            continue;
+          }
+          for (const row of kept) {
+            drafts.push({
+              proofType,
+              date: row.date,
+              amountCents: row.amountCents,
+              label: row.label,
+              reference: row.reference,
+              beneficiaryId: activeBeneficiaryId,
+              rawText: row.rawText,
+              confidence: row.confidence,
+              ocrSource: row.ocrSource,
+            });
+          }
+          successFileNames.push(fileName);
+        } catch (err) {
+          fileFailures.push({
+            fileName,
+            reason:
+              err instanceof Error ? err.message : 'Échec de lecture PDF',
           });
         }
       }
 
+      const hasImageDrafts = drafts.some(
+        (draft) =>
+          draft.ocrSource === 'native' || draft.ocrSource === 'fallback',
+      );
+      if (hasImageDrafts) {
+        for (const image of imageFiles) {
+          if (image.fileName) {
+            successFileNames.push(image.fileName);
+          }
+        }
+      }
+
       if (drafts.length === 0) {
+        if (fileFailures.length > 0) {
+          throw new Error(
+            `Aucun fichier exploitable.\n${formatFileFailures(fileFailures)}`,
+          );
+        }
         throw new Error(
           `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}. Changez de catégorie (Consultation / Pharmacie), de bénéficiaire actif, ou vérifiez le fichier.`,
         );
@@ -317,9 +393,12 @@ export default function AjouterPreuveScreen() {
 
       const kinds = files.map((file) => file.kind);
       const sourceKind = uniqueSourceKind(kinds);
-      const sourceFileNames = files
-        .map((file) => file.fileName)
-        .filter((name): name is string => Boolean(name));
+      const sourceFileNames =
+        successFileNames.length > 0
+          ? successFileNames
+          : files
+              .map((file) => file.fileName)
+              .filter((name): name is string => Boolean(name));
 
       const duplicateCount = countDuplicateDrafts(
         drafts.map((draft) => ({
@@ -352,14 +431,19 @@ export default function AjouterPreuveScreen() {
         sourceKind,
         sourceFileNames:
           sourceFileNames.length > 0 ? sourceFileNames : undefined,
-        note: mixedNote(kinds),
+        note: composeBatchNote(kinds, fileFailures),
       });
 
       const firstLineId = lineIds[0];
       if (firstLineId) {
         router.replace({
           pathname: '/preuves/valider',
-          params: { lineId: firstLineId },
+          params: {
+            lineId: firstLineId,
+            ...(fileFailures.length > 0
+              ? { importFailures: formatFileFailures(fileFailures) }
+              : {}),
+          },
         });
       } else {
         router.replace('/(tabs)/preuves');
@@ -620,6 +704,7 @@ const styles = StyleSheet.create({
   },
   error: {
     fontSize: 14,
+    lineHeight: 20,
     color: colors.danger,
   },
   busy: {

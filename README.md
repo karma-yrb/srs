@@ -192,7 +192,7 @@ Sur Preuves (file à classer + preuves enregistrées), Soins, Remboursements et 
 - OCR dans le navigateur = **fallback démo**, pas d’extraction réelle des pixels
 - Caméra web non proposée (bouton **Importer** : images + Excel + PDF)
 - Excel : première feuille ; en-têtes FR/EN reconnus (`date`, `montant`, `intitulé` / `libellé`, …) sinon heuristique cellule par cellule
-- PDF : couche texte uniquement (scans image-only non supportés pour l’instant)
+- PDF : couche texte uniquement (scans image-only = échec **par fichier** ; les autres PDF du lot restent importés)
 - Service worker minimal : utile pour l’installabilité / offline léger ; ne remplace pas une app native
 - Données encore locales en mémoire (store MVP), pas de backend — et volontairement minimisées après validation
 

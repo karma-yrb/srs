@@ -18,9 +18,13 @@ import { formatDisplayDate } from '@/utils/date';
 import { centsToInput, euroInputToCents } from '@/utils/money';
 
 export default function ValiderOcrScreen() {
-  const { lineId } = useLocalSearchParams<{ lineId: string }>();
+  const { lineId, importFailures } = useLocalSearchParams<{
+    lineId: string;
+    importFailures?: string | string[];
+  }>();
   const {
     lines,
+    batches,
     activeBeneficiaryId,
     confirmLineValidation,
     ignoreLine,
@@ -30,6 +34,28 @@ export default function ValiderOcrScreen() {
     () => lines.find((item) => item.id === lineId),
     [lineId, lines],
   );
+  const importFailuresText = useMemo(() => {
+    if (typeof importFailures === 'string' && importFailures.trim()) {
+      return importFailures.trim();
+    }
+    if (Array.isArray(importFailures)) {
+      const joined = importFailures.filter(Boolean).join('\n').trim();
+      return joined || undefined;
+    }
+    return undefined;
+  }, [importFailures]);
+  const batchFailureNote = useMemo(() => {
+    if (!line) {
+      return undefined;
+    }
+    const batch = batches.find((item) => item.id === line.batchId);
+    const note = batch?.note?.trim();
+    if (!note || !note.includes('Échecs partiels')) {
+      return undefined;
+    }
+    return note;
+  }, [batches, line]);
+  const partialImportMessage = importFailuresText ?? batchFailureNote;
 
   const [date, setDate] = useState(line?.date ?? '');
   const [amount, setAmount] = useState(centsToInput(line?.amountCents));
@@ -173,6 +199,14 @@ export default function ValiderOcrScreen() {
           tone="info"
           title="Import PDF"
           message="Texte extrait d’un PDF. Seuls date, montant et intitulé seront conservés après validation. Les scans sans couche texte ne sont pas lus."
+        />
+      ) : null}
+
+      {partialImportMessage ? (
+        <NoticeBanner
+          tone="warning"
+          title="Certains fichiers n’ont pas pu être lus"
+          message={`Les lignes des fichiers OK sont conservées. Échecs :\n${partialImportMessage}`}
         />
       ) : null}
 

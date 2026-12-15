@@ -8,7 +8,7 @@ Décision : **extraction dès le départ** (OCR image, parse Excel ou PDF textue
 2. Choisir la **catégorie** : **Consultation** ou **Pharmacie** (interrupteur manuel avant le parseur).
 3. Ajouter une preuve (paiement, relevé CPAM, relevé mutuelle, virement banque).
 4. **Importer** une ou plusieurs images, Excel (`.xlsx` / `.xls`) et/ou PDF — **même bouton**, sélection multiple.
-5. Lancer l’extraction (OCR et/ou lecture tableur / PDF) — **seules les lignes de la catégorie choisie** et **matchant le bénéficiaire actif** sont traitées.
+5. Lancer l’extraction (OCR et/ou lecture tableur / PDF) — **seules les lignes de la catégorie choisie** et **matchant le bénéficiaire actif** sont traitées. **Chaque fichier est traité indépendamment** : un PDF illisible / hors catégorie n’annule pas le reste du lot ; les lignes OK sont gardées et les échecs listés (nom + raison).
 6. Valider / corriger les champs extraits (date, montant, intitulé).
 7. En cas de **doublon** (même date + montant + intitulé normalisé, même bénéficiaire) : alerte visible — **ignorer** ou **conserver volontairement** (jamais de blocage silencieux).
 8. Choisir la suite après validation (voir ci-dessous).
@@ -51,7 +51,7 @@ Aucun des deux ne crée automatiquement un soin ni un remboursement tant que vou
 | --- | --- |
 | Image | OCR natif (dev build) ou fallback démo (web) |
 | Excel | Première feuille ; en-têtes FR/EN ou heuristique ligne à ligne |
-| PDF | Couche texte via PDF.js ; scans image-only → message d’erreur |
+| PDF | Couche texte via PDF.js ; scans image-only → échec **par fichier** (le reste du lot continue) |
 
 ### Relevé CPAM
 
