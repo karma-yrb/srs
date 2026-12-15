@@ -34,8 +34,10 @@ Seul l’écran suivant change :
 
 | Bouton | Effet |
 | --- | --- |
-| **Valider puis lier à un soin** (ou **Conserver puis lier** si doublon) | Enregistre → ouvre **Rattacher au soin** (lier un soin existant, en créer un, ou reporter). |
-| **Valider sans lier (à classer)** (ou **Conserver sans lier** si doublon) | Enregistre → retour **Preuves**, ligne dans la file **à classer** pour un rattachement plus tard. |
+| **Valider puis lier à un soin** (ou **Conserver puis lier** si doublon) | Enregistre → ouvre **Rattacher au soin** (lier un soin existant, en créer un, ou reporter). Après le choix, **enchaîne la ligne suivante du même lot** s’il en reste. |
+| **Valider sans lier (à classer)** (ou **Conserver sans lier** si doublon) | Enregistre → ligne dans la file **à classer**, puis **enchaîne la ligne suivante du lot** (ou retour **Preuves** si c’était la dernière). |
+
+**Lot multi-lignes** : chaque ligne extraite est validée / liée (ou non) **une par une**. On ne revient à Preuves (résultats / files) qu’une fois toutes les lignes `a_valider` du lot traitées.
 
 Aucun des deux ne crée automatiquement un soin ni un remboursement tant que vous n’avez pas lié (ou créé) un soin sur l’écran suivant / depuis la file.
 
@@ -71,4 +73,4 @@ Pour `releve_cpam`, un parseur dédié (`src/ocr/parseCpamReleve.ts`) lit le tab
 
 ## Lots
 
-Une capture, une feuille Excel ou un PDF peut contenir plusieurs lignes. Les lignes non rattachées restent dans une file "à classer".
+Une capture, une feuille Excel ou un PDF peut contenir plusieurs lignes. Après l’extraction, la validation ouvre la **première** ligne ; chaque action (valider + lier / sans lier / ignorer doublon) **enchaîne** automatiquement la suivante du même lot. Les lignes volontairement laissées sans soin restent dans la file « à classer ».

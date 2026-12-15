@@ -1,14 +1,36 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { careStatusLabel } from '@/domain/careStatus';
 import { suggestCareMatches } from '@/domain/matchCare';
 import { centsToEuroLabel } from '@/domain/resteACharge';
+import {
+  batchValidationProgress,
+  nextPendingValidationInBatch,
+} from '@/domain/validationQueue';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
-import { PROOF_TYPE_LABELS } from '@/types/preuve';
+import { PROOF_TYPE_LABELS, type ExtractedLine } from '@/types/preuve';
+
+/** Après liaison (ou report) : enchaîne la prochaine validation du lot. */
+function continueBatchOrPreuves(
+  lines: ExtractedLine[],
+  batchId: string,
+  excludeLineId: string,
+) {
+  const next = nextPendingValidationInBatch(lines, batchId, excludeLineId);
+  if (next) {
+    router.replace({
+      pathname: '/preuves/valider',
+      params: { lineId: next.id },
+    });
+    return;
+  }
+  router.replace('/(tabs)/preuves');
+}
 
 export default function LierPreuveScreen() {
   const { lineId } = useLocalSearchParams<{ lineId: string }>();
@@ -29,6 +51,15 @@ export default function LierPreuveScreen() {
     [activeCareExpenses, line],
   );
 
+  const progress = useMemo(
+    () => (line ? batchValidationProgress(lines, line) : null),
+    [line, lines],
+  );
+
+  const hasMoreInBatch = line
+    ? nextPendingValidationInBatch(lines, line.batchId, line.id) != null
+    : false;
+
   if (!line) {
     return (
       <Screen title="Rattacher" subtitle="Ligne introuvable.">
@@ -40,9 +71,13 @@ export default function LierPreuveScreen() {
     );
   }
 
+  function finishLine() {
+    continueBatchOrPreuves(lines, line!.batchId, line!.id);
+  }
+
   function link(careId: string) {
     linkLineToCare(line!.id, careId);
-    router.replace('/(tabs)/preuves');
+    finishLine();
   }
 
   return (
@@ -50,6 +85,18 @@ export default function LierPreuveScreen() {
       title="Rattacher au soin"
       subtitle="Liez la ligne validée à un soin existant, ou créez le soin manquant."
     >
+      {progress && progress.total > 1 ? (
+        <NoticeBanner
+          tone="info"
+          title={`Lot multi-lignes · ${progress.current} / ${progress.total}`}
+          message={
+            hasMoreInBatch
+              ? `Après ce choix (lier ou non), la validation enchaîne sur la ligne suivante du lot (${progress.remainingToValidate} restante(s)).`
+              : 'Dernière ligne de ce lot. Après ce choix, retour à Preuves.'
+          }
+        />
+      ) : null}
+
       <View style={styles.summary}>
         <Text style={styles.summaryTitle}>{line.label ?? 'Ligne OCR'}</Text>
         <Text style={styles.summaryMeta}>
@@ -110,13 +157,17 @@ export default function LierPreuveScreen() {
         label="Créer un soin depuis cette ligne"
         onPress={() => {
           createCareFromLine(line.id);
-          router.replace('/(tabs)/preuves');
+          finishLine();
         }}
       />
       <PrimaryButton
-        label="Plus tard (rester à classer)"
+        label={
+          hasMoreInBatch
+            ? 'Plus tard (ligne suivante du lot)'
+            : 'Plus tard (rester à classer)'
+        }
         variant="secondary"
-        onPress={() => router.replace('/(tabs)/preuves')}
+        onPress={finishLine}
       />
     </Screen>
   );

@@ -10,12 +10,33 @@ import {
   findDuplicateLines,
 } from '@/domain/duplicateProof';
 import { centsToEuroLabel } from '@/domain/resteACharge';
+import {
+  batchValidationProgress,
+  nextPendingValidationInBatch,
+} from '@/domain/validationQueue';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
-import { PROOF_TYPE_LABELS } from '@/types/preuve';
+import { PROOF_TYPE_LABELS, type ExtractedLine } from '@/types/preuve';
 import { formatDisplayDate } from '@/utils/date';
 import { centsToInput, euroInputToCents } from '@/utils/money';
+
+/** Après une ligne du lot : enchaîne la suivante à valider, sinon retour Preuves. */
+function continueBatchOrPreuves(
+  lines: ExtractedLine[],
+  batchId: string,
+  excludeLineId: string,
+) {
+  const next = nextPendingValidationInBatch(lines, batchId, excludeLineId);
+  if (next) {
+    router.replace({
+      pathname: '/preuves/valider',
+      params: { lineId: next.id },
+    });
+    return;
+  }
+  router.replace('/(tabs)/preuves');
+}
 
 export default function ValiderOcrScreen() {
   const { lineId, importFailures } = useLocalSearchParams<{
@@ -56,11 +77,26 @@ export default function ValiderOcrScreen() {
     return note;
   }, [batches, line]);
   const partialImportMessage = importFailuresText ?? batchFailureNote;
+  const progress = useMemo(
+    () => (line ? batchValidationProgress(lines, line) : null),
+    [line, lines],
+  );
 
   const [date, setDate] = useState(line?.date ?? '');
   const [amount, setAmount] = useState(centsToInput(line?.amountCents));
   const [label, setLabel] = useState(line?.label ?? '');
   const [reference, setReference] = useState(line?.reference ?? '');
+  const [formLineId, setFormLineId] = useState(lineId);
+
+  // Remise à zéro des champs à chaque ligne du lot (même écran, lineId qui change).
+  if (lineId !== formLineId) {
+    setFormLineId(lineId);
+    const nextLine = lines.find((item) => item.id === lineId);
+    setDate(nextLine?.date ?? '');
+    setAmount(centsToInput(nextLine?.amountCents));
+    setLabel(nextLine?.label ?? '');
+    setReference(nextLine?.reference ?? '');
+  }
 
   const amountCents = euroInputToCents(amount);
   const duplicates = useMemo(() => {
@@ -100,6 +136,9 @@ export default function ValiderOcrScreen() {
   }
 
   const currentLine = line;
+  const hasMoreInBatch =
+    nextPendingValidationInBatch(lines, currentLine.batchId, currentLine.id) !=
+    null;
 
   function saveAndContinue(goToLink: boolean) {
     const patch = {
@@ -120,7 +159,8 @@ export default function ValiderOcrScreen() {
         });
         return;
       }
-      router.replace('/(tabs)/preuves');
+      // Sans lier : enchaîne la prochaine ligne du lot, pas un saut aux résultats.
+      continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
     };
 
     if (hasDuplicate) {
@@ -144,7 +184,9 @@ export default function ValiderOcrScreen() {
         : 'Valider sans lier (à classer) ?',
       message: goToLink
         ? 'Enregistre date, montant et intitulé (le texte source est effacé), puis ouvre l’écran pour rattacher cette ligne à un soin existant ou en créer un.'
-        : 'Enregistre date, montant et intitulé (le texte source est effacé) et place la ligne dans la file « à classer ». Vous pourrez la rattacher à un soin plus tard depuis Preuves.',
+        : hasMoreInBatch
+          ? 'Enregistre date, montant et intitulé (le texte source est effacé), place la ligne dans « à classer », puis enchaîne la ligne suivante du même lot.'
+          : 'Enregistre date, montant et intitulé (le texte source est effacé) et place la ligne dans la file « à classer ». Vous pourrez la rattacher à un soin plus tard depuis Preuves.',
       tone: 'primary',
       confirmLabel: 'Valider',
     }).then((ok) => {
@@ -158,8 +200,9 @@ export default function ValiderOcrScreen() {
   function askIgnoreDuplicate() {
     void confirm({
       title: 'Ignorer ce doublon ?',
-      message:
-        'La ligne sera écartée de la file (statut ignorée). Les preuves déjà enregistrées ne sont pas modifiées. Vous pourrez toujours importer à nouveau plus tard.',
+      message: hasMoreInBatch
+        ? 'La ligne sera écartée (statut ignorée). Les preuves déjà enregistrées ne sont pas modifiées. La validation enchaînera sur la ligne suivante du lot.'
+        : 'La ligne sera écartée de la file (statut ignorée). Les preuves déjà enregistrées ne sont pas modifiées. Vous pourrez toujours importer à nouveau plus tard.',
       tone: 'danger',
       confirmLabel: 'Ignorer le doublon',
       cancelLabel: 'Annuler',
@@ -168,7 +211,7 @@ export default function ValiderOcrScreen() {
         return;
       }
       ignoreLine(currentLine.id);
-      router.replace('/(tabs)/preuves');
+      continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
     });
   }
 
@@ -207,6 +250,18 @@ export default function ValiderOcrScreen() {
           tone="warning"
           title="Certains fichiers n’ont pas pu être lus"
           message={`Les lignes des fichiers OK sont conservées. Échecs :\n${partialImportMessage}`}
+        />
+      ) : null}
+
+      {progress && progress.total > 1 ? (
+        <NoticeBanner
+          tone="info"
+          title={`Lot multi-lignes · ${progress.current} / ${progress.total}`}
+          message={
+            hasMoreInBatch
+              ? `Encore ${progress.remainingToValidate - 1} autre(s) ligne(s) à valider dans ce lot après celle-ci. Chaque ligne est traitée une par une (lier ou non) avant le retour à Preuves.`
+              : 'Dernière ligne à valider de ce lot. Après cette étape, retour à Preuves.'
+          }
         />
       ) : null}
 
@@ -310,8 +365,12 @@ export default function ValiderOcrScreen() {
       />
       <Text style={styles.actionHint}>
         {hasDuplicate
-          ? 'Confirme le doublon et place la ligne dans la file « à classer ».'
-          : 'Remet la ligne dans la file « à classer » de Preuves, pour la lier plus tard.'}
+          ? hasMoreInBatch
+            ? 'Confirme le doublon, place la ligne « à classer », puis enchaîne la ligne suivante du lot.'
+            : 'Confirme le doublon et place la ligne dans la file « à classer ».'
+          : hasMoreInBatch
+            ? 'Place la ligne « à classer », puis enchaîne automatiquement la ligne suivante du même lot.'
+            : 'Remet la ligne dans la file « à classer » de Preuves, pour la lier plus tard.'}
       </Text>
     </Screen>
   );
