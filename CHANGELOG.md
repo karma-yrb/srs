@@ -8,6 +8,14 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `src/version.ts`.
 
+## [0.9.1] — 2026-12-15
+
+import multi-PDF partiel sans bloquer le lot.
+
+### Correctifs
+
+- preuves: import multi-PDF partiel sans bloquer le lot
+
 ## [0.9.0] — 2026-12-15
 
 détecter les doublons à l'import et à la validation.
@@ -162,3 +170,4 @@ déploiement GitHub Pages.
 [0.8.0]: https://github.com/karma-yrb/srs/releases/tag/v0.8.0
 [0.8.1]: https://github.com/karma-yrb/srs/releases/tag/v0.8.1
 [0.9.0]: https://github.com/karma-yrb/srs/releases/tag/v0.9.0
+[0.9.1]: https://github.com/karma-yrb/srs/releases/tag/v0.9.1
