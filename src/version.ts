@@ -3,7 +3,7 @@
  * Garder aligné avec package.json, app.json et CHANGELOG.md
  * (utiliser `npm run bump`).
  */
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.1.1';
 
 export type ReleaseSection = {
   heading: string;
@@ -19,6 +19,23 @@ export type ReleaseNote = {
 
 /** Notes affichées dans l’app (miroir lisible de CHANGELOG.md). */
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '0.1.1',
+    date: '2026-12-15',
+    summary:
+      "Polish UI des actions Modifier/Supprimer sur les listes.",
+    sections: [
+      {
+        heading: "UI",
+        items: [
+          "Bouton Modifier en orange (plus de vert, réservé à la validation).",
+          "Actions Modifier/Supprimer collées sur la ligne meta/source (pas de ligne dédiée).",
+          "Titres de cartes lisibles jusqu’à 2 lignes ; meta tronquée si besoin pour garder les pastilles sur une seule ligne mobile.",
+          "Appliqué aux listes Soins, Preuves, Remboursements et Virements.",
+        ],
+      },
+    ],
+  },
   {
     version: '0.1.0',
     date: '2026-12-15',

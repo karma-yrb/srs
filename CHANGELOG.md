@@ -8,6 +8,17 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `src/version.ts`.
 
+## [0.1.1] — 2026-12-15
+
+Polish UI des actions Modifier/Supprimer sur les listes.
+
+### UI
+
+- Bouton Modifier en orange (plus de vert, réservé à la validation).
+- Actions Modifier/Supprimer collées sur la ligne meta/source (pas de ligne dédiée).
+- Titres de cartes lisibles jusqu’à 2 lignes ; meta tronquée si besoin pour garder les pastilles sur une seule ligne mobile.
+- Appliqué aux listes Soins, Preuves, Remboursements et Virements.
+
 ## [0.1.0] — 2026-12-15
 
 Première version produit : web / PWA, OCR des preuves, édition / suppression,
@@ -42,3 +53,4 @@ déploiement GitHub Pages.
 - CHANGELOG semver + script `npm run bump`.
 
 [0.1.0]: https://github.com/karma-yrb/srs/releases/tag/v0.1.0
+[0.1.1]: https://github.com/karma-yrb/srs/releases/tag/v0.1.1
