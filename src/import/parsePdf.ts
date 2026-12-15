@@ -1,4 +1,8 @@
 import {
+  isCpamTiersPayantLine,
+  stripCpamTiersPayantLines,
+} from '@/ocr/cpamTiersPayant';
+import {
   cpamRowsToOcrFields,
   looksLikeCpamReleve,
   parseCpamReleveText,
@@ -136,7 +140,11 @@ export function splitPdfTextIntoBlocks(text: string): string[] {
 }
 
 function blockLooksUseful(block: string): boolean {
-  return extractDate(block) != null || extractAmountCents(block) != null;
+  const cleaned = stripCpamTiersPayantLines(block);
+  if (!cleaned) {
+    return false;
+  }
+  return extractDate(cleaned) != null || extractAmountCents(cleaned) != null;
 }
 
 /**
@@ -196,15 +204,23 @@ export async function parsePdfBuffer(
 
   const results: PdfParsedRow[] = [];
   for (const block of targets) {
-    const lines = block
+    // Tiers payant seul → aucune entrée ; sinon retirer ces lignes du bloc.
+    if (isCpamTiersPayantLine(block) || !stripCpamTiersPayantLines(block)) {
+      continue;
+    }
+    const cleaned = stripCpamTiersPayantLines(block);
+    const lines = cleaned
       .split(/\n+/)
       .map((line) => line.trim())
       .filter(Boolean);
-    const parsed = parseOcrText(lines.length > 0 ? lines : [block], proofType);
+    const parsed = parseOcrText(lines.length > 0 ? lines : [cleaned], proofType);
+    if (parsed.confidence === 0 && parsed.date == null && parsed.amountCents == null) {
+      continue;
+    }
     if (
       parsed.date == null &&
       parsed.amountCents == null &&
-      block.replace(/\s/g, '').length < 8
+      cleaned.replace(/\s/g, '').length < 8
     ) {
       continue;
     }
@@ -214,7 +230,7 @@ export async function parsePdfBuffer(
       label: parsed.label,
       reference: parsed.reference,
       confidence: Math.max(0.4, parsed.confidence),
-      rawText: block,
+      rawText: cleaned,
       ocrSource: 'pdf',
     });
   }

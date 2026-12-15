@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { isCpamTiersPayantLine } from '@/ocr/cpamTiersPayant';
 import {
   extractAmountCents,
   extractDate,
@@ -184,6 +185,12 @@ export function parseExcelBuffer(
   for (const row of dataRows) {
     const cells = (row ?? []).map(cellToString);
     if (cells.every((cell) => !cell)) {
+      continue;
+    }
+
+    // Ligne Excel = règlement tiers payant CPAM → aucune entrée.
+    const rowText = cells.filter(Boolean).join(' ');
+    if (isCpamTiersPayantLine(rowText)) {
       continue;
     }
 

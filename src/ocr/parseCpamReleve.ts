@@ -1,4 +1,10 @@
+import {
+  isCpamTiersPayantLine,
+  stripCpamTiersPayantLines,
+} from '@/ocr/cpamTiersPayant';
 import type { ParsedOcrFields } from '@/ocr/parseOcrText';
+
+export { isCpamTiersPayantLine, stripCpamTiersPayantLines };
 
 /**
  * Parseur dédié aux relevés de remboursement CPAM / ameli.
@@ -12,7 +18,6 @@ type KnownCode = (typeof KNOWN_CODES)[number];
 const CODE_ALT = 'PH7|HD7|HDR|FRT|[A-Z0-9]{2,4}';
 
 const REF_RE = /\br[eé]f\s+(\d{4})\s+(\d{10,})\b/i;
-const REGLE_RE = /\br[eé]gl[eé]\s+le\b/i;
 const COLUMN_HEADER_RE =
   /nature\s+des\s+prestations|montant\s+vers[eé]|montant\s+pay[eé]|base\s+du\s+rembours/i;
 const BENEF_RE = /\bpour\s+\S+\s+n[eé]\(?e\)?\s+le\b/i;
@@ -127,10 +132,10 @@ function cleanNatureLabel(nature: string, code: string): string {
 
 function isSkippableMetaLine(line: string): boolean {
   if (!line.trim()) return true;
+  if (isCpamTiersPayantLine(line)) return true;
   if (COLUMN_HEADER_RE.test(line)) return true;
   if (BENEF_RE.test(line)) return true;
   if (PERIOD_RE.test(line)) return true;
-  if (REGLE_RE.test(line)) return true;
   if (REGIME_RE.test(line) && !DATE_FR_RE.test(line)) return true;
   if (ADDRESS_RE.test(line) && !DATE_FR_RE.test(line) && !/\(PH7|HD7|HDR|FRT\)/i.test(line)) {
     return true;
@@ -287,7 +292,7 @@ export function parseCpamReleveText(text: string): CpamParsedRow[] {
       prev &&
       !DATE_FR_RE.test(line) &&
       !REF_RE.test(line) &&
-      !REGLE_RE.test(line) &&
+      !isCpamTiersPayantLine(line) &&
       /^\s*(?:PH7|HD7|HDR|FRT)\s*\)/i.test(line)
     ) {
       lines[lines.length - 1] = `${prev} ${line}`.replace(/\s+/g, ' ');

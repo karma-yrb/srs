@@ -1,3 +1,7 @@
+import {
+  isCpamTiersPayantLine,
+  stripCpamTiersPayantLines,
+} from '@/ocr/cpamTiersPayant';
 import type { ProofType } from '@/types/preuve';
 
 export type ParsedOcrFields = {
@@ -101,14 +105,19 @@ function defaultLabel(proofType: ProofType, text: string): string {
 /**
  * Heuristique MVP : transforme le texte OCR brut en champs éditables.
  * La validation humaine reste obligatoire avant enregistrement.
+ * Les lignes « réglé le … au destinataire … » (tiers payant) sont ignorées.
  */
 export function parseOcrText(
   rawLines: string[],
   proofType: ProofType,
 ): ParsedOcrFields {
-  const text = rawLines.join('\n').trim();
+  const filteredLines = rawLines.filter(
+    (line) => line.trim().length > 0 && !isCpamTiersPayantLine(line),
+  );
+  const text = stripCpamTiersPayantLines(filteredLines.join('\n'));
   if (!text) {
-    return { confidence: 0.2, label: defaultLabel(proofType, '') };
+    // Bloc uniquement tiers payant → aucune entrée (pas de date / montant / label).
+    return { confidence: 0 };
   }
 
   const date = extractDate(text);

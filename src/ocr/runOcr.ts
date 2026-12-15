@@ -1,4 +1,5 @@
 import type { LineExtractionSource, ProofType } from '@/types/preuve';
+import { isCpamTiersPayantLine } from '@/ocr/cpamTiersPayant';
 import {
   cpamRowsToOcrFields,
   looksLikeCpamReleve,
@@ -63,7 +64,15 @@ function parseImageLines(
     }
   }
 
+  // Fallback générique : ignorer un OCR réduit à une ligne « réglé le … ».
+  if (rawLines.every((line) => !line.trim() || isCpamTiersPayantLine(line))) {
+    return [];
+  }
+
   const parsed = parseOcrText(rawLines, proofType);
+  if (parsed.confidence === 0 && parsed.date == null && parsed.amountCents == null) {
+    return [];
+  }
   return [
     {
       ...parsed,
