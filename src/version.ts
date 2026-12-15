@@ -3,7 +3,7 @@
  * Garder aligné avec package.json, app.json et CHANGELOG.md
  * (utiliser `npm run bump`).
  */
-export const APP_VERSION = '0.4.0';
+export const APP_VERSION = '0.5.0';
 
 export type ReleaseSection = {
   heading: string;
@@ -19,6 +19,20 @@ export type ReleaseNote = {
 
 /** Notes affichées dans l’app (miroir lisible de CHANGELOG.md). */
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '0.5.0',
+    date: '2026-12-15',
+    summary:
+      "remplacer les confirmations système par des modals internes.",
+    sections: [
+      {
+        heading: "UI",
+        items: [
+          "remplacer les confirmations système par des modals internes",
+        ],
+      },
+    ],
+  },
   {
     version: '0.4.0',
     date: '2026-12-15',
