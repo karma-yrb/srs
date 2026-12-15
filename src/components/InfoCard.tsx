@@ -43,7 +43,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 16,
     padding: 16,
-    gap: 10,
+    gap: 8,
   },
   row: {
     flexDirection: 'row',

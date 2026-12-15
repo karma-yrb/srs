@@ -12,4 +12,10 @@ export const colors = {
   dangerSoft: '#FDE8E8',
   success: '#1F6F4A',
   successSoft: '#E3F6EC',
+  /** Accents pastel pour icônes de navigation (garder le fond doux). */
+  iconSynthese: '#2A9D8F',
+  iconSoins: '#4C8BF5',
+  iconRemboursements: '#7B6CF6',
+  iconBanque: '#E09F3E',
+  iconPreuves: '#E76F51',
 };

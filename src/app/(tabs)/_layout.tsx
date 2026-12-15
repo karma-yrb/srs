@@ -1,15 +1,20 @@
 import { Tabs, Link, usePathname } from 'expo-router';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { NavIcon, type NavIconName } from '@/components/NavIcon';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { colors } from '@/theme/colors';
 
-const NAV_ITEMS = [
-  { href: '/', label: 'Synthèse', match: ['/', '/index'] },
-  { href: '/soins', label: 'Soins', match: ['/soins'] },
-  { href: '/remboursements', label: 'Remboursements', match: ['/remboursements'] },
-  { href: '/virements', label: 'Banque', match: ['/virements'] },
-  { href: '/preuves', label: 'Preuves', match: ['/preuves'] },
-] as const;
+const NAV_ITEMS: {
+  href: '/' | '/soins' | '/remboursements' | '/virements' | '/preuves';
+  label: string;
+  icon: NavIconName;
+}[] = [
+  { href: '/', label: 'Synthèse', icon: 'synthese' },
+  { href: '/soins', label: 'Soins', icon: 'soins' },
+  { href: '/remboursements', label: 'Remboursements', icon: 'remboursements' },
+  { href: '/virements', label: 'Banque', icon: 'banque' },
+  { href: '/preuves', label: 'Preuves', icon: 'preuves' },
+];
 
 function TabLabel({
   label,
@@ -52,6 +57,7 @@ function SideNav() {
                 focused && styles.sideItemFocused,
               ])}
             >
+              <NavIcon name={item.icon} focused={focused} size="side" />
               <Text
                 style={StyleSheet.flatten([
                   styles.sideItemLabel,
@@ -86,6 +92,8 @@ export default function TabsLayout() {
               : {
                   backgroundColor: colors.surface,
                   borderTopColor: colors.border,
+                  height: Platform.OS === 'web' ? 64 : undefined,
+                  paddingTop: 4,
                 },
             sceneStyle: {
               backgroundColor: colors.background,
@@ -96,6 +104,9 @@ export default function TabsLayout() {
             name="index"
             options={{
               title: 'Synthèse',
+              tabBarIcon: ({ focused }) => (
+                <NavIcon name="synthese" focused={focused} />
+              ),
               tabBarLabel: ({ focused }) => (
                 <TabLabel label="Synthèse" focused={focused} />
               ),
@@ -105,6 +116,9 @@ export default function TabsLayout() {
             name="soins"
             options={{
               title: 'Soins',
+              tabBarIcon: ({ focused }) => (
+                <NavIcon name="soins" focused={focused} />
+              ),
               tabBarLabel: ({ focused }) => (
                 <TabLabel label="Soins" focused={focused} />
               ),
@@ -114,6 +128,9 @@ export default function TabsLayout() {
             name="remboursements"
             options={{
               title: 'Remboursements',
+              tabBarIcon: ({ focused }) => (
+                <NavIcon name="remboursements" focused={focused} />
+              ),
               tabBarLabel: ({ focused }) => (
                 <TabLabel label="Rembours." focused={focused} />
               ),
@@ -123,6 +140,9 @@ export default function TabsLayout() {
             name="virements"
             options={{
               title: 'Virements',
+              tabBarIcon: ({ focused }) => (
+                <NavIcon name="banque" focused={focused} />
+              ),
               tabBarLabel: ({ focused }) => (
                 <TabLabel label="Banque" focused={focused} />
               ),
@@ -132,6 +152,9 @@ export default function TabsLayout() {
             name="preuves"
             options={{
               title: 'Preuves',
+              tabBarIcon: ({ focused }) => (
+                <NavIcon name="preuves" focused={focused} />
+              ),
               tabBarLabel: ({ focused }) => (
                 <TabLabel label="Preuves" focused={focused} />
               ),
@@ -174,8 +197,11 @@ const styles = StyleSheet.create({
   },
   sideItem: {
     borderRadius: 10,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   sideItemFocused: {
     backgroundColor: colors.accentSoft,
