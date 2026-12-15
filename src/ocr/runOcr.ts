@@ -1,4 +1,4 @@
-import type { ProofType } from '@/types/preuve';
+import type { LineExtractionSource, ProofType } from '@/types/preuve';
 import {
   fallbackDemoText,
   parseOcrText,
@@ -6,8 +6,9 @@ import {
 } from '@/ocr/parseOcrText';
 
 export type OcrRunResult = ParsedOcrFields & {
+  /** Texte brut temporaire — purgé à la validation. */
   rawText: string;
-  ocrSource: 'native' | 'fallback';
+  ocrSource: Exclude<LineExtractionSource, 'excel'>;
 };
 
 async function tryNativeExtract(imageUri: string): Promise<string[] | null> {

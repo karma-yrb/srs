@@ -21,7 +21,9 @@ Dépôt GitHub : [karma-yrb/srs](https://github.com/karma-yrb/srs)
 
 ## Approche produit
 
-Entrée principale = **captures d'écran** (ameli, mutuelle, banque), traitées par **OCR dès le départ**, puis **validation humaine** avant enregistrement.
+Entrée principale = **import de preuves** : captures d'écran (ameli, mutuelle, banque) via **OCR**, ou **Excel** (`.xlsx` / `.xls`) via le **même bouton Importer**, puis **validation humaine** avant enregistrement.
+
+**Minimisation des données** : après extraction / validation, seuls **date**, **montant**, **intitulé** (plus type de preuve et lien soin, éventuellement une référence opérationnelle) sont conservés. Le texte OCR brut et les fichiers sources (images / Excel) ne sont **pas** persistés.
 
 Types de preuves :
 
@@ -41,9 +43,11 @@ Lib retenue : **`expo-text-extractor`** (ML Kit sur Android, Apple Vision sur iO
 
 Compléments :
 
-- **`expo-image-picker`** pour galerie / fichier (web) / caméra (natif)
+- **`expo-document-picker`** : bouton **Importer** (images + Excel)
+- **`expo-image-picker`** : caméra native uniquement
+- **`xlsx`** : lecture locale des classeurs (colonnes date / montant / intitulé)
 - parsing heuristique local (`src/ocr/parseOcrText.ts`)
-- **fallback démo** si le module natif est indisponible (**navigateur**, Expo Go sans development build) : texte d'exemple + même parsing, pour tester validation et rattachement
+- **fallback démo** si le module natif est indisponible (**navigateur**, Expo Go sans development build) : texte d'exemple + même parsing pour les images ; l’Excel est lu réellement
 
 OCR natif réel = **development build** (`npx expo run:ios|android` ou EAS `development`), pas le navigateur.
 
@@ -52,7 +56,7 @@ OCR natif réel = **development build** (`npx expo run:ios|android` ou EAS `deve
 - Expo SDK 58 + Expo Router (`src/app/`)
 - React Native Web (`react-dom`, `react-native-web`, `@expo/metro-runtime`)
 - PWA : `public/manifest.json`, icônes, service worker léger `public/sw.js`
-- `expo-text-extractor` + `expo-image-picker`
+- `expo-text-extractor` + `expo-document-picker` + `expo-image-picker` + `xlsx`
 
 ## Structure
 
@@ -66,6 +70,7 @@ src/
   components/
   hooks/useLayoutMode.ts # breakpoint desktop web
   ocr/
+  import/                # détection image/Excel + parse Excel
   state/ProofStore.tsx   # create + update/delete (cascade liens)
   version.ts             # APP_VERSION + RELEASE_NOTES (UI)
 CHANGELOG.md             # notes semver (humain / git)
@@ -150,15 +155,15 @@ npx expo run:android
 npx eas-cli@latest build --profile development
 ```
 
-## Flux OCR (MVP)
+## Flux import / OCR (MVP)
 
 1. Onglet **Preuves** → **Ajouter une preuve**
-2. Choisir le type, prendre / sélectionner une ou plusieurs captures
-3. Lancer l'OCR → champs préremplis (date, montant, libellé, …)
-4. Corriger puis valider (obligatoire)
+2. Choisir le type, puis **Importer** (images et/ou `.xlsx` / `.xls`) — caméra native en option
+3. Extraire → OCR pour les images, parse Excel pour les tableurs → champs préremplis (date, montant, intitulé)
+4. Corriger puis valider (obligatoire) → purge du texte brut ; fichiers sources non conservés
 5. Rattacher à un soin existant, créer le soin, ou laisser dans la file **à classer**
 
-Sur **web**, une bannière indique clairement le **mode OCR démo (fallback)**.
+Sur **web**, une bannière indique le **mode OCR démo (fallback)** pour les images ; l’import Excel fonctionne vraiment.
 
 ## Modifier / supprimer
 
@@ -172,14 +177,15 @@ Sur Preuves (file à classer + preuves enregistrées), Soins, Remboursements et 
 
 - Contenu centré (max ~960px) sur grand écran
 - Navigation latérale desktop ; barre d’onglets en bas sur mobile web
-- Écran Preuves adapté (fichier / galerie, pas de caméra web)
+- Écran Preuves : bouton **Importer** (images + Excel), pas de caméra web
 
 ## Limites connues
 
 - OCR dans le navigateur = **fallback démo**, pas d’extraction réelle des pixels
-- Caméra web non proposée (fichier / galerie uniquement)
+- Caméra web non proposée (bouton **Importer** + Excel)
+- Excel : première feuille ; en-têtes FR/EN reconnus (`date`, `montant`, `intitulé` / `libellé`, …) sinon heuristique cellule par cellule
 - Service worker minimal : utile pour l’installabilité / offline léger ; ne remplace pas une app native
-- Données encore locales en mémoire (store MVP), pas de backend
+- Données encore locales en mémoire (store MVP), pas de backend — et volontairement minimisées après validation
 
 ## Versioning produit
 

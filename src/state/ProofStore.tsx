@@ -17,8 +17,9 @@ import { advanceCareStatus, statusFromProofType } from '@/domain/careStatus';
 import { reconcileCareExpense } from '@/domain/resteACharge';
 import type {
   ExtractedLine,
+  LineExtractionSource,
   ProofBatch,
-  ProofImage,
+  ProofSourceKind,
   ProofType,
 } from '@/types/preuve';
 import type {
@@ -41,11 +42,11 @@ type DraftLineInput = {
   date?: string;
   amountCents?: number;
   label?: string;
-  beneficiary?: string;
   reference?: string;
-  rawText: string;
+  /** Conservé seulement jusqu’à validation humaine. */
+  rawText?: string;
   confidence: number;
-  ocrSource: 'native' | 'fallback';
+  ocrSource: LineExtractionSource;
 };
 
 export type CareExpensePatch = Partial<
@@ -94,7 +95,6 @@ export type LineEditablePatch = Partial<
     | 'date'
     | 'amountCents'
     | 'label'
-    | 'beneficiary'
     | 'reference'
     | 'careExpenseId'
     | 'validationStatus'
@@ -114,13 +114,17 @@ type ProofStoreValue = {
   registeredLines: ExtractedLine[];
   createBatchWithLines: (input: {
     proofType: ProofType;
-    images: ProofImage[];
     drafts: DraftLineInput[];
+    sourceKind?: ProofSourceKind;
+    sourceFileNames?: string[];
     note?: string;
   }) => { batchId: string; lineIds: string[] };
   updateLine: (lineId: string, patch: LineEditablePatch) => void;
   deleteLine: (lineId: string) => void;
-  confirmLineValidation: (lineId: string) => void;
+  confirmLineValidation: (
+    lineId: string,
+    patch?: LineEditablePatch,
+  ) => void;
   linkLineToCare: (lineId: string, careExpenseId: string) => void;
   unlinkLineFromCare: (lineId: string) => void;
   createCareFromLine: (lineId: string) => string;
@@ -164,8 +168,9 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   const createBatchWithLines = useCallback(
     (input: {
       proofType: ProofType;
-      images: ProofImage[];
       drafts: DraftLineInput[];
+      sourceKind?: ProofSourceKind;
+      sourceFileNames?: string[];
       note?: string;
     }) => {
       const batchId = createId('batch');
@@ -173,7 +178,9 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         id: batchId,
         proofType: input.proofType,
         createdAt: new Date().toISOString(),
-        images: input.images,
+        // Pas d’URI / octets d’image : uniquement une provenance légère.
+        sourceKind: input.sourceKind,
+        sourceFileNames: input.sourceFileNames,
         note: input.note,
       };
       const createdLines: ExtractedLine[] = input.drafts.map((draft) => ({
@@ -183,7 +190,6 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         date: draft.date,
         amountCents: draft.amountCents,
         label: draft.label,
-        beneficiary: draft.beneficiary,
         reference: draft.reference,
         rawText: draft.rawText,
         confidence: draft.confidence,
@@ -245,18 +251,41 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const confirmLineValidation = useCallback((lineId: string) => {
-    setLines((prev) =>
-      prev.map((line) =>
-        line.id === lineId
-          ? {
-              ...line,
-              validationStatus: line.careExpenseId ? 'classee' : 'a_classer',
-            }
-          : line,
-      ),
-    );
-  }, []);
+  const confirmLineValidation = useCallback(
+    (lineId: string, patch?: LineEditablePatch) => {
+      setLines((prev) =>
+        prev.map((line) => {
+          if (line.id !== lineId) {
+            return line;
+          }
+          const merged: ExtractedLine = { ...line, ...patch };
+          // Minimisation : après validation, uniquement champs de suivi.
+          // rawText / champs nominatifs ne sont pas recopiés.
+          const careExpenseId = Object.prototype.hasOwnProperty.call(
+            patch ?? {},
+            'careExpenseId',
+          )
+            ? patch?.careExpenseId
+            : merged.careExpenseId;
+          const minimized: ExtractedLine = {
+            id: merged.id,
+            batchId: merged.batchId,
+            proofType: merged.proofType,
+            date: merged.date,
+            amountCents: merged.amountCents,
+            label: merged.label,
+            reference: merged.reference,
+            confidence: merged.confidence,
+            careExpenseId,
+            ocrSource: merged.ocrSource,
+            validationStatus: careExpenseId ? 'classee' : 'a_classer',
+          };
+          return minimized;
+        }),
+      );
+    },
+    [],
+  );
 
   const unlinkLineFromCare = useCallback((lineId: string) => {
     setLines((prev) =>
@@ -359,14 +388,13 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       }
 
       if (line.proofType === 'virement_banque' && line.amountCents != null) {
-        const source =
-          line.label?.toLowerCase().includes('mutuel') ||
-          line.rawText.toLowerCase().includes('mutuel')
-            ? 'mutuelle'
-            : line.label?.toLowerCase().includes('cpam') ||
-                line.rawText.toLowerCase().includes('cpam')
-              ? 'cpam'
-              : 'inconnu';
+        const haystack =
+          `${line.label ?? ''} ${line.reference ?? ''}`.toLowerCase();
+        const source = haystack.includes('mutuel')
+          ? 'mutuelle'
+          : haystack.includes('cpam')
+            ? 'cpam'
+            : 'inconnu';
 
         setCareExpenses((prev) =>
           prev.map((care) =>

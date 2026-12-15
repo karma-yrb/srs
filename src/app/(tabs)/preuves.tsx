@@ -41,7 +41,7 @@ export default function PreuvesScreen() {
   return (
     <Screen
       title="Preuves"
-      subtitle="Captures OCR à valider, puis file des lignes à classer vers un soin."
+      subtitle="Imports image / Excel à valider, puis file des lignes à classer vers un soin."
     >
       <PrimaryButton
         label="Ajouter une preuve"

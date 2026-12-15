@@ -4,7 +4,6 @@ export type ParsedOcrFields = {
   date?: string;
   amountCents?: number;
   label?: string;
-  beneficiary?: string;
   reference?: string;
   confidence: number;
 };

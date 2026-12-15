@@ -1,0 +1,233 @@
+import * as XLSX from 'xlsx';
+import {
+  extractAmountCents,
+  extractDate,
+  extractReference,
+  parseOcrText,
+} from '@/ocr/parseOcrText';
+import type { LineExtractionSource, ProofType } from '@/types/preuve';
+
+export type ExcelParsedRow = {
+  date?: string;
+  amountCents?: number;
+  label?: string;
+  reference?: string;
+  confidence: number;
+  rawText: string;
+  ocrSource: LineExtractionSource;
+};
+
+const DATE_HEADERS = ['date', 'jour', 'caredate', 'care_date', 'datedusoins'];
+const AMOUNT_HEADERS = [
+  'montant',
+  'amount',
+  'total',
+  'euros',
+  'euro',
+  'sum',
+  'paye',
+  'payé',
+  'remboursement',
+];
+const LABEL_HEADERS = [
+  'intitule',
+  'intitulé',
+  'libelle',
+  'libellé',
+  'label',
+  'description',
+  'motif',
+  'titre',
+  'designation',
+  'désignation',
+];
+const REF_HEADERS = ['reference', 'référence', 'ref', 'réf', 'numero', 'numéro'];
+
+function normalizeHeader(value: unknown): string {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '');
+}
+
+function cellToString(value: unknown): string {
+  if (value == null) {
+    return '';
+  }
+  if (value instanceof Date) {
+    const y = value.getFullYear();
+    const m = String(value.getMonth() + 1).padStart(2, '0');
+    const d = String(value.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    // Dates Excel sérialisées (nombre de jours depuis 1899-12-30).
+    if (value > 30000 && value < 60000) {
+      const parsed = XLSX.SSF.parse_date_code(value);
+      if (parsed) {
+        return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
+      }
+    }
+    // Montant éventuel
+    if (Number.isInteger(value)) {
+      return String(value);
+    }
+    return value.toFixed(2).replace('.', ',');
+  }
+  return String(value).trim();
+}
+
+function findColumnIndex(
+  headers: string[],
+  candidates: string[],
+): number | undefined {
+  for (let i = 0; i < headers.length; i += 1) {
+    if (candidates.includes(headers[i])) {
+      return i;
+    }
+  }
+  return undefined;
+}
+
+function amountFromCell(raw: string): number | undefined {
+  if (!raw) {
+    return undefined;
+  }
+  const fromHeuristic = extractAmountCents(raw.includes(',') || raw.includes('.') ? `${raw} €` : raw);
+  if (fromHeuristic != null) {
+    return fromHeuristic;
+  }
+  const normalized = raw.replace(/\s/g, '').replace(',', '.');
+  const asNumber = Number(normalized);
+  if (!Number.isFinite(asNumber) || asNumber <= 0) {
+    return undefined;
+  }
+  // Entier sans décimale → euros entiers
+  if (Number.isInteger(asNumber) && !raw.includes(',') && !raw.includes('.')) {
+    return Math.round(asNumber * 100);
+  }
+  return Math.round(asNumber * 100);
+}
+
+function dateFromCell(raw: string): string | undefined {
+  if (!raw) {
+    return undefined;
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    return raw;
+  }
+  return extractDate(raw);
+}
+
+/**
+ * Parse un classeur Excel (.xlsx / .xls) en lignes date / montant / intitulé.
+ * Première feuille ; en-têtes FR/EN reconnus, sinon heuristique ligne par ligne.
+ */
+export function parseExcelBuffer(
+  data: ArrayBuffer,
+  proofType: ProofType,
+): ExcelParsedRow[] {
+  const workbook = XLSX.read(data, {
+    type: 'array',
+    cellDates: true,
+  });
+  const sheetName = workbook.SheetNames[0];
+  if (!sheetName) {
+    return [];
+  }
+  const sheet = workbook.Sheets[sheetName];
+  const rows = XLSX.utils.sheet_to_json<(string | number | Date | null)[]>(
+    sheet,
+    {
+      header: 1,
+      defval: '',
+      raw: true,
+    },
+  );
+
+  if (rows.length === 0) {
+    return [];
+  }
+
+  const headerCells = (rows[0] ?? []).map(cellToString);
+  const normalizedHeaders = headerCells.map(normalizeHeader);
+  const dateCol = findColumnIndex(normalizedHeaders, DATE_HEADERS);
+  const amountCol = findColumnIndex(normalizedHeaders, AMOUNT_HEADERS);
+  const labelCol = findColumnIndex(normalizedHeaders, LABEL_HEADERS);
+  const refCol = findColumnIndex(normalizedHeaders, REF_HEADERS);
+  const hasHeaders =
+    dateCol != null || amountCol != null || labelCol != null || refCol != null;
+
+  const dataRows = hasHeaders ? rows.slice(1) : rows;
+  const results: ExcelParsedRow[] = [];
+
+  for (const row of dataRows) {
+    const cells = (row ?? []).map(cellToString);
+    if (cells.every((cell) => !cell)) {
+      continue;
+    }
+
+    if (hasHeaders) {
+      const dateRaw = dateCol != null ? cells[dateCol] ?? '' : '';
+      const amountRaw = amountCol != null ? cells[amountCol] ?? '' : '';
+      const labelRaw = labelCol != null ? cells[labelCol] ?? '' : '';
+      const refRaw = refCol != null ? cells[refCol] ?? '' : '';
+      const date = dateFromCell(dateRaw);
+      const amountCents = amountFromCell(amountRaw);
+      const reference = refRaw ? extractReference(refRaw) ?? refRaw : undefined;
+      const label =
+        labelRaw.trim() ||
+        parseOcrText(cells.filter(Boolean), proofType).label;
+
+      if (date == null && amountCents == null && !labelRaw) {
+        continue;
+      }
+
+      let confidence = 0.45;
+      if (date) confidence += 0.2;
+      if (amountCents != null) confidence += 0.25;
+      if (label) confidence += 0.05;
+
+      results.push({
+        date,
+        amountCents,
+        label,
+        reference,
+        confidence: Math.min(0.95, confidence),
+        rawText: cells.filter(Boolean).join(' | '),
+        ocrSource: 'excel',
+      });
+      continue;
+    }
+
+    const joined = cells.filter(Boolean);
+    const parsed = parseOcrText(joined, proofType);
+    if (
+      parsed.date == null &&
+      parsed.amountCents == null &&
+      joined.join('').length < 4
+    ) {
+      continue;
+    }
+    results.push({
+      date: parsed.date,
+      amountCents: parsed.amountCents,
+      label: parsed.label,
+      reference: parsed.reference,
+      confidence: Math.max(0.4, parsed.confidence),
+      rawText: joined.join('\n'),
+      ocrSource: 'excel',
+    });
+  }
+
+  return results;
+}
+
+export async function fetchArrayBuffer(uri: string): Promise<ArrayBuffer> {
+  const response = await fetch(uri);
+  if (!response.ok) {
+    throw new Error(`Impossible de lire le fichier (${response.status}).`);
+  }
+  return response.arrayBuffer();
+}

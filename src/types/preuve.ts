@@ -7,11 +7,8 @@ export type ProofType =
   | 'releve_mutuelle'
   | 'virement_banque';
 
-export type ProofImage = {
-  id: EntityId;
-  uri: string;
-  fileName?: string;
-};
+/** Provenance d’un lot — sans URI d’image persistée. */
+export type ProofSourceKind = 'image' | 'excel';
 
 export type ExtractedLineValidationStatus =
   | 'a_valider'
@@ -20,9 +17,12 @@ export type ExtractedLineValidationStatus =
   | 'classee'
   | 'ignoree';
 
+export type LineExtractionSource = 'native' | 'fallback' | 'excel';
+
 /**
- * Ligne extraite par OCR, corrigible avant enregistrement.
- * Les lignes non rattachées restent dans la file « à classer ».
+ * Ligne extraite (OCR ou Excel), corrigible avant enregistrement.
+ * Après validation : uniquement date / montant / intitulé (+ type, lien, réf utiles).
+ * `rawText` n’existe que pendant `a_valider` (aide à la correction), puis est purgé.
  */
 export type ExtractedLine = {
   id: EntityId;
@@ -31,20 +31,23 @@ export type ExtractedLine = {
   date?: string;
   amountCents?: number;
   label?: string;
-  beneficiary?: string;
+  /** Référence opérationnelle (AM/MUT…) — pas de donnée nominative. */
   reference?: string;
-  rawText: string;
+  /** Texte brut temporaire, purgé à la validation. */
+  rawText?: string;
   confidence: number;
   validationStatus: ExtractedLineValidationStatus;
   careExpenseId?: EntityId;
-  ocrSource: 'native' | 'fallback';
+  ocrSource: LineExtractionSource;
 };
 
 export type ProofBatch = {
   id: EntityId;
   proofType: ProofType;
   createdAt: string;
-  images: ProofImage[];
+  /** image | excel — les octets / URI ne sont pas conservés après extraction. */
+  sourceKind?: ProofSourceKind;
+  sourceFileNames?: string[];
   note?: string;
 };
 

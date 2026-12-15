@@ -13,7 +13,7 @@ import { centsToInput, euroInputToCents } from '@/utils/money';
 
 export default function ValiderOcrScreen() {
   const { lineId } = useLocalSearchParams<{ lineId: string }>();
-  const { lines, updateLine, confirmLineValidation } = useProofStore();
+  const { lines, confirmLineValidation } = useProofStore();
   const line = useMemo(
     () => lines.find((item) => item.id === lineId),
     [lineId, lines],
@@ -22,7 +22,6 @@ export default function ValiderOcrScreen() {
   const [date, setDate] = useState(line?.date ?? '');
   const [amount, setAmount] = useState(centsToInput(line?.amountCents));
   const [label, setLabel] = useState(line?.label ?? '');
-  const [beneficiary, setBeneficiary] = useState(line?.beneficiary ?? '');
   const [reference, setReference] = useState(line?.reference ?? '');
 
   if (!line) {
@@ -39,14 +38,13 @@ export default function ValiderOcrScreen() {
   const currentLine = line;
 
   function saveAndContinue(goToLink: boolean) {
-    updateLine(currentLine.id, {
+    // Patch + purge rawText en une seule mise à jour (minimisation).
+    confirmLineValidation(currentLine.id, {
       date: date || undefined,
       amountCents: euroInputToCents(amount),
       label: label || undefined,
-      beneficiary: beneficiary || undefined,
       reference: reference || undefined,
     });
-    confirmLineValidation(currentLine.id);
     if (goToLink) {
       router.replace({
         pathname: '/preuves/lier',
@@ -57,10 +55,17 @@ export default function ValiderOcrScreen() {
     router.replace('/(tabs)/preuves');
   }
 
+  const sourceLabel =
+    currentLine.ocrSource === 'excel'
+      ? 'Excel'
+      : currentLine.ocrSource === 'fallback'
+        ? 'fallback (démo web / sans module natif)'
+        : 'native';
+
   return (
     <Screen
-      title="Valider l'OCR"
-      subtitle="Corrigez les champs préremplis avant enregistrement (validation humaine obligatoire)."
+      title="Valider l'extraction"
+      subtitle="Corrigez date, montant et intitulé avant enregistrement (validation humaine obligatoire)."
     >
       {currentLine.ocrSource === 'fallback' ? (
         <NoticeBanner
@@ -70,16 +75,27 @@ export default function ValiderOcrScreen() {
         />
       ) : null}
 
+      {currentLine.ocrSource === 'excel' ? (
+        <NoticeBanner
+          tone="info"
+          title="Import Excel"
+          message="Lignes lues depuis un classeur (.xlsx / .xls). Seuls date, montant et intitulé seront conservés après validation."
+        />
+      ) : null}
+
+      <NoticeBanner
+        tone="info"
+        title="Minimisation des données"
+        message="Après validation, le texte brut et les fichiers sources (images / Excel) ne sont pas conservés — uniquement date, montant, intitulé, type et lien soin."
+      />
+
       <View style={styles.metaBox}>
         <Text style={styles.metaTitle}>
           {PROOF_TYPE_LABELS[currentLine.proofType]}
         </Text>
         <Text style={styles.metaText}>
-          Source OCR :{' '}
-          {currentLine.ocrSource === 'fallback'
-            ? 'fallback (démo web / sans module natif)'
-            : 'native'}{' '}
-          · confiance {Math.round(currentLine.confidence * 100)}%
+          Source : {sourceLabel} · confiance{' '}
+          {Math.round(currentLine.confidence * 100)}%
           {currentLine.amountCents != null
             ? ` · brut ${centsToEuroLabel(currentLine.amountCents)}`
             : ''}
@@ -94,22 +110,21 @@ export default function ValiderOcrScreen() {
         keyboardType="decimal-pad"
         placeholder="16,70"
       />
-      <FieldEditor label="Libellé" value={label} onChangeText={setLabel} />
+      <FieldEditor label="Intitulé" value={label} onChangeText={setLabel} />
       <FieldEditor
-        label="Bénéficiaire"
-        value={beneficiary}
-        onChangeText={setBeneficiary}
-      />
-      <FieldEditor
-        label="Référence"
+        label="Référence (optionnel)"
         value={reference}
         onChangeText={setReference}
       />
 
-      <View style={styles.rawBox}>
-        <Text style={styles.rawLabel}>Texte OCR brut</Text>
-        <Text style={styles.rawText}>{currentLine.rawText}</Text>
-      </View>
+      {currentLine.rawText ? (
+        <View style={styles.rawBox}>
+          <Text style={styles.rawLabel}>
+            Texte source (temporaire — non conservé après validation)
+          </Text>
+          <Text style={styles.rawText}>{currentLine.rawText}</Text>
+        </View>
+      ) : null}
 
       <PrimaryButton
         label="Valider et rattacher à un soin"
