@@ -8,6 +8,14 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `src/version.ts`.
 
+## [0.11.0] — 2026-12-15
+
+persister ProofStore et sync Supabase snapshot.
+
+### Fonctionnalités
+
+- sync: persister ProofStore et sync Supabase snapshot
+
 ## [0.10.1] — 2026-12-15
 
 afficher toutes les dates en JJ/MM/AAAA.
@@ -198,3 +206,4 @@ déploiement GitHub Pages.
 [0.9.2]: https://github.com/karma-yrb/srs/releases/tag/v0.9.2
 [0.10.0]: https://github.com/karma-yrb/srs/releases/tag/v0.10.0
 [0.10.1]: https://github.com/karma-yrb/srs/releases/tag/v0.10.1
+[0.11.0]: https://github.com/karma-yrb/srs/releases/tag/v0.11.0
