@@ -1,6 +1,7 @@
 /* Minimal service worker for installable PWA (network-first, no aggressive cache). */
 const CACHE_NAME = 'srs-shell-v1';
-const PRECACHE = ['/', '/manifest.json', '/logo192.png', '/logo512.png'];
+const BASE = '/srs';
+const PRECACHE = [`${BASE}/`, `${BASE}/manifest.json`, `${BASE}/logo192.png`, `${BASE}/logo512.png`];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -31,6 +32,6 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(request).then((cached) => cached || caches.match('/'))),
+      .catch(() => caches.match(request).then((cached) => cached || caches.match(`${BASE}/`))),
   );
 });

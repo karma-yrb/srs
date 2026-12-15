@@ -12,6 +12,8 @@ Objectif métier : **soin → CPAM → mutuelle → banque → reste à charge**
 
 Dépôt GitHub : [karma-yrb/srs](https://github.com/karma-yrb/srs)
 
+**App web (GitHub Pages)** : [https://karma-yrb.github.io/srs/](https://karma-yrb.github.io/srs/)
+
 ## Priorité produit
 
 1. **Navigateur / PWA** pour valider le visuel et le flux Preuves rapidement
@@ -77,7 +79,7 @@ npm install
 npm run web
 ```
 
-Puis ouvrir l’URL affichée par Expo (souvent `http://localhost:8081`).
+Puis ouvrir l’URL affichée par Expo (souvent `http://localhost:8081`). Avec `experiments.baseUrl` = `/srs`, le chemin local peut être `http://localhost:8081/srs/`.
 
 Équivalent :
 
@@ -103,6 +105,23 @@ npm run build:web
 
 Prérequis navigateur : `manifest.json` + icônes (déjà dans `public/`). Le service worker (`sw.js`) s’enregistre depuis `public/index.html` (cache réseau-first léger, pas de cache agressif).
 
+## Déploiement web (GitHub Pages)
+
+Chaque push sur `main` lance le workflow [Deploy GitHub Pages](.github/workflows/deploy-github-pages.yml) :
+
+1. `npm ci`
+2. `npm run build:web` (`expo export --platform web` → dossier `dist/`)
+3. copie `index.html` → `404.html` (fallback SPA) + `.nojekyll`
+4. publication de `dist/` via GitHub Actions Pages
+
+Config importante :
+
+- `experiments.baseUrl` = `/srs` dans `app.json` (sous-chemin `https://karma-yrb.github.io/srs/`)
+- `web.output` = `single` (SPA / PWA)
+- chemins PWA (`manifest`, `sw.js`, `startUrl` / `scope`) alignés sur `/srs/`
+
+Pages Source du dépôt : **GitHub Actions**. Déclenchement manuel possible via *Actions → Deploy GitHub Pages → Run workflow*.
+
 ## Autres commandes
 
 ```bash
@@ -110,6 +129,8 @@ npm run typecheck
 npm run lint
 npm run android
 npm run ios
+npm run web
+npm run build:web
 ```
 
 Pour l'OCR natif :

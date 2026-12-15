@@ -20,7 +20,8 @@
       ]
     ],
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "baseUrl": "/srs"
     },
     "ios": {
       "supportsTablet": true
@@ -46,8 +47,8 @@
       "backgroundColor": "#F4F7F6",
       "display": "standalone",
       "orientation": "any",
-      "startUrl": "/",
-      "scope": "/"
+      "startUrl": "/srs/",
+      "scope": "/srs/"
     }
   }
 }
