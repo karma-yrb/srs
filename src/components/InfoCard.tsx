@@ -7,7 +7,7 @@ type InfoCardProps = {
   meta?: string;
   amount?: string;
   badge?: string;
-  /** Actions collées sur la ligne titre (jamais une ligne dédiée). */
+  /** Actions collées sur la ligne meta/source (ou titre si pas de meta). */
   actions?: ReactNode;
   children?: ReactNode;
 };
@@ -20,19 +20,27 @@ export function InfoCard({
   actions,
   children,
 }: InfoCardProps) {
+  const showMetaRow = Boolean(meta) || Boolean(actions);
+
   return (
     <View style={styles.card}>
-      <View style={styles.titleRow}>
-        <Text style={styles.title} numberOfLines={1}>
+      <View style={styles.header}>
+        <Text style={styles.title} numberOfLines={2}>
           {title}
         </Text>
-        {actions}
         {amount ? <Text style={styles.amount}>{amount}</Text> : null}
       </View>
-      {meta ? (
-        <Text style={styles.meta} numberOfLines={1}>
-          {meta}
-        </Text>
+      {showMetaRow ? (
+        <View style={styles.metaRow}>
+          {meta ? (
+            <Text style={styles.meta} numberOfLines={1}>
+              {meta}
+            </Text>
+          ) : (
+            <View style={styles.metaSpacer} />
+          )}
+          {actions}
+        </View>
       ) : null}
       {badge ? (
         <View style={styles.badge}>
@@ -53,11 +61,11 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 8,
   },
-  titleRow: {
+  header: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minWidth: 0,
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 12,
   },
   title: {
     flex: 1,
@@ -66,9 +74,22 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.text,
   },
+  metaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    // Pas de wrap : la meta tronque, les actions restent sur la même ligne.
+    flexWrap: 'nowrap',
+  },
   meta: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 13,
     color: colors.textMuted,
+  },
+  metaSpacer: {
+    flex: 1,
+    minWidth: 0,
   },
   amount: {
     fontSize: 16,
