@@ -59,7 +59,7 @@ export default function PreuvesScreen() {
         </View>
         <View style={styles.stat}>
           <Text style={styles.statValue}>{registeredLines.length}</Text>
-          <Text style={styles.statLabel}>Enregistrées</Text>
+          <Text style={styles.statLabel}>Classées</Text>
         </View>
         <View style={styles.stat}>
           <Text style={styles.statValue}>{batches.length}</Text>
