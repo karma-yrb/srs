@@ -6,7 +6,9 @@ type FieldEditorProps = {
   value: string;
   onChangeText: (value: string) => void;
   placeholder?: string;
-  keyboardType?: 'default' | 'decimal-pad' | 'numeric';
+  keyboardType?: 'default' | 'decimal-pad' | 'numeric' | 'email-address' | 'number-pad';
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters';
+  editable?: boolean;
   multiline?: boolean;
 };
 
@@ -16,6 +18,8 @@ export function FieldEditor({
   onChangeText,
   placeholder,
   keyboardType = 'default',
+  autoCapitalize = 'sentences',
+  editable = true,
   multiline = false,
 }: FieldEditorProps) {
   return (
@@ -27,8 +31,14 @@ export function FieldEditor({
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
         keyboardType={keyboardType}
+        autoCapitalize={autoCapitalize}
+        editable={editable}
         multiline={multiline}
-        style={[styles.input, multiline && styles.multiline]}
+        style={[
+          styles.input,
+          multiline && styles.multiline,
+          !editable && styles.readonly,
+        ]}
       />
     </View>
   );
@@ -56,5 +66,9 @@ const styles = StyleSheet.create({
   multiline: {
     minHeight: 88,
     textAlignVertical: 'top',
+  },
+  readonly: {
+    backgroundColor: colors.background,
+    color: colors.textMuted,
   },
 });

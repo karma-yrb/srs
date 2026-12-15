@@ -5,6 +5,7 @@ import { EntityActions } from '@/components/EntityActions';
 import { FieldEditor } from '@/components/FieldEditor';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { SyncAccountPanel } from '@/components/SyncAccountPanel';
 import { beneficiaryDisplayName } from '@/domain/beneficiary';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
@@ -135,6 +136,8 @@ export default function ProfilsScreen() {
           </View>
         );
       })}
+
+      <SyncAccountPanel />
 
       <PrimaryButton
         label="Retour"

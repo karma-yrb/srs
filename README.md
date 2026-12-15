@@ -74,9 +74,13 @@ src/
   hooks/useLayoutMode.ts # breakpoint desktop web
   ocr/
   import/                # détection image/Excel/PDF + parse Excel/PDF
-  state/ProofStore.tsx   # create + update/delete (cascade liens)
+  state/ProofStore.tsx   # create + update/delete + snapshot local/cloud
+  state/AuthStore.tsx    # magic link / OTP Supabase (optionnel)
+  lib/supabase.ts        # client EXPO_PUBLIC_* (placeholders OK)
+  lib/snapshot*.ts       # schéma srs.v1 + sync remote
   version.ts             # APP_VERSION + RELEASE_NOTES (UI)
 CHANGELOG.md             # notes semver (humain / git)
+docs/supabase-setup.md   # guide sync Supabase + SQL
 scripts/bump-version.mjs # npm run bump (secours)
 scripts/release.mjs      # npm run release (auto patch/minor/major)
 public/
@@ -195,7 +199,7 @@ Sur Preuves (file à classer + preuves enregistrées), Soins, Remboursements et 
 - Excel : première feuille ; en-têtes FR/EN reconnus (`date`, `montant`, `intitulé` / `libellé`, …) sinon heuristique cellule par cellule
 - PDF : couche texte uniquement (scans image-only = échec **par fichier** ; les autres PDF du lot restent importés)
 - Service worker minimal : utile pour l’installabilité / offline léger ; ne remplace pas une app native
-- Données encore locales en mémoire (store MVP), pas de backend — et volontairement minimisées après validation
+- Persistance : snapshot local `srs.v1` (ProofStore complet) + sync cloud optionnelle Supabase (`app_snapshots` + magic link). Sans `EXPO_PUBLIC_SUPABASE_*`, sync désactivée. Setup : [docs/supabase-setup.md](docs/supabase-setup.md)
 
 ## Versioning produit
 

@@ -31,6 +31,11 @@ jobs:
         run: npm ci
 
       - name: Build Expo web
+        env:
+          # Injectés au build (export statique). Secrets repo optionnels :
+          # sans eux, l’app reste local-first (sync cloud désactivée).
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
         run: npm run build:web
 
       # SPA fallback for client routes + disable Jekyll (Expo _expo assets).

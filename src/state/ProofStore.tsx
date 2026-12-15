@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -16,6 +17,19 @@ import {
 } from '@/data/sample';
 import { advanceCareStatus, statusFromProofType } from '@/domain/careStatus';
 import { reconcileCareExpense } from '@/domain/resteACharge';
+import {
+  buildSnapshot,
+  loadLocalSnapshot,
+  saveLocalSnapshot,
+  type AppSnapshot,
+} from '@/lib/snapshot';
+import {
+  createDefaultSnapshotFromSamples,
+  hydrateSnapshotOnLogin,
+  saveRemoteSnapshot,
+} from '@/lib/snapshotRemote';
+import { getSupabaseClient } from '@/lib/supabase';
+import { useAuth } from '@/state/AuthStore';
 import type {
   ExtractedLine,
   LineExtractionSource,
@@ -33,39 +47,48 @@ import type {
   MutualReimbursement,
   ReimbursementStatus,
 } from '@/types/remboursement';
-import { loadJson, saveJson } from '@/utils/persist';
-
-const BENEFICIARIES_KEY = 'srs.beneficiaries';
-const ACTIVE_BENEFICIARY_KEY = 'srs.activeBeneficiaryId';
 
 function createId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function loadBeneficiaries(): CareBeneficiary[] {
-  const stored = loadJson<CareBeneficiary[] | null>(BENEFICIARIES_KEY, null);
-  if (
-    Array.isArray(stored) &&
-    stored.length > 0 &&
-    stored.every(
-      (item) =>
-        item &&
-        typeof item.id === 'string' &&
-        typeof item.firstName === 'string' &&
-        typeof item.lastName === 'string',
-    )
-  ) {
-    return stored;
-  }
-  return sampleBeneficiaries;
+function createSampleSnapshot(): AppSnapshot {
+  return createDefaultSnapshotFromSamples({
+    beneficiaries: sampleBeneficiaries,
+    activeBeneficiaryId: sampleBeneficiaries[0]?.id ?? 'ben-1',
+    careExpenses: sampleCareExpenses,
+    cpamReimbursements: sampleCpamReimbursements,
+    mutualReimbursements: sampleMutualReimbursements,
+    bankTransfers: sampleBankTransfers,
+  });
 }
 
-function loadActiveId(beneficiaries: CareBeneficiary[]): string {
-  const stored = loadJson<string | null>(ACTIVE_BENEFICIARY_KEY, null);
-  if (stored && beneficiaries.some((item) => item.id === stored)) {
-    return stored;
+function resolveInitialSnapshot(): AppSnapshot {
+  const local = loadLocalSnapshot();
+  if (local && local.beneficiaries.length > 0) {
+    // Migration partielle : anciennes clés bénéficiaires sans soins → garder samples métiers
+    if (
+      local.careExpenses.length === 0 &&
+      local.cpamReimbursements.length === 0 &&
+      local.mutualReimbursements.length === 0 &&
+      local.bankTransfers.length === 0 &&
+      local.batches.length === 0 &&
+      local.lines.length === 0
+    ) {
+      return buildSnapshot({
+        beneficiaries: local.beneficiaries,
+        activeBeneficiaryId: local.activeBeneficiaryId,
+        careExpenses: sampleCareExpenses,
+        cpamReimbursements: sampleCpamReimbursements,
+        mutualReimbursements: sampleMutualReimbursements,
+        bankTransfers: sampleBankTransfers,
+        batches: [],
+        lines: [],
+      });
+    }
+    return local;
   }
-  return beneficiaries[0]?.id ?? 'ben-1';
+  return createSampleSnapshot();
 }
 
 type DraftLineInput = {
@@ -184,7 +207,18 @@ type ProofStoreValue = {
   deleteMutualReimbursement: (id: string) => void;
   updateBankTransfer: (id: string, patch: BankTransferPatch) => void;
   deleteBankTransfer: (id: string) => void;
+  /** Sync cloud : dernier statut (local / push / pull). */
+  syncStatus: SyncStatus;
+  syncError: string | null;
+  pushSnapshotNow: () => Promise<boolean>;
 };
+
+export type SyncStatus =
+  | 'local_only'
+  | 'idle'
+  | 'hydrating'
+  | 'saving'
+  | 'error';
 
 const ProofStoreContext = createContext<ProofStoreValue | null>(null);
 
@@ -201,28 +235,187 @@ function stripReimbursementLinks(
 }
 
 export function ProofStoreProvider({ children }: { children: ReactNode }) {
-  const [beneficiaries, setBeneficiaries] = useState(loadBeneficiaries);
-  const [activeBeneficiaryId, setActiveBeneficiaryIdState] = useState(() =>
-    loadActiveId(loadBeneficiaries()),
+  const auth = useAuth();
+  const [initial] = useState(resolveInitialSnapshot);
+  const [beneficiaries, setBeneficiaries] = useState(initial.beneficiaries);
+  const [activeBeneficiaryId, setActiveBeneficiaryIdState] = useState(
+    initial.activeBeneficiaryId,
   );
-  const [careExpenses, setCareExpenses] = useState(sampleCareExpenses);
+  const [careExpenses, setCareExpenses] = useState(initial.careExpenses);
   const [cpamReimbursements, setCpamReimbursements] = useState(
-    sampleCpamReimbursements,
+    initial.cpamReimbursements,
   );
   const [mutualReimbursements, setMutualReimbursements] = useState(
-    sampleMutualReimbursements,
+    initial.mutualReimbursements,
   );
-  const [bankTransfers, setBankTransfers] = useState(sampleBankTransfers);
-  const [batches, setBatches] = useState<ProofBatch[]>([]);
-  const [lines, setLines] = useState<ExtractedLine[]>([]);
+  const [bankTransfers, setBankTransfers] = useState(initial.bankTransfers);
+  const [batches, setBatches] = useState<ProofBatch[]>(initial.batches);
+  const [lines, setLines] = useState<ExtractedLine[]>(initial.lines);
+  const [cloudSync, setCloudSync] = useState<
+    Exclude<SyncStatus, 'local_only'>
+  >('idle');
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const syncStatus: SyncStatus = auth.configured ? cloudSync : 'local_only';
+  const skipRemotePushRef = useRef(false);
+  const hydratedUserRef = useRef<string | null>(null);
+  const remoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    saveJson(BENEFICIARIES_KEY, beneficiaries);
-  }, [beneficiaries]);
+  const applySnapshot = useCallback((snapshot: AppSnapshot) => {
+    skipRemotePushRef.current = true;
+    setBeneficiaries(snapshot.beneficiaries);
+    setActiveBeneficiaryIdState(snapshot.activeBeneficiaryId);
+    setCareExpenses(snapshot.careExpenses);
+    setCpamReimbursements(snapshot.cpamReimbursements);
+    setMutualReimbursements(snapshot.mutualReimbursements);
+    setBankTransfers(snapshot.bankTransfers);
+    setBatches(snapshot.batches);
+    setLines(snapshot.lines);
+    queueMicrotask(() => {
+      skipRemotePushRef.current = false;
+    });
+  }, []);
 
+  const currentSnapshot = useCallback(
+    () =>
+      buildSnapshot({
+        beneficiaries,
+        activeBeneficiaryId,
+        careExpenses,
+        cpamReimbursements,
+        mutualReimbursements,
+        bankTransfers,
+        batches,
+        lines,
+      }),
+    [
+      activeBeneficiaryId,
+      bankTransfers,
+      batches,
+      beneficiaries,
+      careExpenses,
+      cpamReimbursements,
+      lines,
+      mutualReimbursements,
+    ],
+  );
+
+  // Persistance locale complète (debounce léger)
   useEffect(() => {
-    saveJson(ACTIVE_BENEFICIARY_KEY, activeBeneficiaryId);
-  }, [activeBeneficiaryId]);
+    const snapshot = currentSnapshot();
+    const timer = setTimeout(() => {
+      saveLocalSnapshot(snapshot);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [currentSnapshot]);
+
+  const pushSnapshotNow = useCallback(async () => {
+    if (!auth.configured || auth.status !== 'authenticated' || !auth.user) {
+      return false;
+    }
+    try {
+      setCloudSync('saving');
+      setSyncError(null);
+      const client = getSupabaseClient();
+      await saveRemoteSnapshot(client, auth.user.id, currentSnapshot());
+      setCloudSync('idle');
+      return true;
+    } catch (err) {
+      setCloudSync('error');
+      setSyncError(
+        err instanceof Error ? err.message : 'Échec de la sync cloud.',
+      );
+      return false;
+    }
+  }, [auth.configured, auth.status, auth.user, currentSnapshot]);
+
+  // Hydratation cloud au login (remote prioritaire)
+  useEffect(() => {
+    if (!auth.configured || auth.status !== 'authenticated' || !auth.user) {
+      hydratedUserRef.current = null;
+      return;
+    }
+    if (hydratedUserRef.current === auth.user.id) {
+      return;
+    }
+
+    let cancelled = false;
+    const userId = auth.user.id;
+
+    void (async () => {
+      setCloudSync('hydrating');
+      setSyncError(null);
+      try {
+        const client = getSupabaseClient();
+        const local = loadLocalSnapshot() ?? currentSnapshot();
+        const result = await hydrateSnapshotOnLogin({
+          client,
+          userId,
+          local,
+          createDefault: createSampleSnapshot,
+        });
+        if (cancelled) {
+          return;
+        }
+        applySnapshot(result.snapshot);
+        saveLocalSnapshot(result.snapshot);
+        hydratedUserRef.current = userId;
+        setCloudSync('idle');
+      } catch (err) {
+        if (cancelled) {
+          return;
+        }
+        setCloudSync('error');
+        setSyncError(
+          err instanceof Error ? err.message : 'Échec hydratation cloud.',
+        );
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // currentSnapshot volontairement omis : hydratation une fois par user
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth.configured, auth.status, auth.user, applySnapshot]);
+
+  // Push cloud debouncé après mutations locales
+  useEffect(() => {
+    if (
+      !auth.configured ||
+      auth.status !== 'authenticated' ||
+      !auth.user ||
+      skipRemotePushRef.current ||
+      hydratedUserRef.current !== auth.user.id
+    ) {
+      return;
+    }
+
+    if (remoteTimerRef.current) {
+      clearTimeout(remoteTimerRef.current);
+    }
+    remoteTimerRef.current = setTimeout(() => {
+      void pushSnapshotNow();
+    }, 900);
+
+    return () => {
+      if (remoteTimerRef.current) {
+        clearTimeout(remoteTimerRef.current);
+      }
+    };
+  }, [
+    auth.configured,
+    auth.status,
+    auth.user,
+    beneficiaries,
+    activeBeneficiaryId,
+    careExpenses,
+    cpamReimbursements,
+    mutualReimbursements,
+    bankTransfers,
+    batches,
+    lines,
+    pushSnapshotNow,
+  ]);
 
   const setActiveBeneficiaryId = useCallback(
     (id: string) => {
@@ -837,6 +1030,9 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       deleteMutualReimbursement,
       updateBankTransfer,
       deleteBankTransfer,
+      syncStatus,
+      syncError,
+      pushSnapshotNow,
     }),
     [
       activeBeneficiary,
@@ -862,9 +1058,12 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       linesToClassify,
       linkLineToCare,
       mutualReimbursements,
+      pushSnapshotNow,
       registeredLines,
       reconciliations,
       setActiveBeneficiaryId,
+      syncError,
+      syncStatus,
       unlinkLineFromCare,
       updateBankTransfer,
       updateBeneficiary,

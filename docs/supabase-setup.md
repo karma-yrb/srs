@@ -1,0 +1,28 @@
+# Setup Supabase (SRS)
+
+Sync multi-appareils style **monepargne** : auth magic link / OTP email, une ligne `app_snapshots` (JSONB) par utilisateur, **RLS** par `user_id`.
+
+Guide pas à pas détaillé (compte déjà existant) : voir le document Project  
+`docs/guide-supabase-srs.md` dans le store du Project « Suivi remboursements santé ».
+
+## Résumé
+
+1. Créer un projet Supabase dédié SRS.
+2. Auth → Email activé ; Site URL + Redirect URLs vers `https://karma-yrb.github.io/srs/**` et localhost.
+3. Exécuter [`supabase-app-snapshots.sql`](./supabase-app-snapshots.sql) dans le SQL Editor.
+4. Copier **Project URL** + clé **anon** (jamais `service_role`).
+5. Local : `.env.local` depuis [`.env.example`](../.env.example).
+6. Pages : secrets Actions `EXPO_PUBLIC_SUPABASE_URL` et `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
+
+## Variables
+
+| Variable | Où |
+| --- | --- |
+| `EXPO_PUBLIC_SUPABASE_URL` | `.env.local` + secret GitHub Actions |
+| `EXPO_PUBLIC_SUPABASE_ANON_KEY` | idem |
+
+Sans ces variables, l’app reste **local-first** (`localStorage` clé `srs.v1`) ; l’UI Sync l’indique clairement (Profils).
+
+## Modèle de données syncé
+
+Snapshot versionné (`schemaVersion: 1`) : bénéficiaires, soins, CPAM, mutuelle, virements, lots / lignes **minimisées** (pas de `rawText` ni fichiers). Last-write-wins via upsert sur `user_id`.
