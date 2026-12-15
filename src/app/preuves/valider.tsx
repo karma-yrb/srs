@@ -42,11 +42,11 @@ export default function ValiderOcrScreen() {
   function saveAndContinue(goToLink: boolean) {
     void confirm({
       title: goToLink
-        ? 'Valider et rattacher à un soin ?'
-        : 'Valider et laisser à classer ?',
+        ? 'Valider puis lier à un soin ?'
+        : 'Valider sans lier (à classer) ?',
       message: goToLink
-        ? 'Date, montant et intitulé seront enregistrés. Le texte source ne sera pas conservé, puis vous pourrez lier un soin.'
-        : 'Date, montant et intitulé seront enregistrés. Le texte source ne sera pas conservé ; la ligne restera à classer.',
+        ? 'Enregistre date, montant et intitulé (le texte source est effacé), puis ouvre l’écran pour rattacher cette ligne à un soin existant ou en créer un.'
+        : 'Enregistre date, montant et intitulé (le texte source est effacé) et place la ligne dans la file « à classer ». Vous pourrez la rattacher à un soin plus tard depuis Preuves.',
       tone: 'primary',
       confirmLabel: 'Valider',
     }).then((ok) => {
@@ -54,6 +54,7 @@ export default function ValiderOcrScreen() {
         return;
       }
       // Patch + purge rawText en une seule mise à jour (minimisation).
+      // Les deux boutons font la même validation ; seul l’écran suivant change.
       confirmLineValidation(currentLine.id, {
         date: date || undefined,
         amountCents: euroInputToCents(amount),
@@ -144,15 +145,29 @@ export default function ValiderOcrScreen() {
         </View>
       ) : null}
 
+      <Text style={styles.actionsIntro}>
+        Les deux choix enregistrent la même chose (date, montant, intitulé) et
+        effacent le texte source. Seule la suite change :
+      </Text>
+
       <PrimaryButton
-        label="Valider et rattacher à un soin"
+        label="Valider puis lier à un soin"
         onPress={() => saveAndContinue(true)}
       />
+      <Text style={styles.actionHint}>
+        Enchaîne vers l’écran de rattachement : soin existant, création d’un
+        soin, ou « plus tard ».
+      </Text>
+
       <PrimaryButton
-        label="Valider et laisser à classer"
+        label="Valider sans lier (à classer)"
         variant="secondary"
         onPress={() => saveAndContinue(false)}
       />
+      <Text style={styles.actionHint}>
+        Remet la ligne dans la file « à classer » de Preuves, pour la lier plus
+        tard.
+      </Text>
     </Screen>
   );
 }
@@ -190,5 +205,18 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: colors.text,
+  },
+  actionsIntro: {
+    marginTop: 8,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textMuted,
+  },
+  actionHint: {
+    marginTop: -4,
+    marginBottom: 4,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.textMuted,
   },
 });

@@ -49,7 +49,7 @@ Compléments :
 - **`expo-image-picker`** : caméra native uniquement
 - **`xlsx`** : lecture locale des classeurs (colonnes date / montant / intitulé)
 - **`pdfjs-dist`** : extraction de la couche texte des PDF
-- parsing heuristique local (`src/ocr/parseOcrText.ts`)
+- parsing heuristique local (`src/ocr/parseOcrText.ts`) + parseur relevé CPAM (`src/ocr/parseCpamReleve.ts`)
 - **fallback démo** si le module natif est indisponible (**navigateur**, Expo Go sans development build) : texte d'exemple + même parsing pour les images ; Excel et PDF textuels sont lus réellement
 
 OCR natif réel = **development build** (`npx expo run:ios|android` ou EAS `development`), pas le navigateur.
@@ -164,9 +164,14 @@ npx eas-cli@latest build --profile development
 2. Choisir le type, puis **Importer** une ou plusieurs images, `.xlsx` / `.xls` et/ou PDF — caméra native en option
 3. Extraire → OCR pour les images, parse Excel / PDF → champs préremplis (date, montant, intitulé)
 4. Corriger puis valider (obligatoire) → purge du texte brut ; fichiers sources non conservés
-5. Rattacher à un soin existant, créer le soin, ou laisser dans la file **à classer**
+5. Après validation, deux suites possibles (même enregistrement) :
+   - **Valider puis lier à un soin** → écran de rattachement immédiat
+   - **Valider sans lier (à classer)** → file **à classer** dans Preuves, à lier plus tard
+6. Rattacher à un soin existant, créer le soin, ou reporter
 
-Sur **web**, l’import Excel et PDF textuel fonctionne réellement ; les images passent par le fallback OCR navigateur.
+Détail : [docs/processus-ocr.md](docs/processus-ocr.md).
+
+Sur **web**, l’import Excel et PDF textuel fonctionne réellement ; les images passent par le fallback OCR navigateur. Un **relevé CPAM** (image démo ou PDF texte) est découpé en actes avec intitulé propre et **montant versé**.
 
 ## Modifier / supprimer
 

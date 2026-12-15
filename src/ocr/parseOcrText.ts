@@ -145,12 +145,26 @@ export function fallbackDemoText(proofType: ProofType): string[] {
       ];
     case 'releve_cpam':
       return [
-        'Assurance Maladie',
-        'Remboursement CPAM PARIS',
-        'Bénéficiaire Camille Dupont',
-        'Date 05/12/2026',
-        'Montant 16,70 €',
-        'Réf AM-2026-1205',
+        'période du 01/01/2026 au 31/01/2026',
+        'dates nature des prestations montant payé base du rembours. taux montant versé',
+        'maladie',
+        'réf 0010 2536410005252',
+        '27/12/2025 PHARMACIE (PH7) 1,11 1,11 65 % 0,72',
+        'franchise à retenir (FRT) -1,00',
+        '27/12/2025 HONOR. DISPENS. (HD7) 1,02 1,02 65 % 0,66',
+        '27/12/2025 HONOR.DISPENS.REM (HDR) 0,61 0,61 65 % 0,40',
+        'réglé le 02/01/2026 au destinataire PHARMACIE EXEMPLE : 1,78 euro(s)',
+        'réf 0010 2601210023102',
+        '07/01/2026 PHARMACIE (PH7) 28,65 28,65 65 % 18,62',
+        'franchise à retenir (FRT) -1,00',
+        '07/01/2026 HONOR. DISPENS. (HD7) 1,02 1,02 65 % 0,66',
+        '07/01/2026 HONOR.DISPENS.REM (HDR) 0,61 0,61 65 % 0,40',
+        'réf 0010 2601210023103',
+        '07/01/2026 PHARMACIE (PH7) 4,53 4,53 65 % 2,94',
+        'franchise à retenir (FRT) -1,00',
+        '07/01/2026 HONOR. DISPENS. (HD7) 1,02 1,02 65 % 0,66',
+        '07/01/2026 HONOR.DISPENS.REM (HDR) 0,61 0,61 65 % 0,40',
+        'réglé le 13/01/2026 au destinataire PHARMACIE EXEMPLE : 23,68 euro(s)',
       ];
     case 'releve_mutuelle':
       return [

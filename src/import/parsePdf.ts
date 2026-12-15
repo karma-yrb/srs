@@ -1,4 +1,9 @@
 import {
+  cpamRowsToOcrFields,
+  looksLikeCpamReleve,
+  parseCpamReleveText,
+} from '@/ocr/parseCpamReleve';
+import {
   extractAmountCents,
   extractDate,
   parseOcrText,
@@ -162,6 +167,27 @@ export async function parsePdfBuffer(
   const fullText = pageTexts.join('\f');
   if (!fullText.trim()) {
     return [];
+  }
+
+  // Relevé CPAM : parseur tabulaire (versé, codes PH7/HD7/HDR/FRT), pas l’heuristique générique.
+  if (
+    (proofType === 'releve_cpam' || looksLikeCpamReleve(fullText)) &&
+    looksLikeCpamReleve(fullText)
+  ) {
+    const cpamRows = parseCpamReleveText(fullText.replace(/\f/g, '\n'));
+    if (cpamRows.length > 0) {
+      return cpamRowsToOcrFields(cpamRows).map((parsed) => ({
+        date: parsed.date,
+        amountCents: parsed.amountCents,
+        label: parsed.label,
+        reference: parsed.reference,
+        confidence: Math.max(0.55, parsed.confidence),
+        rawText: [parsed.date, parsed.label, parsed.reference]
+          .filter(Boolean)
+          .join(' · '),
+        ocrSource: 'pdf' as const,
+      }));
+    }
   }
 
   const blocks = splitPdfTextIntoBlocks(fullText);

@@ -1,5 +1,10 @@
 import type { LineExtractionSource, ProofType } from '@/types/preuve';
 import {
+  cpamRowsToOcrFields,
+  looksLikeCpamReleve,
+  parseCpamReleveText,
+} from '@/ocr/parseCpamReleve';
+import {
   fallbackDemoText,
   parseOcrText,
   type ParsedOcrFields,
@@ -28,10 +33,51 @@ async function tryNativeExtract(imageUri: string): Promise<string[] | null> {
   }
 }
 
+function parseImageLines(
+  rawLines: string[],
+  proofType: ProofType,
+  ocrSource: Exclude<LineExtractionSource, 'excel' | 'pdf'>,
+): OcrRunResult[] {
+  const fullText = rawLines.join('\n');
+
+  if (
+    proofType === 'releve_cpam' &&
+    looksLikeCpamReleve(fullText)
+  ) {
+    const cpamRows = parseCpamReleveText(fullText);
+    if (cpamRows.length > 0) {
+      return cpamRowsToOcrFields(cpamRows).map((parsed) => {
+        const amountLabel =
+          parsed.amountCents != null
+            ? `${(parsed.amountCents / 100).toFixed(2).replace('.', ',')} €`
+            : undefined;
+        return {
+          ...parsed,
+          // Résumé d’acte uniquement — pas d’en-tête / PII du document.
+          rawText: [parsed.date, parsed.label, amountLabel, parsed.reference]
+            .filter(Boolean)
+            .join(' · '),
+          ocrSource,
+        };
+      });
+    }
+  }
+
+  const parsed = parseOcrText(rawLines, proofType);
+  return [
+    {
+      ...parsed,
+      rawText: fullText,
+      ocrSource,
+    },
+  ];
+}
+
 /**
  * OCR pragmatique MVP :
  * - `expo-text-extractor` (ML Kit Android / Vision iOS) sur build natif ;
  * - fallback démo + parsing heuristique si non supporté (web / Expo Go).
+ * - relevé CPAM : parseur tabulaire dédié → une entrée par acte (versé).
  *
  * Choix documenté dans le README : lib Expo native légère, hors cloud,
  * compatible SDK 52+, sans clé API.
@@ -39,17 +85,11 @@ async function tryNativeExtract(imageUri: string): Promise<string[] | null> {
 export async function runOcrOnImage(
   imageUri: string,
   proofType: ProofType,
-): Promise<OcrRunResult> {
+): Promise<OcrRunResult[]> {
   const nativeLines = await tryNativeExtract(imageUri);
   const ocrSource = nativeLines ? 'native' : 'fallback';
   const rawLines = nativeLines ?? fallbackDemoText(proofType);
-  const parsed = parseOcrText(rawLines, proofType);
-
-  return {
-    ...parsed,
-    rawText: rawLines.join('\n'),
-    ocrSource,
-  };
+  return parseImageLines(rawLines, proofType, ocrSource);
 }
 
 export async function runOcrOnImages(
@@ -58,7 +98,7 @@ export async function runOcrOnImages(
 ): Promise<OcrRunResult[]> {
   const results: OcrRunResult[] = [];
   for (const uri of imageUris) {
-    results.push(await runOcrOnImage(uri, proofType));
+    results.push(...(await runOcrOnImage(uri, proofType)));
   }
   return results;
 }
