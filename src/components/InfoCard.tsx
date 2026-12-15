@@ -7,7 +7,7 @@ type InfoCardProps = {
   meta?: string;
   amount?: string;
   badge?: string;
-  /** Actions collées sur la ligne meta (ou titre si pas de meta). */
+  /** Actions collées sur la ligne titre (jamais une ligne dédiée). */
   actions?: ReactNode;
   children?: ReactNode;
 };
@@ -22,21 +22,18 @@ export function InfoCard({
 }: InfoCardProps) {
   return (
     <View style={styles.card}>
-      <View style={styles.row}>
-        <View style={styles.main}>
-          <View style={styles.titleRow}>
-            <Text style={styles.title}>{title}</Text>
-            {!meta && actions ? actions : null}
-          </View>
-          {meta ? (
-            <View style={styles.metaRow}>
-              <Text style={styles.meta}>{meta}</Text>
-              {actions}
-            </View>
-          ) : null}
-        </View>
+      <View style={styles.titleRow}>
+        <Text style={styles.title} numberOfLines={1}>
+          {title}
+        </Text>
+        {actions}
         {amount ? <Text style={styles.amount}>{amount}</Text> : null}
       </View>
+      {meta ? (
+        <Text style={styles.meta} numberOfLines={1}>
+          {meta}
+        </Text>
+      ) : null}
       {badge ? (
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{badge}</Text>
@@ -56,43 +53,28 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 8,
   },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  main: {
-    flex: 1,
-    gap: 4,
-    minWidth: 0,
-  },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
     gap: 8,
+    minWidth: 0,
   },
   title: {
+    flex: 1,
+    minWidth: 0,
     fontSize: 16,
     fontWeight: '600',
     color: colors.text,
-    flexShrink: 1,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
   },
   meta: {
     fontSize: 13,
     color: colors.textMuted,
-    flexShrink: 1,
   },
   amount: {
     fontSize: 16,
     fontWeight: '700',
     color: colors.accent,
+    flexShrink: 0,
   },
   badge: {
     alignSelf: 'flex-start',
