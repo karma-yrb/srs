@@ -1,0 +1,68 @@
+/**
+ * Source runtime de la version produit.
+ * Garder aligné avec package.json, app.json et CHANGELOG.md
+ * (utiliser `npm run bump`).
+ */
+export const APP_VERSION = '0.1.0';
+
+export type ReleaseSection = {
+  heading: string;
+  items: string[];
+};
+
+export type ReleaseNote = {
+  version: string;
+  date: string;
+  summary: string;
+  sections: ReleaseSection[];
+};
+
+/** Notes affichées dans l’app (miroir lisible de CHANGELOG.md). */
+export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '0.1.0',
+    date: '2026-12-15',
+    summary:
+      'Première version produit : web / PWA, OCR des preuves, édition / suppression, déploiement GitHub Pages.',
+    sections: [
+      {
+        heading: 'Web / PWA',
+        items: [
+          'Priorité Expo web avec layout responsive (nav latérale desktop, onglets mobile).',
+          'Manifeste PWA, icônes et service worker léger pour installabilité.',
+          'Export statique web (`npm run build:web`).',
+        ],
+      },
+      {
+        heading: 'OCR des preuves',
+        items: [
+          'Flux ajouter → OCR → validation humaine → rattachement à un soin.',
+          'Parsing heuristique local des captures (CPAM, mutuelle, banque, paiement).',
+          'Fallback démo clair lorsque le module OCR natif est indisponible (navigateur).',
+        ],
+      },
+      {
+        heading: 'Modifier / supprimer',
+        items: [
+          'Édition et suppression des preuves, soins, remboursements et virements.',
+          'Actions compactes sur une ligne, confirmation avant suppression.',
+          'Cascade des liens (ex. suppression d’un soin sans orphelins cassés).',
+        ],
+      },
+      {
+        heading: 'GitHub Pages',
+        items: [
+          'Déploiement automatique sur push `main` via Actions.',
+          'App live : https://karma-yrb.github.io/srs/',
+        ],
+      },
+      {
+        heading: 'Versioning',
+        items: [
+          'Numéro de version affiché à côté de SRS, cliquable vers ces notes.',
+          'CHANGELOG semver + script `npm run bump`.',
+        ],
+      },
+    ],
+  },
+];

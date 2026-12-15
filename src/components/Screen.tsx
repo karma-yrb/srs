@@ -1,6 +1,7 @@
 import { ReactNode } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BrandWithVersion } from '@/components/BrandWithVersion';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { colors } from '@/theme/colors';
 
@@ -8,9 +9,16 @@ type ScreenProps = {
   title: string;
   subtitle?: string;
   children: ReactNode;
+  /** Affiche « SRS » + version cliquable (défaut : oui). */
+  showBrand?: boolean;
 };
 
-export function Screen({ title, subtitle, children }: ScreenProps) {
+export function Screen({
+  title,
+  subtitle,
+  children,
+  showBrand = true,
+}: ScreenProps) {
   const { contentMaxWidth, isWide } = useLayoutMode();
 
   return (
@@ -24,8 +32,10 @@ export function Screen({ title, subtitle, children }: ScreenProps) {
         style={styles.scroll}
       >
         <View style={styles.header}>
-          {Platform.OS === 'web' && isWide ? (
-            <Text style={styles.brand}>SRS</Text>
+          {showBrand ? (
+            <View style={styles.brandRow}>
+              <BrandWithVersion variant="header" />
+            </View>
           ) : null}
           <Text style={styles.title}>{title}</Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
@@ -61,12 +71,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     paddingBottom: 4,
   },
-  brand: {
-    fontSize: 13,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: colors.accent,
+  brandRow: {
     marginBottom: 2,
   },
   title: {

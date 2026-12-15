@@ -62,10 +62,14 @@ src/
     (tabs)/              # synthèse, soins, remboursements, banque, preuves
     preuves/             # ajouter → valider → lier
     editer/              # modifier / supprimer preuves, soins, remboursements, virements
+    notes.tsx            # notes de version (changelog lisible)
   components/
   hooks/useLayoutMode.ts # breakpoint desktop web
   ocr/
   state/ProofStore.tsx   # create + update/delete (cascade liens)
+  version.ts             # APP_VERSION + RELEASE_NOTES (UI)
+CHANGELOG.md             # notes semver (humain / git)
+scripts/bump-version.mjs # npm run bump
 public/
   index.html             # meta PWA + enregistrement SW
   manifest.json
@@ -128,6 +132,7 @@ Pages Source du dépôt : **GitHub Actions**. Déclenchement manuel possible via
 ```bash
 npm run typecheck
 npm run lint
+npm run bump -- patch   # voir section Versioning
 npm run android
 npm run ios
 npm run web
@@ -174,6 +179,52 @@ Sur Preuves (file à classer + preuves enregistrées), Soins, Remboursements et 
 - Caméra web non proposée (fichier / galerie uniquement)
 - Service worker minimal : utile pour l’installabilité / offline léger ; ne remplace pas une app native
 - Données encore locales en mémoire (store MVP), pas de backend
+
+## Versioning produit
+
+Source de vérité : **`package.json` → `version`** (semver), alignée avec :
+
+- `app.json` → `expo.version`
+- `src/version.ts` → `APP_VERSION` + `RELEASE_NOTES` (affichage UI)
+- `CHANGELOG.md` (notes humaines)
+
+Dans l’app, le numéro **v0.1.0** apparaît à côté de **SRS** (nav latérale et en-tête d’écran). Un clic ouvre la page **Notes de version** (`/notes` → [https://karma-yrb.github.io/srs/notes](https://karma-yrb.github.io/srs/notes)).
+
+### Convention de commits
+
+Messages **clairs et détaillés** (verbe à l’infinitif / passé composé, contexte métier) :
+
+- une intention par commit, assez précise pour relire l’historique sans le diff ;
+- à chaque **livraison visible** : bump de version + entrée changelog **dans le même commit** (ou immédiatement avant le push `main`) ;
+- éviter les messages vagues (`fix`, `wip`, `update`).
+
+Exemples :
+
+```text
+Ajouter modification et suppression des entrées (preuves, soins, remboursements, virements).
+Configurer le déploiement GitHub Pages pour l'export Expo web.
+Bump 0.1.0 : première version web/PWA, OCR, édition et Pages.
+```
+
+### Bumper une version
+
+```bash
+# patch 0.1.0 → 0.1.1
+npm run bump -- patch --summary "Corrige le libellé des stats Preuves." --notes "UI: Stats Preuves plus courtes."
+
+# minor / major, ou version explicite
+npm run bump -- minor --summary "…"
+npm run bump -- 0.2.0 --summary "…" --notes "Web: …" "OCR: …"
+```
+
+Le script met à jour `package.json`, `app.json`, `src/version.ts` et préfixe `CHANGELOG.md`. Relire les notes, puis :
+
+```bash
+npm run typecheck && npm run lint
+git add -A
+git commit -m "Bump 0.1.1 : …"
+git push origin main   # déclenche GitHub Pages
+```
 
 ## Remotes
 

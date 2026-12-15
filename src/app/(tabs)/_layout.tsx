@@ -1,5 +1,6 @@
 import { Tabs, Link, usePathname } from 'expo-router';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { BrandWithVersion } from '@/components/BrandWithVersion';
 import { NavIcon, type NavIconName } from '@/components/NavIcon';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { colors } from '@/theme/colors';
@@ -41,7 +42,7 @@ function SideNav() {
 
   return (
     <View style={styles.sideNav}>
-      <Text style={styles.sideBrand}>SRS</Text>
+      <BrandWithVersion variant="side" />
       <Text style={styles.sideSubtitle}>Remboursements</Text>
       {NAV_ITEMS.map((item) => {
         const focused =
@@ -184,11 +185,6 @@ const styles = StyleSheet.create({
     paddingTop: 28,
     paddingHorizontal: 16,
     gap: 6,
-  },
-  sideBrand: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.accent,
   },
   sideSubtitle: {
     fontSize: 13,
