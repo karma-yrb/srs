@@ -1,16 +1,19 @@
 import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
-import { sampleBeneficiaries, sampleCareExpenses } from '@/data/sample';
+import { careStatusLabel } from '@/domain/careStatus';
 import { centsToEuroLabel } from '@/domain/resteACharge';
+import { useProofStore } from '@/state/ProofStore';
 
 export default function SoinsScreen() {
+  const { careExpenses, beneficiaries } = useProofStore();
+
   return (
     <Screen
       title="Soins"
       subtitle="Consultations et frais médicaux payés, point de départ du suivi."
     >
-      {sampleCareExpenses.map((care) => {
-        const beneficiary = sampleBeneficiaries.find(
+      {careExpenses.map((care) => {
+        const beneficiary = beneficiaries.find(
           (item) => item.id === care.beneficiaryId,
         );
 
@@ -20,7 +23,7 @@ export default function SoinsScreen() {
             title={care.label}
             meta={`${care.careDate}${care.practitioner ? ` · ${care.practitioner}` : ''} · ${beneficiary?.displayName ?? 'Bénéficiaire'}`}
             amount={centsToEuroLabel(care.amountPaidCents)}
-            badge="Payé"
+            badge={careStatusLabel(care.status)}
           />
         );
       })}

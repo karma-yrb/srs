@@ -20,6 +20,7 @@ export const sampleCareExpenses: CareExpense[] = [
     practitioner: 'Dr Dupont',
     careDate: '2026-12-02',
     amountPaidCents: 3000,
+    status: 'mutuelle_vire',
   },
   {
     id: 'care-2',
@@ -28,6 +29,7 @@ export const sampleCareExpenses: CareExpense[] = [
     practitioner: 'Dr Martin',
     careDate: '2026-11-18',
     amountPaidCents: 6500,
+    status: 'mutuelle_annonce',
   },
   {
     id: 'care-3',
@@ -35,6 +37,7 @@ export const sampleCareExpenses: CareExpense[] = [
     label: 'Pharmacie',
     careDate: '2026-12-05',
     amountPaidCents: 1840,
+    status: 'cpam_annonce',
   },
 ];
 

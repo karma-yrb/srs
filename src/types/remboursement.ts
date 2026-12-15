@@ -6,6 +6,18 @@ export type CareBeneficiary = {
   displayName: string;
 };
 
+/**
+ * Timeline métier d'un soin :
+ * paye → cpam_annonce → cpam_vire → mutuelle_annonce → mutuelle_vire → clos
+ */
+export type CareStatus =
+  | 'paye'
+  | 'cpam_annonce'
+  | 'cpam_vire'
+  | 'mutuelle_annonce'
+  | 'mutuelle_vire'
+  | 'clos';
+
 /** Dépense de santé engagée (consultation, pharmacie, etc.). */
 export type CareExpense = {
   id: EntityId;
@@ -14,6 +26,7 @@ export type CareExpense = {
   practitioner?: string;
   careDate: string;
   amountPaidCents: number;
+  status: CareStatus;
   notes?: string;
 };
 

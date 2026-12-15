@@ -1,10 +1,11 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { ProofStoreProvider } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 
 export default function RootLayout() {
   return (
-    <>
+    <ProofStoreProvider>
       <StatusBar style="dark" />
       <Stack
         screenOptions={{
@@ -13,7 +14,8 @@ export default function RootLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="preuves" options={{ headerShown: false }} />
       </Stack>
-    </>
+    </ProofStoreProvider>
   );
 }

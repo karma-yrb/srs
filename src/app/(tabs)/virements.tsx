@@ -1,15 +1,17 @@
 import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
-import { sampleBankTransfers } from '@/data/sample';
 import { centsToEuroLabel } from '@/domain/resteACharge';
+import { useProofStore } from '@/state/ProofStore';
 
 export default function VirementsScreen() {
+  const { bankTransfers } = useProofStore();
+
   return (
     <Screen
       title="Virements"
       subtitle="Preuve bancaire réelle. Un virement peut couvrir plusieurs remboursements."
     >
-      {sampleBankTransfers.map((transfer) => (
+      {bankTransfers.map((transfer) => (
         <InfoCard
           key={transfer.id}
           title={transfer.label}

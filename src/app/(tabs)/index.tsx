@@ -1,12 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
-import { buildSampleReconciliations } from '@/data/sample';
+import { careStatusLabel } from '@/domain/careStatus';
 import { centsToEuroLabel } from '@/domain/resteACharge';
+import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 
 export default function DashboardScreen() {
-  const reconciliations = buildSampleReconciliations();
+  const { reconciliations, linesToClassify } = useProofStore();
   const remainingTotal = reconciliations.reduce(
     (sum, item) => sum + item.remainingChargeCents,
     0,
@@ -38,8 +39,17 @@ export default function DashboardScreen() {
         </View>
       </View>
 
+      {linesToClassify.length > 0 ? (
+        <InfoCard
+          title="Preuves à classer"
+          meta={`${linesToClassify.length} ligne(s) OCR validée(s) sans soin`}
+          badge="Action"
+        />
+      ) : null}
+
       {reconciliations.map((item) => {
         const statusParts = [
+          careStatusLabel(item.careExpense.status),
           item.cpam ? `CPAM ${item.cpam.status}` : 'CPAM absent',
           item.mutual ? `Mutuelle ${item.mutual.status}` : 'Mutuelle absente',
           `${item.linkedTransfers.length} virement(s)`,

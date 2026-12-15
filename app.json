@@ -7,7 +7,18 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "scheme": "suivi-remboursements-sante",
-    "plugins": ["expo-router", "expo-status-bar"],
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "SRS utilise vos photos pour OCR des preuves de remboursement.",
+          "cameraPermission": "SRS utilise la caméra pour capturer les preuves de remboursement.",
+          "microphonePermission": false
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     },

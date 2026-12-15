@@ -71,6 +71,15 @@ export default function TabsLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="preuves"
+        options={{
+          title: 'Preuves',
+          tabBarLabel: ({ focused }) => (
+            <TabLabel label="Preuves" focused={focused} />
+          ),
+        }}
+      />
     </Tabs>
   );
 }

@@ -1,22 +1,21 @@
 import { Text } from 'react-native';
 import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
-import {
-  sampleCareExpenses,
-  sampleCpamReimbursements,
-  sampleMutualReimbursements,
-} from '@/data/sample';
 import { centsToEuroLabel } from '@/domain/resteACharge';
+import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 
-function careLabel(careExpenseId: string): string {
-  return (
-    sampleCareExpenses.find((item) => item.id === careExpenseId)?.label ??
-    careExpenseId
-  );
-}
-
 export default function RemboursementsScreen() {
+  const { careExpenses, cpamReimbursements, mutualReimbursements } =
+    useProofStore();
+
+  function careLabel(careExpenseId: string): string {
+    return (
+      careExpenses.find((item) => item.id === careExpenseId)?.label ??
+      careExpenseId
+    );
+  }
+
   return (
     <Screen
       title="Remboursements"
@@ -25,7 +24,7 @@ export default function RemboursementsScreen() {
       <Text style={{ fontWeight: '700', fontSize: 16, color: colors.text }}>
         CPAM
       </Text>
-      {sampleCpamReimbursements.map((item) => (
+      {cpamReimbursements.map((item) => (
         <InfoCard
           key={item.id}
           title={careLabel(item.careExpenseId)}
@@ -38,7 +37,7 @@ export default function RemboursementsScreen() {
       <Text style={{ fontWeight: '700', fontSize: 16, color: colors.text }}>
         Mutuelle
       </Text>
-      {sampleMutualReimbursements.map((item) => (
+      {mutualReimbursements.map((item) => (
         <InfoCard
           key={item.id}
           title={careLabel(item.careExpenseId)}

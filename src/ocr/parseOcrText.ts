@@ -1,0 +1,171 @@
+import type { ProofType } from '@/types/preuve';
+
+export type ParsedOcrFields = {
+  date?: string;
+  amountCents?: number;
+  label?: string;
+  beneficiary?: string;
+  reference?: string;
+  confidence: number;
+};
+
+const DATE_PATTERNS = [
+  /\b(\d{2})[./-](\d{2})[./-](\d{4})\b/,
+  /\b(\d{4})[./-](\d{2})[./-](\d{2})\b/,
+];
+
+/** Montants avec décimales et/ou symbole monétaire — évite de capturer les années. */
+const AMOUNT_PATTERN =
+  /(?:(?:montant|total|pay[ée]|vir[ée]|rembours\w*)\s*[:=]?\s*)?(\d{1,3}(?:[\s\u00a0]\d{3})*|\d+)([.,]\d{2})\s*(?:€|EUR|euros?)?|(?:€|EUR)\s*(\d{1,3}(?:[\s\u00a0]\d{3})*|\d+)([.,]\d{2})/gi;
+
+const REFERENCE_PATTERN =
+  /\b(?:r[eé]f(?:[eé]rence)?|n[°o])[:\s-]*((?:AM|MUT)[-]?[A-Z0-9-]{3,})\b/i;
+
+function toIsoDate(day: string, month: string, year: string): string | undefined {
+  const y = Number(year);
+  const m = Number(month);
+  const d = Number(day);
+  if (m < 1 || m > 12 || d < 1 || d > 31 || y < 2000) {
+    return undefined;
+  }
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+}
+
+export function extractDate(text: string): string | undefined {
+  for (const pattern of DATE_PATTERNS) {
+    const match = text.match(pattern);
+    if (!match) {
+      continue;
+    }
+    if (match[1].length === 4) {
+      return toIsoDate(match[3], match[2], match[1]);
+    }
+    return toIsoDate(match[1], match[2], match[3]);
+  }
+  return undefined;
+}
+
+function parseAmountParts(wholeRaw: string, decimalsRaw: string): number {
+  const whole = wholeRaw.replace(/[\s\u00a0]/g, '');
+  const decimals = decimalsRaw.replace(/[.,]/g, '');
+  return Number(whole) * 100 + Number(decimals);
+}
+
+export function extractAmountCents(text: string): number | undefined {
+  const candidates: number[] = [];
+  for (const match of text.matchAll(AMOUNT_PATTERN)) {
+    const whole = match[1] ?? match[3];
+    const decimals = match[2] ?? match[4];
+    if (!whole || !decimals) {
+      continue;
+    }
+    const cents = parseAmountParts(whole, decimals);
+    if (Number.isFinite(cents) && cents > 0 && cents < 1_000_000_00) {
+      candidates.push(cents);
+    }
+  }
+  if (candidates.length === 0) {
+    return undefined;
+  }
+  // Sur un ticket/relevé, le montant utile est souvent le plus grand avec décimales.
+  return Math.max(...candidates);
+}
+
+export function extractReference(text: string): string | undefined {
+  const match = text.match(REFERENCE_PATTERN);
+  return match?.[1]?.replace(/\s+/g, '-').toUpperCase();
+}
+
+function defaultLabel(proofType: ProofType, text: string): string {
+  const firstLine =
+    text
+      .split(/\n+/)
+      .map((line) => line.trim())
+      .find((line) => line.length > 2) ?? '';
+
+  if (firstLine.length >= 4 && firstLine.length <= 80) {
+    return firstLine;
+  }
+
+  switch (proofType) {
+    case 'paiement_soin':
+      return 'Paiement de soin';
+    case 'releve_cpam':
+      return 'Remboursement CPAM';
+    case 'releve_mutuelle':
+      return 'Remboursement mutuelle';
+    case 'virement_banque':
+      return 'Virement bancaire';
+  }
+}
+
+/**
+ * Heuristique MVP : transforme le texte OCR brut en champs éditables.
+ * La validation humaine reste obligatoire avant enregistrement.
+ */
+export function parseOcrText(
+  rawLines: string[],
+  proofType: ProofType,
+): ParsedOcrFields {
+  const text = rawLines.join('\n').trim();
+  if (!text) {
+    return { confidence: 0.2, label: defaultLabel(proofType, '') };
+  }
+
+  const date = extractDate(text);
+  const amountCents = extractAmountCents(text);
+  const reference = extractReference(text);
+  const label = defaultLabel(proofType, text);
+
+  let confidence = 0.35;
+  if (date) confidence += 0.2;
+  if (amountCents != null) confidence += 0.25;
+  if (reference) confidence += 0.1;
+  if (text.length > 20) confidence += 0.05;
+
+  return {
+    date,
+    amountCents,
+    label,
+    reference,
+    confidence: Math.min(0.95, confidence),
+  };
+}
+
+/** Texte de démo quand le module natif OCR n'est pas disponible (web / Expo Go). */
+export function fallbackDemoText(proofType: ProofType): string[] {
+  switch (proofType) {
+    case 'paiement_soin':
+      return [
+        'Consultation généraliste',
+        'Dr Dupont',
+        'Payé le 02/12/2026',
+        'Montant 30,00 €',
+        'Carte bancaire',
+      ];
+    case 'releve_cpam':
+      return [
+        'Assurance Maladie',
+        'Remboursement CPAM PARIS',
+        'Date 05/12/2026',
+        'Montant 16,70 €',
+        'Réf AM-2026-1205',
+      ];
+    case 'releve_mutuelle':
+      return [
+        'Mutuelle exemple',
+        'Remboursement complémentaire',
+        'Date 07/12/2026',
+        'Montant 11,30 €',
+        'Réf MUT-7781',
+      ];
+    case 'virement_banque':
+      return [
+        'Virement reçu',
+        'CPAM PARIS',
+        '05/12/2026',
+        '16,70 EUR',
+        'Libellé SEPA CPAM',
+      ];
+  }
+}
