@@ -1,0 +1,19 @@
+/** Convertit une saisie euro (« 16,70 ») en centimes. */
+export function euroInputToCents(value: string): number | undefined {
+  const normalized = value.replace(/\s/g, '').replace(',', '.');
+  if (!normalized) {
+    return undefined;
+  }
+  const amount = Number(normalized);
+  if (!Number.isFinite(amount)) {
+    return undefined;
+  }
+  return Math.round(amount * 100);
+}
+
+export function centsToInput(cents: number | undefined): string {
+  if (cents == null) {
+    return '';
+  }
+  return (cents / 100).toFixed(2);
+}

@@ -1,0 +1,221 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ChoiceChips } from '@/components/ChoiceChips';
+import { FieldEditor } from '@/components/FieldEditor';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { Screen } from '@/components/Screen';
+import { careStatusLabel } from '@/domain/careStatus';
+import { centsToEuroLabel } from '@/domain/resteACharge';
+import { useProofStore } from '@/state/ProofStore';
+import { colors } from '@/theme/colors';
+import type { ReimbursementStatus } from '@/types/remboursement';
+import { confirmDestructive } from '@/utils/confirmDestructive';
+import { centsToInput, euroInputToCents } from '@/utils/money';
+
+const STATUS_OPTIONS: ReimbursementStatus[] = [
+  'attendu',
+  'recu',
+  'partiel',
+  'absent',
+];
+
+export default function EditerRemboursementScreen() {
+  const { kind, id } = useLocalSearchParams<{
+    kind: 'cpam' | 'mutuelle';
+    id: string;
+  }>();
+  const {
+    careExpenses,
+    cpamReimbursements,
+    mutualReimbursements,
+    updateCpamReimbursement,
+    deleteCpamReimbursement,
+    updateMutualReimbursement,
+    deleteMutualReimbursement,
+  } = useProofStore();
+
+  const isCpam = kind !== 'mutuelle';
+
+  const item = useMemo(() => {
+    if (isCpam) {
+      return cpamReimbursements.find((entry) => entry.id === id);
+    }
+    return mutualReimbursements.find((entry) => entry.id === id);
+  }, [cpamReimbursements, id, isCpam, mutualReimbursements]);
+
+  const mutual = !isCpam
+    ? mutualReimbursements.find((entry) => entry.id === id)
+    : undefined;
+
+  const [careExpenseId, setCareExpenseId] = useState(
+    item?.careExpenseId ?? '',
+  );
+  const [amount, setAmount] = useState(centsToInput(item?.amountCents));
+  const [paymentDate, setPaymentDate] = useState(item?.paymentDate ?? '');
+  const [status, setStatus] = useState<ReimbursementStatus>(
+    item?.status ?? 'attendu',
+  );
+  const [reference, setReference] = useState(item?.reference ?? '');
+  const [insurerName, setInsurerName] = useState(mutual?.insurerName ?? '');
+
+  if (!item) {
+    return (
+      <Screen title="Modifier le remboursement" subtitle="Entrée introuvable.">
+        <PrimaryButton
+          label="Retour"
+          onPress={() => router.replace('/(tabs)/remboursements')}
+        />
+      </Screen>
+    );
+  }
+
+  function save() {
+    const amountCents = euroInputToCents(amount);
+    const patch = {
+      careExpenseId: careExpenseId || item!.careExpenseId,
+      amountCents:
+        amountCents != null ? amountCents : item!.amountCents,
+      paymentDate: paymentDate || undefined,
+      status,
+      reference: reference || undefined,
+    };
+
+    if (isCpam) {
+      updateCpamReimbursement(item!.id, patch);
+    } else {
+      updateMutualReimbursement(item!.id, {
+        ...patch,
+        insurerName: insurerName.trim() || mutual?.insurerName || 'Mutuelle',
+      });
+    }
+    router.back();
+  }
+
+  function remove() {
+    confirmDestructive(
+      'Supprimer ce remboursement ?',
+      'Les virements qui pointaient vers cette entrée perdront le lien (pas d’orphelins cassés).',
+      () => {
+        if (isCpam) {
+          deleteCpamReimbursement(item!.id);
+        } else {
+          deleteMutualReimbursement(item!.id);
+        }
+        router.replace('/(tabs)/remboursements');
+      },
+    );
+  }
+
+  return (
+    <Screen
+      title={isCpam ? 'Modifier CPAM' : 'Modifier mutuelle'}
+      subtitle="Corrigez montant, date, statut, référence et soin lié."
+    >
+      {!isCpam ? (
+        <FieldEditor
+          label="Mutuelle"
+          value={insurerName}
+          onChangeText={setInsurerName}
+        />
+      ) : null}
+      <FieldEditor
+        label="Montant (€)"
+        value={amount}
+        onChangeText={setAmount}
+        keyboardType="decimal-pad"
+      />
+      <FieldEditor
+        label="Date (AAAA-MM-JJ)"
+        value={paymentDate}
+        onChangeText={setPaymentDate}
+      />
+      <FieldEditor
+        label="Référence"
+        value={reference}
+        onChangeText={setReference}
+      />
+
+      <ChoiceChips
+        label="Statut"
+        value={status}
+        onChange={setStatus}
+        options={STATUS_OPTIONS.map((value) => ({
+          value,
+          label: value,
+        }))}
+      />
+
+      <Text style={styles.section}>Soin lié</Text>
+      {careExpenses.map((care) => {
+        const selected = careExpenseId === care.id;
+        return (
+          <Pressable
+            key={care.id}
+            style={[styles.careRow, selected && styles.careRowSelected]}
+            onPress={() => setCareExpenseId(care.id)}
+          >
+            <View style={styles.careMain}>
+              <Text style={styles.careTitle}>{care.label}</Text>
+              <Text style={styles.careMeta}>
+                {care.careDate} · {careStatusLabel(care.status)}
+              </Text>
+            </View>
+            <Text style={styles.careAmount}>
+              {centsToEuroLabel(care.amountPaidCents)}
+            </Text>
+          </Pressable>
+        );
+      })}
+
+      <PrimaryButton label="Enregistrer" onPress={save} />
+      <PrimaryButton label="Supprimer" variant="danger" onPress={remove} />
+      <PrimaryButton
+        label="Annuler"
+        variant="secondary"
+        onPress={() => router.back()}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: {
+    marginTop: 4,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textMuted,
+  },
+  careRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    padding: 14,
+  },
+  careRowSelected: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSoft,
+  },
+  careMain: {
+    flex: 1,
+    gap: 3,
+  },
+  careTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  careMeta: {
+    fontSize: 12,
+    color: colors.textMuted,
+  },
+  careAmount: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.accent,
+  },
+});

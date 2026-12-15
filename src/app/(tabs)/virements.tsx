@@ -1,10 +1,13 @@
+import { router } from 'expo-router';
+import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
 import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useProofStore } from '@/state/ProofStore';
+import { confirmDestructive } from '@/utils/confirmDestructive';
 
 export default function VirementsScreen() {
-  const { bankTransfers } = useProofStore();
+  const { bankTransfers, deleteBankTransfer } = useProofStore();
 
   return (
     <Screen
@@ -18,7 +21,23 @@ export default function VirementsScreen() {
           meta={`${transfer.receivedAt} · ${transfer.linkedReimbursementIds.length} lien(s)`}
           amount={centsToEuroLabel(transfer.amountCents)}
           badge={`Source · ${transfer.source}`}
-        />
+        >
+          <EntityActions
+            onEdit={() =>
+              router.push({
+                pathname: '/editer/virement',
+                params: { transferId: transfer.id },
+              })
+            }
+            onDelete={() =>
+              confirmDestructive(
+                'Supprimer ce virement ?',
+                `« ${transfer.label} » sera retiré. Les remboursements restent.`,
+                () => deleteBankTransfer(transfer.id),
+              )
+            }
+          />
+        </InfoCard>
       ))}
     </Screen>
   );

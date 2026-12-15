@@ -61,10 +61,11 @@ src/
   app/
     (tabs)/              # synthèse, soins, remboursements, banque, preuves
     preuves/             # ajouter → valider → lier
+    editer/              # modifier / supprimer preuves, soins, remboursements, virements
   components/
   hooks/useLayoutMode.ts # breakpoint desktop web
   ocr/
-  state/ProofStore.tsx
+  state/ProofStore.tsx   # create + update/delete (cascade liens)
 public/
   index.html             # meta PWA + enregistrement SW
   manifest.json
@@ -152,6 +153,14 @@ npx eas-cli@latest build --profile development
 5. Rattacher à un soin existant, créer le soin, ou laisser dans la file **à classer**
 
 Sur **web**, une bannière indique clairement le **mode OCR démo (fallback)**.
+
+## Modifier / supprimer
+
+Sur Preuves (file à classer + preuves enregistrées), Soins, Remboursements et Virements :
+
+- **Modifier** ouvre un écran d’édition (date, montant, libellé, type, lien soin, etc.)
+- **Supprimer** demande une confirmation (dialog navigateur sur web)
+- Suppression d’un soin : remboursements liés retirés, preuves remises « à classer », liens virement nettoyés (pas d’orphelins cassés)
 
 ## UI web
 

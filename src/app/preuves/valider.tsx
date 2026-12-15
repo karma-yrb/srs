@@ -9,18 +9,7 @@ import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS } from '@/types/preuve';
-
-function euroInputToCents(value: string): number | undefined {
-  const normalized = value.replace(/\s/g, '').replace(',', '.');
-  if (!normalized) {
-    return undefined;
-  }
-  const amount = Number(normalized);
-  if (!Number.isFinite(amount)) {
-    return undefined;
-  }
-  return Math.round(amount * 100);
-}
+import { centsToInput, euroInputToCents } from '@/utils/money';
 
 export default function ValiderOcrScreen() {
   const { lineId } = useLocalSearchParams<{ lineId: string }>();
@@ -31,9 +20,7 @@ export default function ValiderOcrScreen() {
   );
 
   const [date, setDate] = useState(line?.date ?? '');
-  const [amount, setAmount] = useState(
-    line?.amountCents != null ? (line.amountCents / 100).toFixed(2) : '',
-  );
+  const [amount, setAmount] = useState(centsToInput(line?.amountCents));
   const [label, setLabel] = useState(line?.label ?? '');
   const [beneficiary, setBeneficiary] = useState(line?.beneficiary ?? '');
   const [reference, setReference] = useState(line?.reference ?? '');

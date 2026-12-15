@@ -26,8 +26,10 @@ import type {
   CareBeneficiary,
   CareExpense,
   CareReconciliation,
+  CareStatus,
   CpamReimbursement,
   MutualReimbursement,
+  ReimbursementStatus,
 } from '@/types/remboursement';
 
 function createId(prefix: string): string {
@@ -46,6 +48,59 @@ type DraftLineInput = {
   ocrSource: 'native' | 'fallback';
 };
 
+export type CareExpensePatch = Partial<
+  Pick<
+    CareExpense,
+    | 'label'
+    | 'practitioner'
+    | 'careDate'
+    | 'amountPaidCents'
+    | 'status'
+    | 'notes'
+    | 'beneficiaryId'
+  >
+>;
+
+export type CpamPatch = Partial<
+  Pick<
+    CpamReimbursement,
+    'careExpenseId' | 'amountCents' | 'paymentDate' | 'status' | 'reference'
+  >
+>;
+
+export type MutualPatch = Partial<
+  Pick<
+    MutualReimbursement,
+    | 'careExpenseId'
+    | 'insurerName'
+    | 'amountCents'
+    | 'paymentDate'
+    | 'status'
+    | 'reference'
+  >
+>;
+
+export type BankTransferPatch = Partial<
+  Pick<
+    BankTransfer,
+    'receivedAt' | 'amountCents' | 'label' | 'source' | 'linkedReimbursementIds'
+  >
+>;
+
+export type LineEditablePatch = Partial<
+  Pick<
+    ExtractedLine,
+    | 'proofType'
+    | 'date'
+    | 'amountCents'
+    | 'label'
+    | 'beneficiary'
+    | 'reference'
+    | 'careExpenseId'
+    | 'validationStatus'
+  >
+>;
+
 type ProofStoreValue = {
   beneficiaries: CareBeneficiary[];
   careExpenses: CareExpense[];
@@ -56,19 +111,42 @@ type ProofStoreValue = {
   lines: ExtractedLine[];
   reconciliations: CareReconciliation[];
   linesToClassify: ExtractedLine[];
+  registeredLines: ExtractedLine[];
   createBatchWithLines: (input: {
     proofType: ProofType;
     images: ProofImage[];
     drafts: DraftLineInput[];
     note?: string;
   }) => { batchId: string; lineIds: string[] };
-  updateLine: (lineId: string, patch: Partial<ExtractedLine>) => void;
+  updateLine: (lineId: string, patch: LineEditablePatch) => void;
+  deleteLine: (lineId: string) => void;
   confirmLineValidation: (lineId: string) => void;
   linkLineToCare: (lineId: string, careExpenseId: string) => void;
+  unlinkLineFromCare: (lineId: string) => void;
   createCareFromLine: (lineId: string) => string;
+  updateCareExpense: (careId: string, patch: CareExpensePatch) => void;
+  deleteCareExpense: (careId: string) => void;
+  updateCpamReimbursement: (id: string, patch: CpamPatch) => void;
+  deleteCpamReimbursement: (id: string) => void;
+  updateMutualReimbursement: (id: string, patch: MutualPatch) => void;
+  deleteMutualReimbursement: (id: string) => void;
+  updateBankTransfer: (id: string, patch: BankTransferPatch) => void;
+  deleteBankTransfer: (id: string) => void;
 };
 
 const ProofStoreContext = createContext<ProofStoreValue | null>(null);
+
+function stripReimbursementLinks(
+  transfers: BankTransfer[],
+  reimbursementIds: Set<string>,
+): BankTransfer[] {
+  return transfers.map((transfer) => ({
+    ...transfer,
+    linkedReimbursementIds: transfer.linkedReimbursementIds.filter(
+      (id) => !reimbursementIds.has(id),
+    ),
+  }));
+}
 
 export function ProofStoreProvider({ children }: { children: ReactNode }) {
   const [beneficiaries] = useState(sampleBeneficiaries);
@@ -123,14 +201,49 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const updateLine = useCallback(
-    (lineId: string, patch: Partial<ExtractedLine>) => {
-      setLines((prev) =>
-        prev.map((line) => (line.id === lineId ? { ...line, ...patch } : line)),
-      );
-    },
-    [],
-  );
+  const updateLine = useCallback((lineId: string, patch: LineEditablePatch) => {
+    setLines((prev) =>
+      prev.map((line) => {
+        if (line.id !== lineId) {
+          return line;
+        }
+        const next: ExtractedLine = { ...line, ...patch };
+        if (
+          Object.prototype.hasOwnProperty.call(patch, 'careExpenseId') &&
+          patch.careExpenseId == null
+        ) {
+          next.careExpenseId = undefined;
+          if (
+            next.validationStatus === 'classee' ||
+            next.validationStatus === 'validee'
+          ) {
+            next.validationStatus = 'a_classer';
+          }
+        } else if (patch.careExpenseId) {
+          next.validationStatus = 'classee';
+        }
+        return next;
+      }),
+    );
+  }, []);
+
+  const deleteLine = useCallback((lineId: string) => {
+    setLines((prev) => {
+      const target = prev.find((line) => line.id === lineId);
+      const next = prev.filter((line) => line.id !== lineId);
+      if (target) {
+        const batchStillUsed = next.some(
+          (line) => line.batchId === target.batchId,
+        );
+        if (!batchStillUsed) {
+          setBatches((batchesPrev) =>
+            batchesPrev.filter((batch) => batch.id !== target.batchId),
+          );
+        }
+      }
+      return next;
+    });
+  }, []);
 
   const confirmLineValidation = useCallback((lineId: string) => {
     setLines((prev) =>
@@ -139,6 +252,20 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
           ? {
               ...line,
               validationStatus: line.careExpenseId ? 'classee' : 'a_classer',
+            }
+          : line,
+      ),
+    );
+  }, []);
+
+  const unlinkLineFromCare = useCallback((lineId: string) => {
+    setLines((prev) =>
+      prev.map((line) =>
+        line.id === lineId
+          ? {
+              ...line,
+              careExpenseId: undefined,
+              validationStatus: 'a_classer',
             }
           : line,
       ),
@@ -178,7 +305,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
                     ...item,
                     amountCents: line.amountCents ?? item.amountCents,
                     paymentDate: line.date ?? item.paymentDate,
-                    status: 'attendu',
+                    status: 'attendu' as ReimbursementStatus,
                     reference: line.reference ?? item.reference,
                   }
                 : item,
@@ -210,7 +337,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
                     ...item,
                     amountCents: line.amountCents ?? item.amountCents,
                     paymentDate: line.date ?? item.paymentDate,
-                    status: 'attendu',
+                    status: 'attendu' as ReimbursementStatus,
                     reference: line.reference ?? item.reference,
                   }
                 : item,
@@ -331,7 +458,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         label: line?.label ?? 'Nouveau soin',
         careDate: line?.date ?? new Date().toISOString().slice(0, 10),
         amountPaidCents: line?.amountCents ?? 0,
-        status: 'paye',
+        status: 'paye' as CareStatus,
         notes: line?.reference ? `Réf OCR ${line.reference}` : undefined,
       };
       setCareExpenses((prev) => [care, ...prev]);
@@ -355,6 +482,97 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     },
     [applyProofSideEffects, beneficiaries, lines],
   );
+
+  const updateCareExpense = useCallback(
+    (careId: string, patch: CareExpensePatch) => {
+      setCareExpenses((prev) =>
+        prev.map((care) =>
+          care.id === careId ? { ...care, ...patch } : care,
+        ),
+      );
+    },
+    [],
+  );
+
+  const deleteCareExpense = useCallback(
+    (careId: string) => {
+      const removedReimbursementIds = new Set<string>([
+        ...cpamReimbursements
+          .filter((item) => item.careExpenseId === careId)
+          .map((item) => item.id),
+        ...mutualReimbursements
+          .filter((item) => item.careExpenseId === careId)
+          .map((item) => item.id),
+      ]);
+
+      setCareExpenses((prev) => prev.filter((care) => care.id !== careId));
+      setCpamReimbursements((prev) =>
+        prev.filter((item) => item.careExpenseId !== careId),
+      );
+      setMutualReimbursements((prev) =>
+        prev.filter((item) => item.careExpenseId !== careId),
+      );
+      setBankTransfers((prev) =>
+        stripReimbursementLinks(prev, removedReimbursementIds),
+      );
+      setLines((prev) =>
+        prev.map((line) =>
+          line.careExpenseId === careId
+            ? {
+                ...line,
+                careExpenseId: undefined,
+                validationStatus:
+                  line.validationStatus === 'classee'
+                    ? 'a_classer'
+                    : line.validationStatus,
+              }
+            : line,
+        ),
+      );
+    },
+    [cpamReimbursements, mutualReimbursements],
+  );
+
+  const updateCpamReimbursement = useCallback(
+    (id: string, patch: CpamPatch) => {
+      setCpamReimbursements((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+      );
+    },
+    [],
+  );
+
+  const deleteCpamReimbursement = useCallback((id: string) => {
+    setCpamReimbursements((prev) => prev.filter((item) => item.id !== id));
+    setBankTransfers((prev) => stripReimbursementLinks(prev, new Set([id])));
+  }, []);
+
+  const updateMutualReimbursement = useCallback(
+    (id: string, patch: MutualPatch) => {
+      setMutualReimbursements((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+      );
+    },
+    [],
+  );
+
+  const deleteMutualReimbursement = useCallback((id: string) => {
+    setMutualReimbursements((prev) => prev.filter((item) => item.id !== id));
+    setBankTransfers((prev) => stripReimbursementLinks(prev, new Set([id])));
+  }, []);
+
+  const updateBankTransfer = useCallback(
+    (id: string, patch: BankTransferPatch) => {
+      setBankTransfers((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
+      );
+    },
+    [],
+  );
+
+  const deleteBankTransfer = useCallback((id: string) => {
+    setBankTransfers((prev) => prev.filter((item) => item.id !== id));
+  }, []);
 
   const reconciliations = useMemo(
     () =>
@@ -383,6 +601,11 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     [lines],
   );
 
+  const registeredLines = useMemo(
+    () => lines.filter((line) => line.validationStatus === 'classee'),
+    [lines],
+  );
+
   const value = useMemo<ProofStoreValue>(
     () => ({
       beneficiaries,
@@ -394,11 +617,22 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       lines,
       reconciliations,
       linesToClassify,
+      registeredLines,
       createBatchWithLines,
       updateLine,
+      deleteLine,
       confirmLineValidation,
       linkLineToCare,
+      unlinkLineFromCare,
       createCareFromLine,
+      updateCareExpense,
+      deleteCareExpense,
+      updateCpamReimbursement,
+      deleteCpamReimbursement,
+      updateMutualReimbursement,
+      deleteMutualReimbursement,
+      updateBankTransfer,
+      deleteBankTransfer,
     }),
     [
       bankTransfers,
@@ -409,12 +643,23 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       cpamReimbursements,
       createBatchWithLines,
       createCareFromLine,
+      deleteBankTransfer,
+      deleteCareExpense,
+      deleteCpamReimbursement,
+      deleteLine,
+      deleteMutualReimbursement,
       lines,
       linesToClassify,
       linkLineToCare,
       mutualReimbursements,
+      registeredLines,
       reconciliations,
+      unlinkLineFromCare,
+      updateBankTransfer,
+      updateCareExpense,
+      updateCpamReimbursement,
       updateLine,
+      updateMutualReimbursement,
     ],
   );
 

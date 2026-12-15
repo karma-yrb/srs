@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
@@ -7,12 +8,35 @@ import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS } from '@/types/preuve';
+import { confirmDestructive } from '@/utils/confirmDestructive';
 
 export default function PreuvesScreen() {
-  const { linesToClassify, lines, batches } = useProofStore();
+  const {
+    linesToClassify,
+    registeredLines,
+    lines,
+    batches,
+    careExpenses,
+    deleteLine,
+  } = useProofStore();
   const pendingValidation = lines.filter(
     (line) => line.validationStatus === 'a_valider',
   );
+
+  function careLabel(careExpenseId?: string): string | undefined {
+    if (!careExpenseId) {
+      return undefined;
+    }
+    return careExpenses.find((item) => item.id === careExpenseId)?.label;
+  }
+
+  function askDelete(lineId: string, title: string) {
+    confirmDestructive(
+      'Supprimer cette preuve ?',
+      `« ${title} » sera retirée de la file / des preuves enregistrées.`,
+      () => deleteLine(lineId),
+    );
+  }
 
   return (
     <Screen
@@ -34,6 +58,10 @@ export default function PreuvesScreen() {
           <Text style={styles.statLabel}>À classer</Text>
         </View>
         <View style={styles.stat}>
+          <Text style={styles.statValue}>{registeredLines.length}</Text>
+          <Text style={styles.statLabel}>Enregistrées</Text>
+        </View>
+        <View style={styles.stat}>
           <Text style={styles.statValue}>{batches.length}</Text>
           <Text style={styles.statLabel}>Lots</Text>
         </View>
@@ -46,26 +74,39 @@ export default function PreuvesScreen() {
         </Text>
       ) : (
         linesToClassify.map((line) => (
-          <Pressable
+          <InfoCard
             key={line.id}
-            onPress={() =>
-              router.push({
-                pathname: '/preuves/lier',
-                params: { lineId: line.id },
-              })
+            title={line.label ?? 'Ligne OCR'}
+            meta={`${PROOF_TYPE_LABELS[line.proofType]} · ${line.date ?? 'Date ?'} · conf. ${Math.round(line.confidence * 100)}%`}
+            amount={
+              line.amountCents != null
+                ? centsToEuroLabel(line.amountCents)
+                : undefined
             }
+            badge="À classer"
           >
-            <InfoCard
-              title={line.label ?? 'Ligne OCR'}
-              meta={`${PROOF_TYPE_LABELS[line.proofType]} · ${line.date ?? 'Date ?'} · conf. ${Math.round(line.confidence * 100)}%`}
-              amount={
-                line.amountCents != null
-                  ? centsToEuroLabel(line.amountCents)
-                  : undefined
+            <EntityActions
+              onEdit={() =>
+                router.push({
+                  pathname: '/editer/preuve',
+                  params: { lineId: line.id },
+                })
               }
-              badge="À classer"
+              onDelete={() =>
+                askDelete(line.id, line.label ?? 'Ligne OCR')
+              }
             />
-          </Pressable>
+            <PrimaryButton
+              label="Rattacher à un soin"
+              variant="secondary"
+              onPress={() =>
+                router.push({
+                  pathname: '/preuves/lier',
+                  params: { lineId: line.id },
+                })
+              }
+            />
+          </InfoCard>
         ))
       )}
 
@@ -73,29 +114,65 @@ export default function PreuvesScreen() {
         <>
           <Text style={styles.sectionTitle}>Validation OCR en cours</Text>
           {pendingValidation.map((line) => (
-            <Pressable
+            <InfoCard
               key={line.id}
-              onPress={() =>
-                router.push({
-                  pathname: '/preuves/valider',
-                  params: { lineId: line.id },
-                })
+              title={line.label ?? 'Extraction OCR'}
+              meta={`${PROOF_TYPE_LABELS[line.proofType]} · source ${line.ocrSource}`}
+              amount={
+                line.amountCents != null
+                  ? centsToEuroLabel(line.amountCents)
+                  : undefined
               }
+              badge="À corriger"
             >
-              <InfoCard
-                title={line.label ?? 'Extraction OCR'}
-                meta={`${PROOF_TYPE_LABELS[line.proofType]} · source ${line.ocrSource}`}
-                amount={
-                  line.amountCents != null
-                    ? centsToEuroLabel(line.amountCents)
-                    : undefined
+              <EntityActions
+                onEdit={() =>
+                  router.push({
+                    pathname: '/preuves/valider',
+                    params: { lineId: line.id },
+                  })
                 }
-                badge="À corriger"
+                onDelete={() =>
+                  askDelete(line.id, line.label ?? 'Extraction OCR')
+                }
               />
-            </Pressable>
+            </InfoCard>
           ))}
         </>
       ) : null}
+
+      <Text style={styles.sectionTitle}>Preuves enregistrées</Text>
+      {registeredLines.length === 0 ? (
+        <Text style={styles.empty}>
+          Aucune preuve classée pour l&apos;instant.
+        </Text>
+      ) : (
+        registeredLines.map((line) => (
+          <InfoCard
+            key={line.id}
+            title={line.label ?? 'Preuve classée'}
+            meta={`${PROOF_TYPE_LABELS[line.proofType]} · ${line.date ?? 'Date ?'}${careLabel(line.careExpenseId) ? ` · ${careLabel(line.careExpenseId)}` : ''}`}
+            amount={
+              line.amountCents != null
+                ? centsToEuroLabel(line.amountCents)
+                : undefined
+            }
+            badge="Classée"
+          >
+            <EntityActions
+              onEdit={() =>
+                router.push({
+                  pathname: '/editer/preuve',
+                  params: { lineId: line.id },
+                })
+              }
+              onDelete={() =>
+                askDelete(line.id, line.label ?? 'Preuve classée')
+              }
+            />
+          </InfoCard>
+        ))
+      )}
     </Screen>
   );
 }
@@ -103,10 +180,12 @@ export default function PreuvesScreen() {
 const styles = StyleSheet.create({
   statsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
   },
   stat: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 70,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,

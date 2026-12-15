@@ -1,0 +1,172 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ChoiceChips } from '@/components/ChoiceChips';
+import { FieldEditor } from '@/components/FieldEditor';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { Screen } from '@/components/Screen';
+import { careStatusLabel } from '@/domain/careStatus';
+import { centsToEuroLabel } from '@/domain/resteACharge';
+import { useProofStore } from '@/state/ProofStore';
+import { colors } from '@/theme/colors';
+import {
+  PROOF_TYPE_LABELS,
+  PROOF_TYPES,
+  type ProofType,
+} from '@/types/preuve';
+import { confirmDestructive } from '@/utils/confirmDestructive';
+import { centsToInput, euroInputToCents } from '@/utils/money';
+
+export default function EditerPreuveScreen() {
+  const { lineId } = useLocalSearchParams<{ lineId: string }>();
+  const { lines, careExpenses, updateLine, deleteLine } = useProofStore();
+
+  const line = useMemo(
+    () => lines.find((item) => item.id === lineId),
+    [lineId, lines],
+  );
+
+  const [proofType, setProofType] = useState<ProofType>(
+    line?.proofType ?? 'paiement_soin',
+  );
+  const [date, setDate] = useState(line?.date ?? '');
+  const [amount, setAmount] = useState(centsToInput(line?.amountCents));
+  const [label, setLabel] = useState(line?.label ?? '');
+  const [careExpenseId, setCareExpenseId] = useState(line?.careExpenseId);
+
+  if (!line) {
+    return (
+      <Screen title="Modifier la preuve" subtitle="Ligne introuvable.">
+        <PrimaryButton
+          label="Retour"
+          onPress={() => router.replace('/(tabs)/preuves')}
+        />
+      </Screen>
+    );
+  }
+
+  function save() {
+    updateLine(line!.id, {
+      proofType,
+      date: date || undefined,
+      amountCents: euroInputToCents(amount),
+      label: label || undefined,
+      careExpenseId,
+    });
+    router.back();
+  }
+
+  function remove() {
+    confirmDestructive(
+      'Supprimer cette preuve ?',
+      'La ligne OCR sera retirée. Les soins / remboursements déjà créés restent, mais le lien sera perdu.',
+      () => {
+        deleteLine(line!.id);
+        router.replace('/(tabs)/preuves');
+      },
+    );
+  }
+
+  return (
+    <Screen
+      title="Modifier la preuve"
+      subtitle="Corrigez date, montant, libellé, type et lien soin."
+    >
+      <ChoiceChips
+        label="Type de preuve"
+        value={proofType}
+        onChange={setProofType}
+        options={PROOF_TYPES.map((type) => ({
+          value: type,
+          label: PROOF_TYPE_LABELS[type],
+        }))}
+      />
+
+      <FieldEditor label="Date (AAAA-MM-JJ)" value={date} onChangeText={setDate} />
+      <FieldEditor
+        label="Montant (€)"
+        value={amount}
+        onChangeText={setAmount}
+        keyboardType="decimal-pad"
+      />
+      <FieldEditor label="Libellé" value={label} onChangeText={setLabel} />
+
+      <Text style={styles.section}>Lien soin</Text>
+      <Pressable
+        style={[styles.careRow, !careExpenseId && styles.careRowSelected]}
+        onPress={() => setCareExpenseId(undefined)}
+      >
+        <Text style={styles.careTitle}>Aucun (remettre à classer)</Text>
+      </Pressable>
+      {careExpenses.map((care) => {
+        const selected = careExpenseId === care.id;
+        return (
+          <Pressable
+            key={care.id}
+            style={[styles.careRow, selected && styles.careRowSelected]}
+            onPress={() => setCareExpenseId(care.id)}
+          >
+            <View style={styles.careMain}>
+              <Text style={styles.careTitle}>{care.label}</Text>
+              <Text style={styles.careMeta}>
+                {care.careDate} · {careStatusLabel(care.status)}
+              </Text>
+            </View>
+            <Text style={styles.careAmount}>
+              {centsToEuroLabel(care.amountPaidCents)}
+            </Text>
+          </Pressable>
+        );
+      })}
+
+      <PrimaryButton label="Enregistrer" onPress={save} />
+      <PrimaryButton label="Supprimer" variant="danger" onPress={remove} />
+      <PrimaryButton
+        label="Annuler"
+        variant="secondary"
+        onPress={() => router.back()}
+      />
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  section: {
+    marginTop: 4,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textMuted,
+  },
+  careRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    padding: 14,
+  },
+  careRowSelected: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSoft,
+  },
+  careMain: {
+    flex: 1,
+    gap: 3,
+  },
+  careTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  careMeta: {
+    fontSize: 12,
+    color: colors.textMuted,
+  },
+  careAmount: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.accent,
+  },
+});

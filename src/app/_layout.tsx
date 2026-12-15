@@ -15,6 +15,7 @@ export default function RootLayout() {
       >
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="preuves" options={{ headerShown: false }} />
+        <Stack.Screen name="editer" options={{ headerShown: false }} />
       </Stack>
     </ProofStoreProvider>
   );
