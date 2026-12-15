@@ -5,6 +5,10 @@ import { FieldEditor } from '@/components/FieldEditor';
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import {
+  describeDuplicateMatch,
+  findDuplicateLines,
+} from '@/domain/duplicateProof';
 import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
@@ -15,7 +19,12 @@ import { centsToInput, euroInputToCents } from '@/utils/money';
 
 export default function ValiderOcrScreen() {
   const { lineId } = useLocalSearchParams<{ lineId: string }>();
-  const { lines, confirmLineValidation } = useProofStore();
+  const {
+    lines,
+    activeBeneficiaryId,
+    confirmLineValidation,
+    ignoreLine,
+  } = useProofStore();
   const confirm = useConfirm();
   const line = useMemo(
     () => lines.find((item) => item.id === lineId),
@@ -26,6 +35,32 @@ export default function ValiderOcrScreen() {
   const [amount, setAmount] = useState(centsToInput(line?.amountCents));
   const [label, setLabel] = useState(line?.label ?? '');
   const [reference, setReference] = useState(line?.reference ?? '');
+
+  const amountCents = euroInputToCents(amount);
+  const duplicates = useMemo(() => {
+    if (!line) {
+      return [];
+    }
+    return findDuplicateLines(
+      {
+        date,
+        amountCents,
+        label,
+        beneficiaryId: line.beneficiaryId ?? activeBeneficiaryId,
+      },
+      lines,
+      {
+        excludeLineId: line.id,
+        fallbackBeneficiaryId: activeBeneficiaryId,
+      },
+    );
+  }, [activeBeneficiaryId, amountCents, date, label, line, lines]);
+
+  const hasDuplicate = duplicates.length > 0;
+  const duplicateSummary = duplicates
+    .slice(0, 3)
+    .map(describeDuplicateMatch)
+    .join(' · ');
 
   if (!line) {
     return (
@@ -41,6 +76,42 @@ export default function ValiderOcrScreen() {
   const currentLine = line;
 
   function saveAndContinue(goToLink: boolean) {
+    const patch = {
+      date: date || undefined,
+      amountCents,
+      label: label || undefined,
+      reference: reference || undefined,
+    };
+
+    const runValidation = () => {
+      // Patch + purge rawText en une seule mise à jour (minimisation).
+      // Les deux boutons font la même validation ; seul l’écran suivant change.
+      confirmLineValidation(currentLine.id, patch);
+      if (goToLink) {
+        router.replace({
+          pathname: '/preuves/lier',
+          params: { lineId: currentLine.id },
+        });
+        return;
+      }
+      router.replace('/(tabs)/preuves');
+    };
+
+    if (hasDuplicate) {
+      void confirm({
+        title: 'Doublon détecté — conserver quand même ?',
+        message: `Même date, montant et intitulé qu’une preuve déjà connue pour ce bénéficiaire (${duplicates.length}) : ${duplicateSummary}. La validation n’est pas bloquée : vous pouvez conserver cette ligne volontairement.`,
+        tone: 'edit',
+        confirmLabel: 'Conserver quand même',
+        cancelLabel: 'Annuler',
+      }).then((ok) => {
+        if (ok) {
+          runValidation();
+        }
+      });
+      return;
+    }
+
     void confirm({
       title: goToLink
         ? 'Valider puis lier à un soin ?'
@@ -54,21 +125,23 @@ export default function ValiderOcrScreen() {
       if (!ok) {
         return;
       }
-      // Patch + purge rawText en une seule mise à jour (minimisation).
-      // Les deux boutons font la même validation ; seul l’écran suivant change.
-      confirmLineValidation(currentLine.id, {
-        date: date || undefined,
-        amountCents: euroInputToCents(amount),
-        label: label || undefined,
-        reference: reference || undefined,
-      });
-      if (goToLink) {
-        router.replace({
-          pathname: '/preuves/lier',
-          params: { lineId: currentLine.id },
-        });
+      runValidation();
+    });
+  }
+
+  function askIgnoreDuplicate() {
+    void confirm({
+      title: 'Ignorer ce doublon ?',
+      message:
+        'La ligne sera écartée de la file (statut ignorée). Les preuves déjà enregistrées ne sont pas modifiées. Vous pourrez toujours importer à nouveau plus tard.',
+      tone: 'danger',
+      confirmLabel: 'Ignorer le doublon',
+      cancelLabel: 'Annuler',
+    }).then((ok) => {
+      if (!ok) {
         return;
       }
+      ignoreLine(currentLine.id);
       router.replace('/(tabs)/preuves');
     });
   }
@@ -109,12 +182,22 @@ export default function ValiderOcrScreen() {
         message="Après validation : date, montant, intitulé, type, lien soin et id bénéficiaire. Pas de texte brut ni de fichier source."
       />
 
+      {hasDuplicate ? (
+        <NoticeBanner
+          tone="warning"
+          title={`Doublon détecté (${duplicates.length})`}
+          message={`Même date + montant + intitulé (normalisé) pour ce bénéficiaire. Ex. : ${duplicateSummary}. Vous pouvez ignorer cette ligne ou la conserver volontairement — rien n’est bloqué en silence.`}
+        />
+      ) : null}
+
       <View style={styles.metaBox}>
         <Text style={styles.metaTitle}>
           {PROOF_TYPE_LABELS[currentLine.proofType]}
+          {hasDuplicate ? ' · Doublon' : ''}
         </Text>
         <Text style={styles.metaDate}>
-          Date de l&apos;opération : {formatDisplayDate(date || currentLine.date)}
+          Date de l&apos;opération :{' '}
+          {formatDisplayDate(date || currentLine.date)}
         </Text>
         <Text style={styles.metaText}>
           Source : {sourceLabel} · confiance{' '}
@@ -149,28 +232,52 @@ export default function ValiderOcrScreen() {
         </View>
       ) : null}
 
-      <Text style={styles.actionsIntro}>
-        Les deux choix enregistrent la même chose (date, montant, intitulé) et
-        effacent le texte source. Seule la suite change :
-      </Text>
+      {hasDuplicate ? (
+        <>
+          <Text style={styles.actionsIntro}>
+            Doublon signalé clairement : ignorez-le, ou validez pour le
+            conserver volontairement.
+          </Text>
+          <PrimaryButton
+            label="Ignorer ce doublon"
+            variant="danger"
+            onPress={askIgnoreDuplicate}
+          />
+        </>
+      ) : (
+        <Text style={styles.actionsIntro}>
+          Les deux choix enregistrent la même chose (date, montant, intitulé) et
+          effacent le texte source. Seule la suite change :
+        </Text>
+      )}
 
       <PrimaryButton
-        label="Valider puis lier à un soin"
+        label={
+          hasDuplicate
+            ? 'Conserver puis lier à un soin'
+            : 'Valider puis lier à un soin'
+        }
         onPress={() => saveAndContinue(true)}
       />
       <Text style={styles.actionHint}>
-        Enchaîne vers l’écran de rattachement : soin existant, création d’un
-        soin, ou « plus tard ».
+        {hasDuplicate
+          ? 'Confirme le doublon, enregistre la ligne, puis ouvre le rattachement à un soin.'
+          : 'Enchaîne vers l’écran de rattachement : soin existant, création d’un soin, ou « plus tard ».'}
       </Text>
 
       <PrimaryButton
-        label="Valider sans lier (à classer)"
+        label={
+          hasDuplicate
+            ? 'Conserver sans lier (à classer)'
+            : 'Valider sans lier (à classer)'
+        }
         variant="secondary"
         onPress={() => saveAndContinue(false)}
       />
       <Text style={styles.actionHint}>
-        Remet la ligne dans la file « à classer » de Preuves, pour la lier plus
-        tard.
+        {hasDuplicate
+          ? 'Confirme le doublon et place la ligne dans la file « à classer ».'
+          : 'Remet la ligne dans la file « à classer » de Preuves, pour la lier plus tard.'}
       </Text>
     </Screen>
   );

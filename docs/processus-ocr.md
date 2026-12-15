@@ -10,9 +10,18 @@ Décision : **extraction dès le départ** (OCR image, parse Excel ou PDF textue
 4. **Importer** une ou plusieurs images, Excel (`.xlsx` / `.xls`) et/ou PDF — **même bouton**, sélection multiple.
 5. Lancer l’extraction (OCR et/ou lecture tableur / PDF) — **seules les lignes de la catégorie choisie** et **matchant le bénéficiaire actif** sont traitées.
 6. Valider / corriger les champs extraits (date, montant, intitulé).
-7. Choisir la suite après validation (voir ci-dessous).
-8. Mettre à jour la timeline :
+7. En cas de **doublon** (même date + montant + intitulé normalisé, même bénéficiaire) : alerte visible — **ignorer** ou **conserver volontairement** (jamais de blocage silencieux).
+8. Choisir la suite après validation (voir ci-dessous).
+9. Mettre à jour la timeline :
    `paye → cpam_annonce → cpam_vire → mutuelle_annonce → mutuelle_vire → clos`
+
+## Doublons
+
+Critère : **même date** + **même montant** + **même intitulé** (normalisé : casse, accents, ponctuation) pour le **bénéficiaire actif**.
+
+- À l’**import** : si des lignes du lot correspondent déjà à des preuves existantes (ou se dupliquent entre elles), une modal avertit avant d’ouvrir la validation.
+- À la **validation** : bandeau d’alerte + badge ; actions **Ignorer ce doublon** (statut `ignoree`) ou **Conserver quand même** (confirmation explicite).
+- Liste **Preuves** : badge « Doublon » sur les lignes concernées.
 
 ## Valider une ligne : les 2 boutons
 
@@ -25,8 +34,8 @@ Seul l’écran suivant change :
 
 | Bouton | Effet |
 | --- | --- |
-| **Valider puis lier à un soin** | Enregistre → ouvre **Rattacher au soin** (lier un soin existant, en créer un, ou reporter). |
-| **Valider sans lier (à classer)** | Enregistre → retour **Preuves**, ligne dans la file **à classer** pour un rattachement plus tard. |
+| **Valider puis lier à un soin** (ou **Conserver puis lier** si doublon) | Enregistre → ouvre **Rattacher au soin** (lier un soin existant, en créer un, ou reporter). |
+| **Valider sans lier (à classer)** (ou **Conserver sans lier** si doublon) | Enregistre → retour **Preuves**, ligne dans la file **à classer** pour un rattachement plus tard. |
 
 Aucun des deux ne crée automatiquement un soin ni un remboursement tant que vous n’avez pas lié (ou créé) un soin sur l’écran suivant / depuis la file.
 

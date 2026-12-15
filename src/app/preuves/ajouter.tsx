@@ -20,6 +20,7 @@ import {
   beneficiaryDisplayName,
   filterRowsForActiveBeneficiary,
 } from '@/domain/beneficiary';
+import { countDuplicateDrafts } from '@/domain/duplicateProof';
 import {
   CARE_IMPORT_OPTIONS,
   careCategoryLabel,
@@ -29,6 +30,7 @@ import { detectImportKind, type ImportKind } from '@/import/detectImport';
 import { fetchArrayBuffer, parseExcelBuffer } from '@/import/parseExcel';
 import { parsePdfBuffer } from '@/import/parsePdf';
 import { runOcrOnImages } from '@/ocr/runOcr';
+import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import {
@@ -87,7 +89,9 @@ export default function AjouterPreuveScreen() {
     beneficiaries,
     activeBeneficiary,
     activeBeneficiaryId,
+    lines,
   } = useProofStore();
+  const confirm = useConfirm();
   const [proofType, setProofType] = useState<ProofType>('releve_cpam');
   const [careCategory, setCareCategory] =
     useState<CareImportCategory>('consultation');
@@ -316,6 +320,30 @@ export default function AjouterPreuveScreen() {
       const sourceFileNames = files
         .map((file) => file.fileName)
         .filter((name): name is string => Boolean(name));
+
+      const duplicateCount = countDuplicateDrafts(
+        drafts.map((draft) => ({
+          date: draft.date,
+          amountCents: draft.amountCents,
+          label: draft.label,
+          beneficiaryId: draft.beneficiaryId ?? activeBeneficiaryId,
+        })),
+        lines,
+        activeBeneficiaryId,
+      );
+
+      if (duplicateCount > 0) {
+        const proceed = await confirm({
+          title: `${duplicateCount} doublon(s) détecté(s)`,
+          message: `Même date + montant + intitulé (normalisé) pour ${activeName}. L’import n’est pas bloqué : à la validation vous pourrez ignorer chaque doublon ou le conserver volontairement.`,
+          tone: 'edit',
+          confirmLabel: 'Continuer vers la validation',
+          cancelLabel: 'Annuler l’import',
+        });
+        if (!proceed) {
+          return;
+        }
+      }
 
       // Les URI / octets ne sont pas persistés — uniquement noms de fichiers.
       const { lineIds } = createBatchWithLines({

@@ -167,6 +167,8 @@ type ProofStoreValue = {
   }) => { batchId: string; lineIds: string[] };
   updateLine: (lineId: string, patch: LineEditablePatch) => void;
   deleteLine: (lineId: string) => void;
+  /** Marque une ligne comme ignorée (ex. doublon volontairement écarté). */
+  ignoreLine: (lineId: string) => void;
   confirmLineValidation: (
     lineId: string,
     patch?: LineEditablePatch,
@@ -360,6 +362,31 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       }
       return next;
     });
+  }, []);
+
+  const ignoreLine = useCallback((lineId: string) => {
+    setLines((prev) =>
+      prev.map((line) => {
+        if (line.id !== lineId) {
+          return line;
+        }
+        // Minimisation aussi à l’ignore : on ne garde pas le texte source.
+        return {
+          id: line.id,
+          batchId: line.batchId,
+          proofType: line.proofType,
+          date: line.date,
+          amountCents: line.amountCents,
+          label: line.label,
+          reference: line.reference,
+          beneficiaryId: line.beneficiaryId,
+          confidence: line.confidence,
+          careExpenseId: line.careExpenseId,
+          ocrSource: line.ocrSource,
+          validationStatus: 'ignoree' as const,
+        };
+      }),
+    );
   }, []);
 
   const confirmLineValidation = useCallback(
@@ -797,6 +824,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       createBatchWithLines,
       updateLine,
       deleteLine,
+      ignoreLine,
       confirmLineValidation,
       linkLineToCare,
       unlinkLineFromCare,
@@ -829,6 +857,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       deleteCpamReimbursement,
       deleteLine,
       deleteMutualReimbursement,
+      ignoreLine,
       lines,
       linesToClassify,
       linkLineToCare,

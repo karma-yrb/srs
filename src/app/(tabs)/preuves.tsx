@@ -1,10 +1,13 @@
 import { router } from 'expo-router';
+import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
+import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { findDuplicateLines } from '@/domain/duplicateProof';
 import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
@@ -29,6 +32,29 @@ export default function PreuvesScreen() {
       (line.beneficiaryId == null ||
         line.beneficiaryId === activeBeneficiaryId),
   );
+
+  const duplicateIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const line of [...pendingValidation, ...linesToClassify]) {
+      const matches = findDuplicateLines(
+        {
+          date: line.date,
+          amountCents: line.amountCents,
+          label: line.label,
+          beneficiaryId: line.beneficiaryId ?? activeBeneficiaryId,
+        },
+        lines,
+        {
+          excludeLineId: line.id,
+          fallbackBeneficiaryId: activeBeneficiaryId,
+        },
+      );
+      if (matches.length > 0) {
+        ids.add(line.id);
+      }
+    }
+    return ids;
+  }, [activeBeneficiaryId, lines, linesToClassify, pendingValidation]);
 
   function careLabel(careExpenseId?: string): string | undefined {
     if (!careExpenseId) {
@@ -61,6 +87,14 @@ export default function PreuvesScreen() {
         onPress={() => router.push('/preuves/ajouter')}
       />
 
+      {duplicateIds.size > 0 ? (
+        <NoticeBanner
+          tone="warning"
+          title={`${duplicateIds.size} doublon(s) signalé(s)`}
+          message="Même date + montant + intitulé (normalisé) pour le bénéficiaire actif. Ouvrez la validation pour ignorer ou conserver volontairement — rien n’est bloqué en silence."
+        />
+      ) : null}
+
       <View style={styles.statsRow}>
         <View style={styles.stat}>
           <Text style={styles.statValue}>{pendingValidation.length}</Text>
@@ -86,7 +120,9 @@ export default function PreuvesScreen() {
           Aucune ligne en attente. Ajoutez une capture pour démarrer l&apos;OCR.
         </Text>
       ) : (
-        linesToClassify.map((line) => (
+        linesToClassify.map((line) => {
+          const isDup = duplicateIds.has(line.id);
+          return (
           <InfoCard
             key={line.id}
             title={line.label ?? 'Ligne OCR'}
@@ -97,7 +133,8 @@ export default function PreuvesScreen() {
                 ? centsToEuroLabel(line.amountCents)
                 : undefined
             }
-            badge="À classer"
+            badge={isDup ? 'Doublon · à classer' : 'À classer'}
+            badgeTone={isDup ? 'warning' : 'default'}
             actions={
               <EntityActions
                 onEdit={() =>
@@ -123,13 +160,16 @@ export default function PreuvesScreen() {
               }
             />
           </InfoCard>
-        ))
+          );
+        })
       )}
 
       {pendingValidation.length > 0 ? (
         <>
           <Text style={styles.sectionTitle}>Validation OCR en cours</Text>
-          {pendingValidation.map((line) => (
+          {pendingValidation.map((line) => {
+            const isDup = duplicateIds.has(line.id);
+            return (
             <InfoCard
               key={line.id}
               title={line.label ?? 'Extraction OCR'}
@@ -140,7 +180,8 @@ export default function PreuvesScreen() {
                   ? centsToEuroLabel(line.amountCents)
                   : undefined
               }
-              badge="À corriger"
+              badge={isDup ? 'Doublon · à corriger' : 'À corriger'}
+              badgeTone={isDup ? 'warning' : 'default'}
               actions={
                 <EntityActions
                   onEdit={() =>
@@ -155,7 +196,8 @@ export default function PreuvesScreen() {
                 />
               }
             />
-          ))}
+            );
+          })}
         </>
       ) : null}
 

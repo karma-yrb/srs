@@ -9,6 +9,7 @@ type InfoCardProps = {
   meta?: string;
   amount?: string;
   badge?: string;
+  badgeTone?: 'default' | 'warning';
   /** Actions collées sur la ligne titre/date/source (ou titre si pas de meta). */
   actions?: ReactNode;
   children?: ReactNode;
@@ -20,10 +21,12 @@ export function InfoCard({
   meta,
   amount,
   badge,
+  badgeTone = 'default',
   actions,
   children,
 }: InfoCardProps) {
   const showMetaRow = Boolean(date) || Boolean(meta) || Boolean(actions);
+  const isWarningBadge = badgeTone === 'warning';
 
   return (
     <View style={styles.card}>
@@ -51,8 +54,15 @@ export function InfoCard({
         </View>
       ) : null}
       {badge ? (
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{badge}</Text>
+        <View style={[styles.badge, isWarningBadge && styles.badgeWarning]}>
+          <Text
+            style={[
+              styles.badgeText,
+              isWarningBadge && styles.badgeWarningText,
+            ]}
+          >
+            {badge}
+          </Text>
         </View>
       ) : null}
       {children}
@@ -119,9 +129,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
+  badgeWarning: {
+    backgroundColor: colors.warningSoft,
+  },
   badgeText: {
     fontSize: 12,
     fontWeight: '600',
     color: colors.accent,
+  },
+  badgeWarningText: {
+    color: colors.warning,
   },
 });
