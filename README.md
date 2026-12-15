@@ -1,6 +1,6 @@
 # SRS — Suivi remboursements santé
 
-Application mobile Expo + React Native + TypeScript pour suivre et recouper :
+Application **web / PWA d’abord** (Expo + React Native + TypeScript), avec chemin mobile natif plus tard, pour suivre et recouper :
 
 - soins / consultations payés
 - remboursements CPAM
@@ -11,6 +11,11 @@ Application mobile Expo + React Native + TypeScript pour suivre et recouper :
 Objectif métier : **soin → CPAM → mutuelle → banque → reste à charge**.
 
 Dépôt GitHub : [karma-yrb/srs](https://github.com/karma-yrb/srs)
+
+## Priorité produit
+
+1. **Navigateur / PWA** pour valider le visuel et le flux Preuves rapidement
+2. Android (development build) ensuite pour l’OCR natif
 
 ## Approche produit
 
@@ -32,26 +37,19 @@ Distinction importante :
 
 Lib retenue : **`expo-text-extractor`** (ML Kit sur Android, Apple Vision sur iOS).
 
-Pourquoi :
-
-- module Expo natif, compatible SDK 52+ (projet en SDK 58) ;
-- OCR **on-device**, sans clé cloud ni envoi d'images hors appareil ;
-- API simple (`extractTextFromImage`) adaptée au MVP.
-
 Compléments :
 
-- **`expo-image-picker`** pour galerie / caméra ;
-- parsing heuristique local (`src/ocr/parseOcrText.ts`) pour date, montant, libellé, référence ;
-- **fallback démo** si le module natif est indisponible (web, Expo Go sans development build) : texte d'exemple + même parsing, pour tester le flux de validation.
+- **`expo-image-picker`** pour galerie / fichier (web) / caméra (natif)
+- parsing heuristique local (`src/ocr/parseOcrText.ts`)
+- **fallback démo** si le module natif est indisponible (**navigateur**, Expo Go sans development build) : texte d'exemple + même parsing, pour tester validation et rattachement
 
-OCR natif réel = **development build** (`npx expo run:ios|android` ou EAS `development`), pas Expo Go seul.
+OCR natif réel = **development build** (`npx expo run:ios|android` ou EAS `development`), pas le navigateur.
 
 ## Stack
 
-- Expo SDK 58
-- React Native
-- TypeScript
-- Expo Router (`src/app/`)
+- Expo SDK 58 + Expo Router (`src/app/`)
+- React Native Web (`react-dom`, `react-native-web`, `@expo/metro-runtime`)
+- PWA : `public/manifest.json`, icônes, service worker léger `public/sw.js`
 - `expo-text-extractor` + `expo-image-picker`
 
 ## Structure
@@ -59,49 +57,59 @@ OCR natif réel = **development build** (`npx expo run:ios|android` ou EAS `deve
 ```text
 src/
   app/
-    (tabs)/
-      index.tsx          # synthèse / reste à charge
-      soins.tsx
-      remboursements.tsx
-      virements.tsx
-      preuves.tsx        # file à classer + accès OCR
-    preuves/
-      ajouter.tsx        # type + captures + lancement OCR
-      valider.tsx        # correction humaine des champs
-      lier.tsx           # rattachement soin / création
+    (tabs)/              # synthèse, soins, remboursements, banque, preuves
+    preuves/             # ajouter → valider → lier
   components/
-  data/                  # seed local
-  domain/                # reste à charge, statuts, matching
-  ocr/                   # runOcr + parse heuristique
-  state/ProofStore.tsx   # état local mutable (MVP)
-  theme/
-  types/
+  hooks/useLayoutMode.ts # breakpoint desktop web
+  ocr/
+  state/ProofStore.tsx
+public/
+  index.html             # meta PWA + enregistrement SW
+  manifest.json
+  logo192.png / logo512.png
+  sw.js
 ```
 
-## Flux OCR (MVP)
-
-1. Onglet **Preuves** → **Ajouter une preuve**
-2. Choisir le type, prendre / sélectionner une ou plusieurs captures
-3. Lancer l'OCR → champs préremplis (date, montant, libellé, …)
-4. Corriger puis valider (obligatoire)
-5. Rattacher à un soin existant, créer le soin, ou laisser dans la file **à classer**
-6. Les écrans Synthèse / Soins / Remboursements / Banque se mettent à jour via le store
-
-## Démarrage
+## Démarrage web (recommandé)
 
 ```bash
 npm install
-npm run start
+npm run web
 ```
 
-Autres commandes :
+Puis ouvrir l’URL affichée par Expo (souvent `http://localhost:8081`).
+
+Équivalent :
+
+```bash
+npm start
+# puis touche `w`, ou :
+npx expo start --web
+```
+
+Export statique web :
+
+```bash
+npm run build:web
+# sortie dans dist/
+```
+
+### Installer la PWA
+
+1. Lancer l’app en web (`npm run web`) ou servir `dist/` en HTTPS.
+2. Dans Chrome / Edge (desktop) : icône **Installer** dans la barre d’adresse, ou menu → **Installer l’application**.
+3. Sur mobile (Android Chrome) : menu → **Ajouter à l’écran d’accueil**.
+4. Sur iOS Safari : Partager → **Sur l’écran d’accueil**.
+
+Prérequis navigateur : `manifest.json` + icônes (déjà dans `public/`). Le service worker (`sw.js`) s’enregistre depuis `public/index.html` (cache réseau-first léger, pas de cache agressif).
+
+## Autres commandes
 
 ```bash
 npm run typecheck
 npm run lint
 npm run android
 npm run ios
-npm run web
 ```
 
 Pour l'OCR natif :
@@ -114,17 +122,28 @@ npx expo run:android
 npx eas-cli@latest build --profile development
 ```
 
-## Comment tester
+## Flux OCR (MVP)
 
-1. `npm install && npm run start` (web ou simulateur).
-2. Ouvrir l'onglet **Preuves** → **Ajouter une preuve**.
-3. Choisir un type (ex. `Relevé CPAM`), ajouter une image (n'importe laquelle en fallback).
-4. **Lancer l'OCR** → écran de validation avec champs préremplis.
-5. Corriger si besoin → **Valider et rattacher à un soin**.
-6. Sélectionner un soin (ou en créer un) → la ligne quitte la file à classer.
-7. Vérifier Synthèse / Soins / Remboursements selon le type de preuve.
+1. Onglet **Preuves** → **Ajouter une preuve**
+2. Choisir le type, prendre / sélectionner une ou plusieurs captures
+3. Lancer l'OCR → champs préremplis (date, montant, libellé, …)
+4. Corriger puis valider (obligatoire)
+5. Rattacher à un soin existant, créer le soin, ou laisser dans la file **à classer**
 
-Sur web, l'OCR utilise le **fallback démo** (source affichée sur l'écran de validation).
+Sur **web**, une bannière indique clairement le **mode OCR démo (fallback)**.
+
+## UI web
+
+- Contenu centré (max ~960px) sur grand écran
+- Navigation latérale desktop ; barre d’onglets en bas sur mobile web
+- Écran Preuves adapté (fichier / galerie, pas de caméra web)
+
+## Limites connues
+
+- OCR dans le navigateur = **fallback démo**, pas d’extraction réelle des pixels
+- Caméra web non proposée (fichier / galerie uniquement)
+- Service worker minimal : utile pour l’installabilité / offline léger ; ne remplace pas une app native
+- Données encore locales en mémoire (store MVP), pas de backend
 
 ## Remotes
 

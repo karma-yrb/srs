@@ -1,0 +1,31 @@
+{
+  "short_name": "SRS",
+  "name": "Suivi remboursements santé",
+  "description": "Suivi des remboursements CPAM, mutuelle et virements bancaires.",
+  "icons": [
+    {
+      "src": "/favicon.png",
+      "sizes": "48x48",
+      "type": "image/png"
+    },
+    {
+      "src": "/logo192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "/logo512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#0F6B5C",
+  "background_color": "#F4F7F6",
+  "lang": "fr"
+}

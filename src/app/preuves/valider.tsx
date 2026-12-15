@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { FieldEditor } from '@/components/FieldEditor';
+import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { centsToEuroLabel } from '@/domain/resteACharge';
@@ -74,13 +75,24 @@ export default function ValiderOcrScreen() {
       title="Valider l'OCR"
       subtitle="Corrigez les champs préremplis avant enregistrement (validation humaine obligatoire)."
     >
+      {currentLine.ocrSource === 'fallback' ? (
+        <NoticeBanner
+          tone="warning"
+          title="OCR fallback (démo)"
+          message="Les champs ci-dessous viennent d’un texte d’exemple, pas d’une extraction native. Corrigez-les comme en production : la validation humaine reste obligatoire."
+        />
+      ) : null}
+
       <View style={styles.metaBox}>
         <Text style={styles.metaTitle}>
           {PROOF_TYPE_LABELS[currentLine.proofType]}
         </Text>
         <Text style={styles.metaText}>
-          Source OCR : {currentLine.ocrSource} · confiance{' '}
-          {Math.round(currentLine.confidence * 100)}%
+          Source OCR :{' '}
+          {currentLine.ocrSource === 'fallback'
+            ? 'fallback (démo web / sans module natif)'
+            : 'native'}{' '}
+          · confiance {Math.round(currentLine.confidence * 100)}%
           {currentLine.amountCents != null
             ? ` · brut ${centsToEuroLabel(currentLine.amountCents)}`
             : ''}

@@ -4,11 +4,13 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { runOcrOnImages } from '@/ocr/runOcr';
@@ -21,6 +23,8 @@ import {
   type ProofType,
 } from '@/types/preuve';
 
+const isWeb = Platform.OS === 'web';
+
 export default function AjouterPreuveScreen() {
   const { createBatchWithLines } = useProofStore();
   const [proofType, setProofType] = useState<ProofType>('releve_cpam');
@@ -30,6 +34,14 @@ export default function AjouterPreuveScreen() {
 
   async function pickImages(source: 'library' | 'camera') {
     setError(null);
+
+    if (isWeb && source === 'camera') {
+      setError(
+        'Sur le navigateur, utilisez Galerie / fichier. La caméra web n’est pas fiable pour ce MVP.',
+      );
+      return;
+    }
+
     const options: ImagePicker.ImagePickerOptions = {
       mediaTypes: ['images'],
       quality: 1,
@@ -42,7 +54,7 @@ export default function AjouterPreuveScreen() {
         setError("Permission caméra refusée.");
         return;
       }
-    } else {
+    } else if (!isWeb) {
       const permission =
         await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
@@ -122,6 +134,14 @@ export default function AjouterPreuveScreen() {
       title="Ajouter une preuve"
       subtitle="Choisissez le type, joignez une ou plusieurs captures, puis lancez l'OCR."
     >
+      {isWeb ? (
+        <NoticeBanner
+          tone="warning"
+          title="Mode web — OCR démo"
+          message="L’OCR natif (ML Kit / Vision) n’est pas disponible dans le navigateur. Après sélection d’une image, le flux utilise un texte d’exemple + parsing heuristique pour valider l’UI. OCR réel = development build iOS/Android."
+        />
+      ) : null}
+
       <Text style={styles.section}>Type de preuve</Text>
       <View style={styles.typeGrid}>
         {PROOF_TYPES.map((type) => {
@@ -148,22 +168,24 @@ export default function AjouterPreuveScreen() {
       <View style={styles.actionsRow}>
         <View style={styles.actionFlex}>
           <PrimaryButton
-            label="Galerie"
+            label={isWeb ? 'Fichier / galerie' : 'Galerie'}
             variant="secondary"
             onPress={() => {
               void pickImages('library');
             }}
           />
         </View>
-        <View style={styles.actionFlex}>
-          <PrimaryButton
-            label="Caméra"
-            variant="secondary"
-            onPress={() => {
-              void pickImages('camera');
-            }}
-          />
-        </View>
+        {!isWeb ? (
+          <View style={styles.actionFlex}>
+            <PrimaryButton
+              label="Caméra"
+              variant="secondary"
+              onPress={() => {
+                void pickImages('camera');
+              }}
+            />
+          </View>
+        ) : null}
       </View>
 
       {images.length > 0 ? (
@@ -178,8 +200,10 @@ export default function AjouterPreuveScreen() {
         </View>
       ) : (
         <Text style={styles.hint}>
-          Aucune capture pour l&apos;instant. Sur web / Expo Go, l&apos;OCR
-          bascule en mode démo si le module natif est indisponible.
+          Aucune capture pour l&apos;instant.
+          {isWeb
+            ? ' Choisissez un fichier image pour enchaîner le flux (OCR démo).'
+            : ' Sur Expo Go sans development build, l’OCR bascule en mode démo.'}
         </Text>
       )}
 

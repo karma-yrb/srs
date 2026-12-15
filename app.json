@@ -35,7 +35,19 @@
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/favicon.png",
+      "name": "Suivi remboursements santé",
+      "shortName": "SRS",
+      "lang": "fr",
+      "description": "Suivi des remboursements CPAM, mutuelle et virements bancaires.",
+      "themeColor": "#0F6B5C",
+      "backgroundColor": "#F4F7F6",
+      "display": "standalone",
+      "orientation": "any",
+      "startUrl": "/",
+      "scope": "/"
     }
   }
 }
