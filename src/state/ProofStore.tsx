@@ -557,38 +557,37 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       const careExpenseId = sync.careExpenseId;
       const paidCents = paymentAmountCents(paymentLine);
       const proofStatus = statusFromProofLine(paymentLine);
-      queueMicrotask(() => {
-        setCareExpenses((prev) =>
-          prev.map((care) => {
-            if (care.id !== careExpenseId) {
-              return care;
-            }
-            const nextNotes =
-              paymentLine.reference &&
-              !care.notes?.includes(paymentLine.reference)
-                ? [care.notes, `Réf ${paymentLine.reference}`]
-                    .filter(Boolean)
-                    .join(' · ')
-                : care.notes;
-            let status = care.status;
-            if (proofStatus != null) {
-              status = advanceCareStatus(status, proofStatus);
-            } else if (
-              status === 'paye' &&
-              (paidCents == null || paidCents <= 0)
-            ) {
-              status = initialCareStatusFromLines([paymentLine], 0);
-            }
-            return {
-              ...care,
-              status,
-              ...(paidCents != null ? { amountPaidCents: paidCents } : {}),
-              ...(paymentLine.label ? { label: paymentLine.label } : {}),
-              ...(nextNotes !== care.notes ? { notes: nextNotes } : {}),
-            };
-          }),
-        );
-      });
+      // Sync dans le même tick (batch React) — pas de queueMicrotask.
+      setCareExpenses((prev) =>
+        prev.map((care) => {
+          if (care.id !== careExpenseId) {
+            return care;
+          }
+          const nextNotes =
+            paymentLine.reference &&
+            !care.notes?.includes(paymentLine.reference)
+              ? [care.notes, `Réf ${paymentLine.reference}`]
+                  .filter(Boolean)
+                  .join(' · ')
+              : care.notes;
+          let status = care.status;
+          if (proofStatus != null) {
+            status = advanceCareStatus(status, proofStatus);
+          } else if (
+            status === 'paye' &&
+            (paidCents == null || paidCents <= 0)
+          ) {
+            status = initialCareStatusFromLines([paymentLine], 0);
+          }
+          return {
+            ...care,
+            status,
+            ...(paidCents != null ? { amountPaidCents: paidCents } : {}),
+            ...(paymentLine.label ? { label: paymentLine.label } : {}),
+            ...(nextNotes !== care.notes ? { notes: nextNotes } : {}),
+          };
+        }),
+      );
     }
   }, []);
 
@@ -739,18 +738,16 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
 
   const linkLineToCare = useCallback(
     (lineId: string, careExpenseId: string) => {
-      setLines((prev) => {
-        const target = prev.find((line) => line.id === lineId);
-        if (!target) {
-          return prev;
-        }
-        const siblingIds = collectLinkableSiblingIds(target, prev);
-        const idSet = new Set<string>([lineId, ...siblingIds]);
-        const targets = prev.filter((line) => idSet.has(line.id));
-        queueMicrotask(() => {
-          runProofSideEffects(targets, careExpenseId);
-        });
-        return prev.map((line) =>
+      const currentLines = linesRef.current;
+      const target = currentLines.find((line) => line.id === lineId);
+      if (!target) {
+        return;
+      }
+      const siblingIds = collectLinkableSiblingIds(target, currentLines);
+      const idSet = new Set<string>([lineId, ...siblingIds]);
+      const targets = currentLines.filter((line) => idSet.has(line.id));
+      setLines((prev) =>
+        prev.map((line) =>
           idSet.has(line.id)
             ? {
                 ...line,
@@ -758,8 +755,9 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
                 validationStatus: 'classee' as const,
               }
             : line,
-        );
-      });
+        ),
+      );
+      runProofSideEffects(targets, careExpenseId);
     },
     [collectLinkableSiblingIds, runProofSideEffects],
   );
@@ -770,22 +768,20 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       if (uniqueIds.length === 0) {
         return;
       }
-      setLines((prev) => {
-        const seeds = prev.filter((line) => uniqueIds.includes(line.id));
-        if (seeds.length === 0) {
-          return prev;
+      const currentLines = linesRef.current;
+      const seeds = currentLines.filter((line) => uniqueIds.includes(line.id));
+      if (seeds.length === 0) {
+        return;
+      }
+      const idSet = new Set<string>(uniqueIds);
+      for (const seed of seeds) {
+        for (const siblingId of collectLinkableSiblingIds(seed, currentLines)) {
+          idSet.add(siblingId);
         }
-        const idSet = new Set<string>(uniqueIds);
-        for (const seed of seeds) {
-          for (const siblingId of collectLinkableSiblingIds(seed, prev)) {
-            idSet.add(siblingId);
-          }
-        }
-        const targets = prev.filter((line) => idSet.has(line.id));
-        queueMicrotask(() => {
-          runProofSideEffects(targets, careExpenseId);
-        });
-        return prev.map((line) =>
+      }
+      const targets = currentLines.filter((line) => idSet.has(line.id));
+      setLines((prev) =>
+        prev.map((line) =>
           idSet.has(line.id)
             ? {
                 ...line,
@@ -793,8 +789,9 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
                 validationStatus: 'classee' as const,
               }
             : line,
-        );
-      });
+        ),
+      );
+      runProofSideEffects(targets, careExpenseId);
     },
     [collectLinkableSiblingIds, runProofSideEffects],
   );
@@ -879,9 +876,8 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
             : item,
         ),
       );
-      queueMicrotask(() => {
-        runProofSideEffects(targets, careId);
-      });
+      // Side-effects immédiatement après les setState (même événement, batchés).
+      runProofSideEffects(targets, careId);
 
       return careId;
     },
