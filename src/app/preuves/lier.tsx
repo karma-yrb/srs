@@ -222,7 +222,25 @@ export default function LierPreuveScreen() {
             comparable != null && comparable > 0
               ? ` · comparable PH/HD ou honoraires ${centsToEuroLabel(comparable)}`
               : ''
-          }. Vous pouvez rattacher les ${batchLineIds.length} lignes sœurs d’un coup.`}
+          }. Vous pouvez rattacher les ${batchLineIds.length} lignes sœurs d’un coup (création ou lien).`}
+        />
+      ) : null}
+
+      {line.proofType === 'paiement_soin' && line.reference && siblings.length === 0 ? (
+        <NoticeBanner
+          tone="info"
+          title="Réf CPAM conservée pour le rapprochement"
+          message={`Réf ${line.reference} sera enregistrée sur le soin. Quand un relevé CPAM avec la même réf arrivera, il pourra être proposé et lié automatiquement.`}
+        />
+      ) : null}
+
+      {line.proofType === 'paiement_soin' &&
+      line.amountCents != null &&
+      line.amountCents > 0 ? (
+        <NoticeBanner
+          tone="info"
+          title="Montant payé"
+          message={`${centsToEuroLabel(line.amountCents)} sera reporté sur le soin (création ou rattachement).`}
         />
       ) : null}
 

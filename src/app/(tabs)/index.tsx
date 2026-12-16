@@ -1,16 +1,25 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
+import { CareDetailModal } from '@/components/CareDetailModal';
 import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
 import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import { careStatusLabel } from '@/domain/careStatus';
 import { centsToEuroLabel } from '@/domain/resteACharge';
+import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
+import type { CareReconciliation } from '@/types/remboursement';
 import { formatDisplayDate } from '@/utils/date';
 
 export default function DashboardScreen() {
-  const { reconciliations, linesToClassify } = useProofStore();
+  const { reconciliations, linesToClassify, deleteCareExpense } =
+    useProofStore();
+  const confirm = useConfirm();
+  const [detail, setDetail] = useState<CareReconciliation | null>(null);
+
   const remainingTotal = reconciliations.reduce((sum, item) => {
     // Sans montant payé, le reste à charge n’est pas calculable (0 € trompeur).
     if (item.careExpense.amountPaidCents <= 0) {
@@ -24,6 +33,21 @@ export default function DashboardScreen() {
   const awaitingCpam = reconciliations.filter(
     (item) => item.cpam?.status === 'attendu',
   ).length;
+
+  function askDelete(item: CareReconciliation) {
+    void confirm({
+      title: 'Supprimer ce soin ?',
+      message: `« ${item.careExpense.label} » et ses remboursements liés seront retirés. Les preuves repasseront « à classer ».`,
+      tone: 'danger',
+      confirmLabel: 'Supprimer',
+    }).then((ok) => {
+      if (!ok) {
+        return;
+      }
+      deleteCareExpense(item.careExpense.id);
+      setDetail(null);
+    });
+  }
 
   return (
     <Screen
@@ -76,10 +100,37 @@ export default function DashboardScreen() {
             meta={`${formatDisplayDate(item.careExpense.careDate)} · ${statusParts.join(' · ')}`}
             amount={amount.text}
             amountTone={amount.tone}
-            badge={paidKnown ? 'Reste à charge' : careStatusLabel(item.careExpense.status)}
+            badge={
+              paidKnown
+                ? 'Reste à charge'
+                : careStatusLabel(item.careExpense.status)
+            }
+            onPress={() => setDetail(item)}
           />
         );
       })}
+
+      <CareDetailModal
+        visible={detail != null}
+        item={detail}
+        onClose={() => setDetail(null)}
+        onEdit={() => {
+          if (!detail) {
+            return;
+          }
+          const careId = detail.careExpense.id;
+          setDetail(null);
+          router.push({
+            pathname: '/editer/soin',
+            params: { careId },
+          });
+        }}
+        onDelete={() => {
+          if (detail) {
+            askDelete(detail);
+          }
+        }}
+      />
     </Screen>
   );
 }

@@ -1,5 +1,5 @@
 import { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { CareAmountTone } from '@/domain/careAmountDisplay';
 import { colors } from '@/theme/colors';
 
@@ -15,6 +15,7 @@ type InfoCardProps = {
   badgeTone?: 'default' | 'warning';
   /** Actions collées sur la ligne titre/date/source (ou titre si pas de meta). */
   actions?: ReactNode;
+  onPress?: () => void;
   children?: ReactNode;
 };
 
@@ -27,13 +28,14 @@ export function InfoCard({
   badge,
   badgeTone = 'default',
   actions,
+  onPress,
   children,
 }: InfoCardProps) {
   const showMetaRow = Boolean(date) || Boolean(meta) || Boolean(actions);
   const isWarningBadge = badgeTone === 'warning';
 
-  return (
-    <View style={styles.card}>
+  const content = (
+    <>
       <View style={styles.header}>
         <Text style={styles.title} numberOfLines={2}>
           {title}
@@ -81,8 +83,22 @@ export function InfoCard({
         </View>
       ) : null}
       {children}
-    </View>
+    </>
   );
+
+  if (onPress) {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        onPress={onPress}
+        style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+      >
+        {content}
+      </Pressable>
+    );
+  }
+
+  return <View style={styles.card}>{content}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -93,6 +109,9 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     gap: 8,
+  },
+  pressed: {
+    opacity: 0.92,
   },
   header: {
     flexDirection: 'row',

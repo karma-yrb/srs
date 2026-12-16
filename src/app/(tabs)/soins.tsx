@@ -6,6 +6,7 @@ import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
 import { beneficiaryDisplayName } from '@/domain/beneficiary';
 import { careAmountDisplay } from '@/domain/careAmountDisplay';
+import { backfillAmountPaidFromPayments } from '@/domain/carePaidFromProof';
 import { careStatusLabel } from '@/domain/careStatus';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
@@ -16,6 +17,7 @@ export default function SoinsScreen() {
   const {
     activeCareExpenses,
     beneficiaries,
+    lines,
     cpamReimbursements,
     mutualReimbursements,
     deleteCareExpense,
@@ -46,7 +48,8 @@ export default function SoinsScreen() {
           Aucun soin pour ce bénéficiaire.
         </Text>
       ) : null}
-      {activeCareExpenses.map((care) => {
+      {activeCareExpenses.map((rawCare) => {
+        const care = backfillAmountPaidFromPayments(rawCare, lines);
         const beneficiary = beneficiaries.find(
           (item) => item.id === care.beneficiaryId,
         );
