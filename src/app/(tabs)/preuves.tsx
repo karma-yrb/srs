@@ -282,42 +282,49 @@ export default function PreuvesScreen() {
         )}
       </CollapsibleSection>
 
-      {pendingValidation.length > 0 ? (
-        <>
-          <Text style={styles.sectionTitle}>Validation OCR en cours</Text>
-          {pendingValidation.map((line) => {
+      <CollapsibleSection
+        title="Validation OCR en cours"
+        storageKey="srs.ui.preuves.validationOcr.expanded"
+        count={pendingValidation.length}
+      >
+        {pendingValidation.length === 0 ? (
+          <Text style={styles.empty}>
+            Aucune extraction en attente de validation.
+          </Text>
+        ) : (
+          pendingValidation.map((line) => {
             const isDup = duplicateIds.has(line.id);
             return (
-            <InfoCard
-              key={line.id}
-              title={line.label ?? 'Extraction OCR'}
-              date={formatDisplayDate(line.date)}
-              meta={`${PROOF_TYPE_LABELS[line.proofType]}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''} · source ${line.ocrSource}`}
-              amount={
-                line.amountCents != null
-                  ? centsToEuroLabel(line.amountCents)
-                  : undefined
-              }
-              badge={isDup ? 'Doublon · à corriger' : 'À corriger'}
-              badgeTone={isDup ? 'warning' : 'default'}
-              actions={
-                <EntityActions
-                  onEdit={() =>
-                    router.push({
-                      pathname: '/preuves/valider',
-                      params: { lineId: line.id },
-                    })
-                  }
-                  onDelete={() =>
-                    askDelete(line.id, line.label ?? 'Extraction OCR')
-                  }
-                />
-              }
-            />
+              <InfoCard
+                key={line.id}
+                title={line.label ?? 'Extraction OCR'}
+                date={formatDisplayDate(line.date)}
+                meta={`${PROOF_TYPE_LABELS[line.proofType]}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''} · source ${line.ocrSource}`}
+                amount={
+                  line.amountCents != null
+                    ? centsToEuroLabel(line.amountCents)
+                    : undefined
+                }
+                badge={isDup ? 'Doublon · à corriger' : 'À corriger'}
+                badgeTone={isDup ? 'warning' : 'default'}
+                actions={
+                  <EntityActions
+                    onEdit={() =>
+                      router.push({
+                        pathname: '/preuves/valider',
+                        params: { lineId: line.id },
+                      })
+                    }
+                    onDelete={() =>
+                      askDelete(line.id, line.label ?? 'Extraction OCR')
+                    }
+                  />
+                }
+              />
             );
-          })}
-        </>
-      ) : null}
+          })
+        )}
+      </CollapsibleSection>
 
       <CollapsibleSection
         title="Preuves enregistrées"
@@ -386,12 +393,6 @@ const styles = StyleSheet.create({
   statLabel: {
     fontSize: 12,
     color: colors.textMuted,
-  },
-  sectionTitle: {
-    marginTop: 8,
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
   },
   empty: {
     fontSize: 14,
