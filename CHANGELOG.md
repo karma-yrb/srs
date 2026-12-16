@@ -8,6 +8,17 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `src/version.ts`.
 
+## [0.15.1] — 2026-12-16
+
+Corrige les soins « Payé » sans montant : propager amountPaidCents depuis la preuve paiement (seed + sœurs), interdire le statut Payé si montant ≤ 0, réparation soft (relink orphelin + backfill) au chargement du snapshot.
+
+### Correctifs
+
+- Ne plus marquer un soin « Payé » si `amountPaidCents` ≤ 0 (création, rattachement, édition)
+- Forcer le report du montant depuis `paiement_soin` (ligne seed et sœurs de réf)
+- Propager montant/statut aussi via édition manuelle d’une preuve liée
+- Réparation soft au load/hydrate : relier une preuve paiement orpheline unique (date+libellé) et backfill du montant
+
 ## [0.15.0] — 2026-12-16
 
 section Validation OCR repliable avec état mémorisé.
@@ -297,3 +308,4 @@ déploiement GitHub Pages.
 [0.13.4]: https://github.com/karma-yrb/srs/releases/tag/v0.13.4
 [0.14.0]: https://github.com/karma-yrb/srs/releases/tag/v0.14.0
 [0.15.0]: https://github.com/karma-yrb/srs/releases/tag/v0.15.0
+[0.15.1]: https://github.com/karma-yrb/srs/releases/tag/v0.15.1

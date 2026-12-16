@@ -3,7 +3,7 @@
  * Garder aligné avec package.json, app.json et CHANGELOG.md
  * (utiliser `npm run bump`).
  */
-export const APP_VERSION = '0.15.0';
+export const APP_VERSION = '0.15.1';
 
 export type ReleaseSection = {
   heading: string;
@@ -19,6 +19,23 @@ export type ReleaseNote = {
 
 /** Notes affichées dans l’app (miroir lisible de CHANGELOG.md). */
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '0.15.1',
+    date: '2026-12-16',
+    summary:
+      "Corrige les soins « Payé » sans montant : report depuis la preuve paiement, statut Payé interdit sans montant, réparation soft au chargement.",
+    sections: [
+      {
+        heading: "Correctifs",
+        items: [
+          "Ne plus marquer un soin « Payé » si le montant payé est manquant ou ≤ 0",
+          "Reporter amountPaidCents depuis paiement_soin (ligne + sœurs de réf)",
+          "Propager montant/statut aussi à l’édition manuelle d’une preuve liée",
+          "Réparer soft au load : relink orphelin unique date+libellé + backfill",
+        ],
+      },
+    ],
+  },
   {
     version: '0.15.0',
     date: '2026-12-16',
