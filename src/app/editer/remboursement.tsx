@@ -10,7 +10,7 @@ import { Screen } from '@/components/Screen';
 import { careStatusLabel } from '@/domain/careStatus';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
-import { useConfirm } from '@/state/ConfirmDialog';
+import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import type { ReimbursementStatus } from '@/types/remboursement';
 import {
   DATE_FIELD_LABEL,
@@ -103,22 +103,18 @@ export default function EditerRemboursementScreen() {
   }
 
   function remove() {
-    void confirm({
+    void confirmDelete(confirm, {
       title: 'Supprimer ce remboursement ?',
       message:
         'Les virements qui pointaient vers cette entrée perdront le lien (pas d’orphelins cassés).',
-      tone: 'danger',
-      confirmLabel: 'Supprimer',
-    }).then((ok) => {
-      if (!ok) {
-        return;
-      }
-      if (isCpam) {
-        deleteCpamReimbursement(item!.id);
-      } else {
-        deleteMutualReimbursement(item!.id);
-      }
-      router.replace('/(tabs)/remboursements');
+      onConfirm: () => {
+        if (isCpam) {
+          deleteCpamReimbursement(item!.id);
+        } else {
+          deleteMutualReimbursement(item!.id);
+        }
+        router.replace('/(tabs)/remboursements');
+      },
     });
   }
 

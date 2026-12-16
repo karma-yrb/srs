@@ -15,7 +15,7 @@ import {
   PROOF_TYPES,
   type ProofType,
 } from '@/types/preuve';
-import { useConfirm } from '@/state/ConfirmDialog';
+import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import {
   DATE_FIELD_LABEL,
   formatDisplayDate,
@@ -76,18 +76,14 @@ export default function EditerPreuveScreen() {
   }
 
   function remove() {
-    void confirm({
+    void confirmDelete(confirm, {
       title: 'Supprimer cette preuve ?',
       message:
         'La ligne OCR sera retirée. Les soins / remboursements déjà créés restent, mais le lien sera perdu.',
-      tone: 'danger',
-      confirmLabel: 'Supprimer',
-    }).then((ok) => {
-      if (!ok) {
-        return;
-      }
-      deleteLine(line!.id);
-      router.replace('/(tabs)/preuves');
+      onConfirm: () => {
+        deleteLine(line!.id);
+        router.replace('/(tabs)/preuves');
+      },
     });
   }
 

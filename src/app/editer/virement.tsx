@@ -5,7 +5,7 @@ import { EditFormActions } from '@/components/EditFormActions';
 import { FieldEditor } from '@/components/FieldEditor';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
-import { useConfirm } from '@/state/ConfirmDialog';
+import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import type { BankTransfer } from '@/types/remboursement';
 import {
@@ -66,18 +66,14 @@ export default function EditerVirementScreen() {
   }
 
   function remove() {
-    void confirm({
+    void confirmDelete(confirm, {
       title: 'Supprimer ce virement ?',
       message:
         'Le virement bancaire sera retiré. Les remboursements liés restent (seuls les liens sont perdus).',
-      tone: 'danger',
-      confirmLabel: 'Supprimer',
-    }).then((ok) => {
-      if (!ok) {
-        return;
-      }
-      deleteBankTransfer(transfer!.id);
-      router.replace('/(tabs)/virements');
+      onConfirm: () => {
+        deleteBankTransfer(transfer!.id);
+        router.replace('/(tabs)/virements');
+      },
     });
   }
 

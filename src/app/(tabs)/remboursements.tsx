@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
@@ -8,7 +8,7 @@ import { ListToolbar } from '@/components/ListToolbar';
 import { Screen } from '@/components/Screen';
 import { centsToEuroLabel } from '@/utils/money';
 import { useListSelection } from '@/hooks/useListSelection';
-import { useConfirm } from '@/state/ConfirmDialog';
+import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { formatDisplayDate } from '@/utils/date';
@@ -65,28 +65,18 @@ export default function RemboursementsScreen() {
   }
 
   function askDeleteCpam(id: string) {
-    void confirm({
+    void confirmDelete(confirm, {
       title: 'Supprimer ce remboursement CPAM ?',
       message: 'Les virements liés perdront uniquement ce lien.',
-      tone: 'danger',
-      confirmLabel: 'Supprimer',
-    }).then((ok) => {
-      if (ok) {
-        deleteCpamReimbursement(id);
-      }
+      onConfirm: () => deleteCpamReimbursement(id),
     });
   }
 
   function askDeleteMutual(id: string) {
-    void confirm({
+    void confirmDelete(confirm, {
       title: 'Supprimer ce remboursement mutuelle ?',
       message: 'Les virements liés perdront uniquement ce lien.',
-      tone: 'danger',
-      confirmLabel: 'Supprimer',
-    }).then((ok) => {
-      if (ok) {
-        deleteMutualReimbursement(id);
-      }
+      onConfirm: () => deleteMutualReimbursement(id),
     });
   }
 
@@ -95,20 +85,16 @@ export default function RemboursementsScreen() {
     if (count === 0) {
       return;
     }
-    void confirm({
+    void confirmDelete(confirm, {
       title:
         count === 1
           ? 'Supprimer ce remboursement CPAM ?'
           : `Supprimer ${count} remboursements CPAM ?`,
       message: 'Les virements liés perdront uniquement ces liens.',
-      tone: 'danger',
-      confirmLabel: 'Supprimer',
-    }).then((ok) => {
-      if (!ok) {
-        return;
-      }
-      deleteCpamReimbursements(cpamSelection.selectedIds);
-      cpamSelection.exit();
+      onConfirm: () => {
+        deleteCpamReimbursements(cpamSelection.selectedIds);
+        cpamSelection.exit();
+      },
     });
   }
 
@@ -117,20 +103,16 @@ export default function RemboursementsScreen() {
     if (count === 0) {
       return;
     }
-    void confirm({
+    void confirmDelete(confirm, {
       title:
         count === 1
           ? 'Supprimer ce remboursement mutuelle ?'
           : `Supprimer ${count} remboursements mutuelle ?`,
       message: 'Les virements liés perdront uniquement ces liens.',
-      tone: 'danger',
-      confirmLabel: 'Supprimer',
-    }).then((ok) => {
-      if (!ok) {
-        return;
-      }
-      deleteMutualReimbursements(mutualSelection.selectedIds);
-      mutualSelection.exit();
+      onConfirm: () => {
+        deleteMutualReimbursements(mutualSelection.selectedIds);
+        mutualSelection.exit();
+      },
     });
   }
 
@@ -140,10 +122,8 @@ export default function RemboursementsScreen() {
       subtitle="Parts CPAM et mutuelle du bénéficiaire actif."
     >
       <ActiveBeneficiaryPicker />
-      <View style={{ gap: 8 }}>
-        <Text style={{ fontWeight: '700', fontSize: 16, color: colors.text }}>
-          CPAM
-        </Text>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>CPAM</Text>
         <ListToolbar
           total={activeCpam.length}
           itemLabel="remboursement(s)"
@@ -181,10 +161,8 @@ export default function RemboursementsScreen() {
         />
       ))}
 
-      <View style={{ gap: 8 }}>
-        <Text style={{ fontWeight: '700', fontSize: 16, color: colors.text }}>
-          Mutuelle
-        </Text>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Mutuelle</Text>
         <ListToolbar
           total={activeMutual.length}
           itemLabel="remboursement(s)"
@@ -224,3 +202,14 @@ export default function RemboursementsScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  section: {
+    gap: 8,
+  },
+  sectionTitle: {
+    fontWeight: '700',
+    fontSize: 16,
+    color: colors.text,
+  },
+});

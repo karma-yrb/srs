@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
@@ -8,7 +8,7 @@ import { ListToolbar } from '@/components/ListToolbar';
 import { Screen } from '@/components/Screen';
 import { centsToEuroLabel } from '@/utils/money';
 import { useListSelection } from '@/hooks/useListSelection';
-import { useConfirm } from '@/state/ConfirmDialog';
+import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { formatDisplayDate } from '@/utils/date';
@@ -60,15 +60,10 @@ export default function VirementsScreen() {
   const selection = useListSelection(transferIds);
 
   function askDelete(transferId: string, label: string) {
-    void confirm({
+    void confirmDelete(confirm, {
       title: 'Supprimer ce virement ?',
       message: `« ${label} » sera retiré. Les remboursements restent.`,
-      tone: 'danger',
-      confirmLabel: 'Supprimer',
-    }).then((ok) => {
-      if (ok) {
-        deleteBankTransfer(transferId);
-      }
+      onConfirm: () => deleteBankTransfer(transferId),
     });
   }
 
@@ -77,20 +72,16 @@ export default function VirementsScreen() {
     if (count === 0) {
       return;
     }
-    void confirm({
+    void confirmDelete(confirm, {
       title:
         count === 1
           ? 'Supprimer ce virement ?'
           : `Supprimer ${count} virements ?`,
       message: 'Les remboursements liés restent.',
-      tone: 'danger',
-      confirmLabel: 'Supprimer',
-    }).then((ok) => {
-      if (!ok) {
-        return;
-      }
-      deleteBankTransfers(selection.selectedIds);
-      selection.exit();
+      onConfirm: () => {
+        deleteBankTransfers(selection.selectedIds);
+        selection.exit();
+      },
     });
   }
 
@@ -113,9 +104,7 @@ export default function VirementsScreen() {
         onDeleteSelected={askDeleteSelected}
       />
       {visibleTransfers.length === 0 ? (
-        <Text style={{ color: colors.textMuted, fontSize: 13, lineHeight: 19 }}>
-          Aucun virement pour ce bénéficiaire.
-        </Text>
+        <Text style={styles.empty}>Aucun virement pour ce bénéficiaire.</Text>
       ) : null}
       {visibleTransfers.map((transfer) => (
         <InfoCard
@@ -143,3 +132,11 @@ export default function VirementsScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  empty: {
+    color: colors.textMuted,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+});

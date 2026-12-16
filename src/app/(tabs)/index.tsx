@@ -10,7 +10,7 @@ import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import { careStatusLabel } from '@/domain/careStatus';
 import { centsToEuroLabel } from '@/utils/money';
 import { useListSelection } from '@/hooks/useListSelection';
-import { useConfirm } from '@/state/ConfirmDialog';
+import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import type { CareReconciliation } from '@/types/remboursement';
@@ -42,17 +42,13 @@ export default function DashboardScreen() {
   ).length;
 
   function askDelete(item: CareReconciliation) {
-    void confirm({
+    void confirmDelete(confirm, {
       title: 'Supprimer ce soin ?',
       message: `« ${item.careExpense.label} » et ses remboursements liés seront retirés. Les preuves repasseront « à classer ».`,
-      tone: 'danger',
-      confirmLabel: 'Supprimer',
-    }).then((ok) => {
-      if (!ok) {
-        return;
-      }
-      deleteCareExpense(item.careExpense.id);
-      setDetail(null);
+      onConfirm: () => {
+        deleteCareExpense(item.careExpense.id);
+        setDetail(null);
+      },
     });
   }
 
@@ -61,22 +57,18 @@ export default function DashboardScreen() {
     if (count === 0) {
       return;
     }
-    void confirm({
+    void confirmDelete(confirm, {
       title:
         count === 1
           ? 'Supprimer ce soin ?'
           : `Supprimer ${count} soins ?`,
       message:
         'Les remboursements liés seront retirés. Les preuves repasseront « à classer ».',
-      tone: 'danger',
-      confirmLabel: 'Supprimer',
-    }).then((ok) => {
-      if (!ok) {
-        return;
-      }
-      deleteCareExpenses(selection.selectedIds);
-      selection.exit();
-      setDetail(null);
+      onConfirm: () => {
+        deleteCareExpenses(selection.selectedIds);
+        selection.exit();
+        setDetail(null);
+      },
     });
   }
 

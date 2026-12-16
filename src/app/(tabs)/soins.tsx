@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
@@ -11,7 +11,7 @@ import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import { backfillAmountPaidFromPayments } from '@/domain/carePaidFromProof';
 import { careStatusLabel } from '@/domain/careStatus';
 import { useListSelection } from '@/hooks/useListSelection';
-import { useConfirm } from '@/state/ConfirmDialog';
+import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { formatDisplayDate } from '@/utils/date';
@@ -34,15 +34,10 @@ export default function SoinsScreen() {
   const selection = useListSelection(careIds);
 
   function askDelete(careId: string, label: string) {
-    void confirm({
+    void confirmDelete(confirm, {
       title: 'Supprimer ce soin ?',
       message: `« ${label} » et ses remboursements liés seront retirés. Les preuves repasseront « à classer ».`,
-      tone: 'danger',
-      confirmLabel: 'Supprimer',
-    }).then((ok) => {
-      if (ok) {
-        deleteCareExpense(careId);
-      }
+      onConfirm: () => deleteCareExpense(careId),
     });
   }
 
@@ -51,21 +46,17 @@ export default function SoinsScreen() {
     if (count === 0) {
       return;
     }
-    void confirm({
+    void confirmDelete(confirm, {
       title:
         count === 1
           ? 'Supprimer ce soin ?'
           : `Supprimer ${count} soins ?`,
       message:
         'Les remboursements liés seront retirés. Les preuves repasseront « à classer ».',
-      tone: 'danger',
-      confirmLabel: 'Supprimer',
-    }).then((ok) => {
-      if (!ok) {
-        return;
-      }
-      deleteCareExpenses(selection.selectedIds);
-      selection.exit();
+      onConfirm: () => {
+        deleteCareExpenses(selection.selectedIds);
+        selection.exit();
+      },
     });
   }
 
@@ -88,9 +79,7 @@ export default function SoinsScreen() {
         onDeleteSelected={askDeleteSelected}
       />
       {activeCareExpenses.length === 0 ? (
-        <Text style={{ color: colors.textMuted, fontSize: 13, lineHeight: 19 }}>
-          Aucun soin pour ce bénéficiaire.
-        </Text>
+        <Text style={styles.empty}>Aucun soin pour ce bénéficiaire.</Text>
       ) : null}
       {activeCareExpenses.map((rawCare) => {
         const care = backfillAmountPaidFromPayments(rawCare, lines);
@@ -131,3 +120,11 @@ export default function SoinsScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  empty: {
+    color: colors.textMuted,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+});

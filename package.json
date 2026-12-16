@@ -13,7 +13,7 @@
     "postinstall": "node scripts/copy-pdf-worker.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "test": "tsx --test \"src/domain/*.test.ts\" \"src/lib/*.test.ts\" \"src/ocr/*.test.ts\"",
+    "test": "tsx --test \"src/domain/*.test.ts\" \"src/lib/*.test.ts\" \"src/ocr/*.test.ts\" \"src/state/*.test.ts\"",
     "bump": "node scripts/bump-version.mjs",
     "release": "node scripts/release.mjs"
   },

@@ -10,7 +10,7 @@ import { SelectMark } from '@/components/SelectMark';
 import { SyncAccountPanel } from '@/components/SyncAccountPanel';
 import { beneficiaryDisplayName } from '@/domain/beneficiary';
 import { useListSelection } from '@/hooks/useListSelection';
-import { useConfirm } from '@/state/ConfirmDialog';
+import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 
@@ -124,21 +124,17 @@ export default function ProfilsScreen() {
             setError('Conservez au moins un profil.');
             return;
           }
-          void confirm({
+          void confirmDelete(confirm, {
             title:
               count === 1
                 ? 'Supprimer ce profil ?'
                 : `Supprimer ${count} profils ?`,
             message:
               'Les soins déjà créés restent (id bénéficiaire inchangé).',
-            tone: 'danger',
-            confirmLabel: 'Supprimer',
-          }).then((ok) => {
-            if (!ok) {
-              return;
-            }
-            deleteBeneficiaries(selection.selectedIds);
-            selection.exit();
+            onConfirm: () => {
+              deleteBeneficiaries(selection.selectedIds);
+              selection.exit();
+            },
           });
         }}
         allowSelection={beneficiaries.length > 1}
@@ -196,15 +192,10 @@ export default function ProfilsScreen() {
                       setError('Conservez au moins un profil.');
                       return;
                     }
-                    void confirm({
+                    void confirmDelete(confirm, {
                       title: 'Supprimer ce profil ?',
                       message: `« ${beneficiaryDisplayName(item)} » sera retiré. Les soins déjà créés restent (id inchangé).`,
-                      tone: 'danger',
-                      confirmLabel: 'Supprimer',
-                    }).then((ok) => {
-                      if (ok) {
-                        deleteBeneficiary(item.id);
-                      }
+                      onConfirm: () => deleteBeneficiary(item.id),
                     });
                   }}
                 />

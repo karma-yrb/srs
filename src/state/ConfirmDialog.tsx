@@ -89,3 +89,8 @@ export function useConfirm(): ConfirmFn {
   }
   return confirm;
 }
+
+export {
+  confirmDelete,
+  type ConfirmDeleteOptions,
+} from '@/state/confirmDelete';

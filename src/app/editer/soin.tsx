@@ -7,7 +7,7 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { beneficiaryDisplayName } from '@/domain/beneficiary';
 import { careStatusLabel } from '@/domain/careStatus';
-import { useConfirm } from '@/state/ConfirmDialog';
+import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import type { CareStatus } from '@/types/remboursement';
 import {
@@ -79,18 +79,14 @@ export default function EditerSoinScreen() {
   }
 
   function remove() {
-    void confirm({
+    void confirmDelete(confirm, {
       title: 'Supprimer ce soin ?',
       message:
         'Les remboursements CPAM/mutuelle liés seront aussi supprimés. Les preuves repasseront « à classer ». Les virements perdent ces liens.',
-      tone: 'danger',
-      confirmLabel: 'Supprimer',
-    }).then((ok) => {
-      if (!ok) {
-        return;
-      }
-      deleteCareExpense(care!.id);
-      router.replace('/(tabs)/soins');
+      onConfirm: () => {
+        deleteCareExpense(care!.id);
+        router.replace('/(tabs)/soins');
+      },
     });
   }
 
