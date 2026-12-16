@@ -3,7 +3,7 @@
  * Garder aligné avec package.json, app.json et CHANGELOG.md
  * (utiliser `npm run bump`).
  */
-export const APP_VERSION = '0.13.1';
+export const APP_VERSION = '0.13.2';
 
 export type ReleaseSection = {
   heading: string;
@@ -19,6 +19,20 @@ export type ReleaseNote = {
 
 /** Notes affichées dans l’app (miroir lisible de CHANGELOG.md). */
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '0.13.2',
+    date: '2026-12-16',
+    summary:
+      "clarifier montants 0 € et resserrer suggestions paiement→soin.",
+    sections: [
+      {
+        heading: "Correctifs",
+        items: [
+          "preuves: clarifier montants 0 € et resserrer suggestions paiement→soin",
+        ],
+      },
+    ],
+  },
   {
     version: '0.13.1',
     date: '2026-12-16',

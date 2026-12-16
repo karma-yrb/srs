@@ -8,6 +8,14 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `src/version.ts`.
 
+## [0.13.2] — 2026-12-16
+
+clarifier montants 0 € et resserrer suggestions paiement→soin.
+
+### Correctifs
+
+- preuves: clarifier montants 0 € et resserrer suggestions paiement→soin
+
 ## [0.13.1] — 2026-12-16
 
 masquer la bannière lot si plus aucune ligne à valider.
@@ -252,3 +260,4 @@ déploiement GitHub Pages.
 [0.12.1]: https://github.com/karma-yrb/srs/releases/tag/v0.12.1
 [0.13.0]: https://github.com/karma-yrb/srs/releases/tag/v0.13.0
 [0.13.1]: https://github.com/karma-yrb/srs/releases/tag/v0.13.1
+[0.13.2]: https://github.com/karma-yrb/srs/releases/tag/v0.13.2
