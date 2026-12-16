@@ -6,6 +6,7 @@ import {
   type CareRefMatchDetail,
   type CpamRefGroup,
 } from '@/domain/cpamMatching';
+import { labelProximity } from '@/domain/careLabelMatch';
 import type { ExtractedLine } from '@/types/preuve';
 import type { CareExpense, CpamReimbursement } from '@/types/remboursement';
 
@@ -47,7 +48,8 @@ function refGroupForLine(
 
 /**
  * Suggestions détaillées : score flou groupe réf (date + montant ≈ PH/HD
- * ou honoraires) prioritaire, puis filet montant/date/intitulé.
+ * ou honoraires) prioritaire, puis filet montant/date/intitulé resserré
+ * (surtout pour paiement_soin → soins à 0 € / spécialités distinctes).
  */
 export function suggestCareMatchesDetailed(
   line: ExtractedLine,
@@ -60,6 +62,7 @@ export function suggestCareMatchesDetailed(
     : cares;
 
   const refGroup = refGroupForLine(line, allLines);
+  const isPayment = line.proofType === 'paiement_soin';
 
   const scored = scoped.map((care) => {
     const cpamForCare = cpamReimbursements.find(
@@ -77,31 +80,56 @@ export function suggestCareMatchesDetailed(
       score = scoreCareAgainstCpamLine(line, care, cpamForCare);
     }
 
+    const proximity = labelProximity(line.label, care.label);
+    const hasStrongLabel = proximity === 'strong';
+
     // Filet générique (hors scores CPAM déjà comptés).
     if (
       score < 3 &&
       line.amountCents != null &&
+      care.amountPaidCents > 0 &&
       care.amountPaidCents === line.amountCents
     ) {
       score += 3;
       reasons.push('même montant ligne');
     }
+
     if (line.date && score < 4) {
       const gap = daysBetween(line.date, care.careDate);
-      if (gap != null && gap <= 7 && !reasons.some((r) => r.startsWith('date') || r.includes('même date'))) {
-        score += gap === 0 ? 2 : 1;
-        reasons.push(gap === 0 ? 'même date' : `date ±${Math.round(gap)} j`);
-      } else if (gap != null && gap <= 30 && score < 2) {
-        score += 1;
-        reasons.push(`date ±${Math.round(gap)} j`);
+      const alreadyDated = reasons.some(
+        (r) => r.startsWith('date') || r.includes('même date'),
+      );
+      if (gap != null && !alreadyDated) {
+        if (gap === 0) {
+          score += 2;
+          reasons.push('même date');
+        } else if (gap <= 7) {
+          score += 1;
+          reasons.push(`date ±${Math.round(gap)} j`);
+        } else if (isPayment) {
+          // Paiement → soin : pas au-delà de 14 j, et seulement avec
+          // un autre signal fort (spécialité / montant).
+          if (gap <= 14 && (hasStrongLabel || care.amountPaidCents > 0)) {
+            score += 1;
+            reasons.push(`date ±${Math.round(gap)} j`);
+          }
+        } else if (gap <= 14 && score < 2) {
+          score += 1;
+          reasons.push(`date ±${Math.round(gap)} j`);
+        }
       }
     }
-    if (
-      line.label &&
-      care.label.toLowerCase().includes(line.label.toLowerCase().slice(0, 12))
-    ) {
+
+    if (proximity === 'strong') {
+      score += 2;
+      reasons.push('même spécialité');
+    } else if (proximity === 'weak' && !isPayment) {
       score += 1;
       reasons.push('intitulé proche');
+    } else if (proximity === 'conflict') {
+      // Pénalité : ORL ↔ généraliste ne doit pas rester en suggestion faible.
+      score = Math.max(0, score - 2);
+      reasons.push('spécialités distinctes');
     }
 
     const lineKey = matchingKeyFromReference(line.reference);
@@ -117,12 +145,43 @@ export function suggestCareMatchesDetailed(
       score,
       reasons: [...new Set(reasons)],
       detail,
+      proximity,
     };
   });
 
   return scored
-    .filter((item) => item.score > 0)
-    .sort((a, b) => b.score - a.score);
+    .filter((item) => {
+      if (item.score <= 0) {
+        return false;
+      }
+      if (item.proximity === 'conflict' && item.score < 4) {
+        return false;
+      }
+      // Paiement → soin à 0 € : exclure sans signal fort (spécialité / même jour /
+      // montant / réf). Évite les « Mutuelle annoncée · 0,00 € · date ±27 j ».
+      if (isPayment && item.care.amountPaidCents <= 0) {
+        const strong =
+          item.proximity === 'strong' ||
+          item.reasons.some(
+            (r) =>
+              r === 'même date' ||
+              r === 'même montant ligne' ||
+              r.includes('réf') ||
+              r.includes('notes'),
+          );
+        if (!strong || item.score < 2) {
+          return false;
+        }
+      }
+      return true;
+    })
+    .sort((a, b) => b.score - a.score)
+    .map(({ care, score, reasons, detail }) => ({
+      care,
+      score,
+      reasons,
+      detail,
+    }));
 }
 
 /**

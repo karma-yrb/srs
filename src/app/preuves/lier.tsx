@@ -10,6 +10,7 @@ import {
   groupComparableAmountCents,
   groupLinesByReference,
 } from '@/domain/cpamMatching';
+import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import { careStatusLabel } from '@/domain/careStatus';
 import { suggestCareMatchesDetailed } from '@/domain/matchCare';
 import { centsToEuroLabel } from '@/domain/resteACharge';
@@ -20,7 +21,39 @@ import {
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS, type ExtractedLine } from '@/types/preuve';
+import type {
+  CareExpense,
+  CpamReimbursement,
+  MutualReimbursement,
+} from '@/types/remboursement';
 import { formatDisplayDate } from '@/utils/date';
+
+function amountStyleForTone(
+  tone: ReturnType<typeof careAmountDisplay>['tone'],
+) {
+  if (tone === 'missing') {
+    return [styles.careAmount, styles.careAmountMissing];
+  }
+  if (tone === 'announced') {
+    return [styles.careAmount, styles.careAmountAnnounced];
+  }
+  return styles.careAmount;
+}
+
+function CareAmountText({
+  care,
+  cpam,
+  mutual,
+}: {
+  care: CareExpense;
+  cpam?: CpamReimbursement;
+  mutual?: MutualReimbursement;
+}) {
+  const display = careAmountDisplay(care, cpam, mutual);
+  return (
+    <Text style={amountStyleForTone(display.tone)}>{display.text}</Text>
+  );
+}
 
 /** Après liaison (ou report) : enchaîne la prochaine validation du lot. */
 function continueBatchOrPreuves(
@@ -83,6 +116,7 @@ export default function LierPreuveScreen() {
     lines,
     activeCareExpenses,
     cpamReimbursements,
+    mutualReimbursements,
     linkLineToCare,
     linkLinesToCare,
     createCareFromLine,
@@ -254,9 +288,15 @@ export default function LierPreuveScreen() {
                   </Text>
                 ) : null}
               </View>
-              <Text style={styles.careAmount}>
-                {centsToEuroLabel(item.care.amountPaidCents)}
-              </Text>
+              <CareAmountText
+                care={item.care}
+                cpam={cpamReimbursements.find(
+                  (r) => r.careExpenseId === item.care.id,
+                )}
+                mutual={mutualReimbursements.find(
+                  (r) => r.careExpenseId === item.care.id,
+                )}
+              />
             </Pressable>
             {canBatchLink ? (
               <PrimaryButton
@@ -284,9 +324,13 @@ export default function LierPreuveScreen() {
               {careStatusLabel(care.status)}
             </Text>
           </View>
-          <Text style={styles.careAmount}>
-            {centsToEuroLabel(care.amountPaidCents)}
-          </Text>
+          <CareAmountText
+            care={care}
+            cpam={cpamReimbursements.find((r) => r.careExpenseId === care.id)}
+            mutual={mutualReimbursements.find(
+              (r) => r.careExpenseId === care.id,
+            )}
+          />
         </Pressable>
       ))}
 
@@ -391,8 +435,23 @@ const styles = StyleSheet.create({
     lineHeight: 16,
   },
   careAmount: {
-    fontSize: 15,
+    fontSize: 13,
     fontWeight: '700',
     color: colors.accent,
+    maxWidth: 128,
+    textAlign: 'right',
+  },
+  careAmountAnnounced: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textMuted,
+    lineHeight: 15,
+  },
+  careAmountMissing: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textMuted,
+    fontStyle: 'italic',
+    lineHeight: 15,
   },
 });

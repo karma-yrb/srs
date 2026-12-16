@@ -888,6 +888,14 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         }
       }
 
+      // Seul un paiement de soin renseigne le montant payé. Un versé CPAM /
+      // mutuelle ne doit pas se faire passer pour un montant payé (sinon 0 €
+      // trompeur ou montant « payé » = remboursement).
+      const amountPaidCents =
+        line?.proofType === 'paiement_soin' && line.amountCents != null
+          ? line.amountCents
+          : 0;
+
       const care: CareExpense = {
         id: careId,
         beneficiaryId:
@@ -897,7 +905,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
           'ben-1',
         label: summaryLabel,
         careDate: summaryDate,
-        amountPaidCents: line?.amountCents ?? 0,
+        amountPaidCents,
         status: 'paye' as CareStatus,
         notes,
       };
