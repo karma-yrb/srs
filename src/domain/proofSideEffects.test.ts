@@ -5,8 +5,8 @@ import {
   applyProofSideEffectsForLines,
   type ProofSideEffectState,
 } from './proofSideEffects';
-import type { ExtractedLine } from '../types/preuve';
-import type { CareExpense } from '../types/remboursement';
+import type { ExtractedLine } from '@/types/preuve';
+import type { CareExpense } from '@/types/remboursement';
 
 function care(partial: Partial<CareExpense> & { id: string }): CareExpense {
   return {

@@ -9,14 +9,14 @@ import {
   statusFromProofLine,
 } from './carePaidFromProof';
 import { advanceCareStatus, statusFromProofType } from './careStatus';
-import type { ExtractedLine } from '../types/preuve';
+import type { ExtractedLine } from '@/types/preuve';
 import type {
   BankTransfer,
   CareExpense,
   CpamReimbursement,
   MutualReimbursement,
   ReimbursementStatus,
-} from '../types/remboursement';
+} from '@/types/remboursement';
 
 export type ProofSideEffectState = {
   careExpenses: CareExpense[];

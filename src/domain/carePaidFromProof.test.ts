@@ -10,8 +10,8 @@ import {
   relinkOrphanPaymentLines,
   statusFromProofLine,
 } from './carePaidFromProof';
-import type { ExtractedLine } from '../types/preuve';
-import type { CareExpense } from '../types/remboursement';
+import type { ExtractedLine } from '@/types/preuve';
+import type { CareExpense } from '@/types/remboursement';
 
 function line(partial: Partial<ExtractedLine> & Pick<ExtractedLine, 'id'>): ExtractedLine {
   return {
