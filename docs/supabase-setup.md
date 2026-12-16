@@ -10,7 +10,8 @@ Guide pas à pas détaillé (compte déjà existant) : voir le document Project
 1. Créer un projet Supabase dédié SRS.
 2. Auth → Email activé ; Site URL + Redirect URLs vers `https://karma-yrb.github.io/srs/**` et localhost.
 3. Exécuter [`supabase-app-snapshots.sql`](./supabase-app-snapshots.sql) dans le SQL Editor.
-4. Copier **Project URL** + clé **anon** (jamais `service_role`).
+4. Copier **Project URL** + clé **anon** / **publishable** (jamais `service_role`).
+   L’URL doit être `https://<ref>.supabase.co` **sans** suffixe `/rest/v1`.
 5. Local : `.env.local` depuis [`.env.example`](../.env.example).
 6. Pages : secrets Actions `EXPO_PUBLIC_SUPABASE_URL` et `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
 
@@ -18,10 +19,10 @@ Guide pas à pas détaillé (compte déjà existant) : voir le document Project
 
 | Variable | Où |
 | --- | --- |
-| `EXPO_PUBLIC_SUPABASE_URL` | `.env.local` + secret GitHub Actions |
+| `EXPO_PUBLIC_SUPABASE_URL` | `.env.local` + secret GitHub Actions (+ `app.config.js` → `extra`) |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | idem |
 
-Sans ces variables, l’app reste **local-first** (`localStorage` clé `srs.v1`) ; l’UI Sync l’indique clairement (Profils).
+Sans ces variables, l’app reste **local-first** (`localStorage` clé `srs.v1`) ; l’UI Sync l’indique clairement (Profils → Sync multi-appareils).
 
 ## Modèle de données syncé
 

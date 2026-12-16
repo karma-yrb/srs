@@ -30,13 +30,34 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Expo charge aussi les .env* (SDK 58) en plus de process.env / app.config.js extra.
+      - name: Write Expo public env file
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${EXPO_PUBLIC_SUPABASE_URL}" ] || [ -z "${EXPO_PUBLIC_SUPABASE_ANON_KEY}" ]; then
+            echo "Secrets EXPO_PUBLIC_SUPABASE_URL / ANON_KEY manquants."
+            exit 1
+          fi
+          {
+            printf 'EXPO_PUBLIC_SUPABASE_URL=%s\n' "${EXPO_PUBLIC_SUPABASE_URL}"
+            printf 'EXPO_PUBLIC_SUPABASE_ANON_KEY=%s\n' "${EXPO_PUBLIC_SUPABASE_ANON_KEY}"
+          } > .env
+
       - name: Build Expo web
         env:
-          # Injectés au build (export statique). Secrets repo optionnels :
-          # sans eux, l’app reste local-first (sync cloud désactivée).
+          # Injectés au build (export statique) — doublon volontaire avec .env.
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
         run: npm run build:web
+
+      - name: Assert Supabase env in bundle
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node scripts/assert-supabase-env-in-bundle.mjs dist
 
       # SPA fallback for client routes + disable Jekyll (Expo _expo assets).
       - name: Prepare Pages artifact

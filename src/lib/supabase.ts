@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 /**
@@ -8,12 +9,49 @@ const PLACEHOLDER_ANON = 'YOUR_ANON_KEY';
 
 let cachedClient: SupabaseClient | null = null;
 
+type SupabaseExtra = {
+  supabaseUrl?: unknown;
+  supabaseAnonKey?: unknown;
+};
+
+function extraField(key: keyof SupabaseExtra): string | undefined {
+  const extra = Constants.expoConfig?.extra as SupabaseExtra | undefined;
+  const value = extra?.[key];
+  return typeof value === 'string' ? value : undefined;
+}
+
+/**
+ * Accepte l’URL projet (`https://xxx.supabase.co`) et tolère un secret
+ * collé avec `/rest/v1` ou `/auth/v1` (erreur fréquente dans le dashboard).
+ */
+export function normalizeSupabaseProjectUrl(
+  raw: string | undefined,
+): string | undefined {
+  if (!raw) {
+    return undefined;
+  }
+  let url = raw.trim();
+  if (!url) {
+    return undefined;
+  }
+  url = url.replace(/\/+$/, '');
+  url = url.replace(/\/rest\/v1$/i, '');
+  url = url.replace(/\/auth\/v1$/i, '');
+  return url;
+}
+
 function readUrl(): string | undefined {
-  return process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
+  // Inline Metro : accès statique obligatoire (pas de process.env['…']).
+  const fromEnv = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  const fromExtra = extraField('supabaseUrl');
+  return normalizeSupabaseProjectUrl(fromEnv || fromExtra || undefined);
 }
 
 function readAnonKey(): string | undefined {
-  return process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  const fromEnv = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  const fromExtra = extraField('supabaseAnonKey');
+  const raw = (fromEnv || fromExtra || '').trim();
+  return raw || undefined;
 }
 
 export function isSupabaseConfigured(): boolean {
@@ -56,7 +94,7 @@ export function getSupabaseClient(): SupabaseClient {
   const url = readUrl()!;
   const anonKey = readAnonKey()!;
 
-  cachedClient = createClient(url.replace(/\/$/, ''), anonKey, {
+  cachedClient = createClient(url, anonKey, {
     auth: {
       // Web / PWA : localStorage + hash/query session après magic link
       autoRefreshToken: true,
