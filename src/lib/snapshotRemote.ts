@@ -6,12 +6,34 @@ import {
 } from '@/lib/snapshot';
 import { APP_VERSION } from '@/version';
 
+export { isRemoteNewerThanKnown } from '@/lib/snapshotConflict';
+
 type SnapshotRow = {
   user_id: string;
   snapshot: unknown;
   app_version: string | null;
   updated_at: string;
 };
+
+/** Métadonnées remote sans payload (garde anti-écrasement). */
+export async function loadRemoteSnapshotMeta(
+  client: SupabaseClient,
+  userId: string,
+): Promise<{ updatedAt: string } | null> {
+  const { data, error } = await client
+    .from('app_snapshots')
+    .select('updated_at')
+    .eq('user_id', userId)
+    .maybeSingle<Pick<SnapshotRow, 'updated_at'>>();
+
+  if (error) {
+    throw error;
+  }
+  if (!data?.updated_at) {
+    return null;
+  }
+  return { updatedAt: data.updated_at };
+}
 
 export async function loadRemoteSnapshot(
   client: SupabaseClient,
@@ -39,20 +61,25 @@ export async function saveRemoteSnapshot(
   client: SupabaseClient,
   userId: string,
   snapshot: AppSnapshot,
-): Promise<void> {
+): Promise<{ updatedAt: string }> {
   const payload = {
     user_id: userId,
     snapshot,
     app_version: APP_VERSION,
   };
 
-  const { error } = await client
+  const { data, error } = await client
     .from('app_snapshots')
-    .upsert(payload, { onConflict: 'user_id' });
+    .upsert(payload, { onConflict: 'user_id' })
+    .select('updated_at')
+    .single<Pick<SnapshotRow, 'updated_at'>>();
 
   if (error) {
     throw error;
   }
+  return {
+    updatedAt: data?.updated_at ?? snapshot.updatedAt,
+  };
 }
 
 /**

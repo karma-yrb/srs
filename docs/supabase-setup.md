@@ -27,3 +27,5 @@ Sans ces variables, l’app reste **local-first** (`localStorage` clé `srs.v1`)
 ## Modèle de données syncé
 
 Snapshot versionné (`schemaVersion: 1`) : bénéficiaires, soins, CPAM, mutuelle, virements, lots / lignes **minimisées** (pas de `rawText` ni fichiers). Last-write-wins via upsert sur `user_id`.
+
+Avant chaque push, l’app lit `updated_at` remote : s’il est **plus récent** que le dernier hydrate/push local, elle **recharge le remote** et affiche un bandeau « conflit » (pas de merge / CRDT).

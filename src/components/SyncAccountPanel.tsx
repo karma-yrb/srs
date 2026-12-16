@@ -16,6 +16,8 @@ function syncLabel(
       return 'Chargement du snapshot cloud…';
     case 'saving':
       return 'Envoi du snapshot…';
+    case 'conflict':
+      return 'Conflit — snapshot remote rechargé';
     case 'error':
       return 'Erreur de sync';
     default:
@@ -49,13 +51,19 @@ export function SyncAccountPanel() {
       );
     }
     if (status === 'authenticated') {
+      if (syncStatus === 'conflict') {
+        return (
+          'Conflit détecté : un autre appareil avait une version plus récente. ' +
+          'Les données remote ont été rechargées. Rouvrez l’app sur l’autre appareil si besoin.'
+        );
+      }
       return 'Connecté : le ProofStore est synchronisé (snapshot last-write-wins).';
     }
     if (step === 'code') {
       return 'Saisissez le code à 6–10 chiffres reçu par e-mail (ou ouvrez le magic link).';
     }
     return 'Recevez un lien / code par e-mail pour synchroniser vos données entre appareils.';
-  }, [configured, status, step]);
+  }, [configured, status, step, syncStatus]);
 
   async function onSendCode() {
     setLoading(true);
@@ -89,7 +97,15 @@ export function SyncAccountPanel() {
         <Text style={styles.meta}>Compte : {user.email}</Text>
       ) : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
-      {syncError ? <Text style={styles.error}>{syncError}</Text> : null}
+      {syncError ? (
+        <Text
+          style={
+            syncStatus === 'conflict' ? styles.conflict : styles.error
+          }
+        >
+          {syncError}
+        </Text>
+      ) : null}
 
       {!configured ? null : status === 'authenticated' ? (
         <View style={styles.actions}>
@@ -193,6 +209,14 @@ const styles = StyleSheet.create({
   error: {
     fontSize: 13,
     color: colors.danger,
+  },
+  conflict: {
+    fontSize: 13,
+    color: colors.warning,
+    backgroundColor: colors.warningSoft,
+    borderRadius: 8,
+    padding: 8,
+    overflow: 'hidden',
   },
   actions: {
     gap: 10,
