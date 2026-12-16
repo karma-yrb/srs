@@ -6,7 +6,8 @@ Le format s’inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/
 et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 
 La source de vérité du numéro est `package.json` (alignée avec `app.json` et
-`src/version.ts`). L’UI lit `src/version.ts`.
+`src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
+(généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
 ## [0.17.0] — 2026-12-16
 

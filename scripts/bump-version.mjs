@@ -16,6 +16,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeReleaseNotesJson } from './generate-release-notes.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -118,40 +119,13 @@ function groupNotes(notes) {
   return sections;
 }
 
-function updateVersionTs(next, date, summary, sections) {
+function updateVersionTs(next) {
   const path = join(root, 'src/version.ts');
   let source = readFileSync(path, 'utf8');
   source = source.replace(
     /export const APP_VERSION = '[^']+';/,
     `export const APP_VERSION = '${next}';`,
   );
-
-  const sectionBlocks = sections
-    .map(
-      (section) => `      {
-        heading: ${JSON.stringify(section.heading)},
-        items: [
-${section.items.map((item) => `          ${JSON.stringify(item)},`).join('\n')}
-        ],
-      },`,
-    )
-    .join('\n');
-
-  const entry = `  {
-    version: '${next}',
-    date: '${date}',
-    summary:
-      ${JSON.stringify(summary)},
-    sections: [
-${sectionBlocks}
-    ],
-  },`;
-
-  source = source.replace(
-    /export const RELEASE_NOTES: ReleaseNote\[\] = \[\n/,
-    `export const RELEASE_NOTES: ReleaseNote[] = [\n${entry}\n`,
-  );
-
   writeFileSync(path, source);
 }
 
@@ -196,9 +170,12 @@ const app = readJson('app.json');
 app.expo.version = next;
 writeJson('app.json', app);
 
-updateVersionTs(next, date, summary, sections);
 updateChangelog(next, date, summary, sections);
+updateVersionTs(next);
+const notes = writeReleaseNotesJson();
 
 console.log(`Version ${prev} → ${next}`);
-console.log('Fichiers mis à jour : package.json, app.json, src/version.ts, CHANGELOG.md');
+console.log(
+  `Fichiers mis à jour : package.json, app.json, src/version.ts, CHANGELOG.md, src/release-notes.json (${notes.length} notes)`,
+);
 console.log('Ensuite : relire les notes, commit détaillé, push main.');
