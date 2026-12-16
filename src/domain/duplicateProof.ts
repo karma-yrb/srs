@@ -6,6 +6,8 @@ export type ProofIdentityFields = {
   date?: string;
   amountCents?: number;
   label?: string;
+  /** Réf CPAM : deux lignes HD7 identiques sous des réf différentes ≠ doublon. */
+  reference?: string;
   beneficiaryId?: string;
 };
 
@@ -29,7 +31,7 @@ export function normalizeProofLabel(value: string | undefined): string {
     .replace(/\s+/g, ' ');
 }
 
-/** Clé stable date + montant + intitulé + bénéficiaire (vide si champs incomplets). */
+/** Clé stable date + montant + intitulé + réf + bénéficiaire (vide si champs incomplets). */
 export function proofDuplicateKey(
   fields: ProofIdentityFields,
   fallbackBeneficiaryId?: string,
@@ -41,10 +43,11 @@ export function proofDuplicateKey(
       ? String(fields.amountCents)
       : '';
   const beneficiaryId = fields.beneficiaryId ?? fallbackBeneficiaryId ?? '';
+  const reference = (fields.reference ?? '').trim().toUpperCase();
   if (!date || !amount || !label || !beneficiaryId) {
     return null;
   }
-  return `${beneficiaryId}|${date}|${amount}|${label}`;
+  return `${beneficiaryId}|${date}|${amount}|${label}|${reference}`;
 }
 
 export function canCheckDuplicate(fields: ProofIdentityFields): boolean {
@@ -57,7 +60,7 @@ export function canCheckDuplicate(fields: ProofIdentityFields): boolean {
 }
 
 /**
- * Doublons = même date + montant + intitulé normalisé, même bénéficiaire.
+ * Doublons = même date + montant + intitulé + réf, même bénéficiaire.
  * Les lignes `ignoree` ne comptent pas ; `excludeLineId` évite de se matcher soi-même.
  */
 export function findDuplicateLines(
@@ -84,6 +87,7 @@ export function findDuplicateLines(
         date: line.date,
         amountCents: line.amountCents,
         label: line.label,
+        reference: line.reference,
         beneficiaryId: line.beneficiaryId,
       },
       options?.fallbackBeneficiaryId,

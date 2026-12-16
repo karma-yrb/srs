@@ -42,6 +42,7 @@ export default function PreuvesScreen() {
           date: line.date,
           amountCents: line.amountCents,
           label: line.label,
+          reference: line.reference,
           beneficiaryId: line.beneficiaryId ?? activeBeneficiaryId,
         },
         lines,

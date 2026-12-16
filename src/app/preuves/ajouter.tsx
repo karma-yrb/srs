@@ -409,6 +409,7 @@ export default function AjouterPreuveScreen() {
           date: draft.date,
           amountCents: draft.amountCents,
           label: draft.label,
+          reference: draft.reference,
           beneficiaryId: draft.beneficiaryId ?? activeBeneficiaryId,
         })),
         lines,

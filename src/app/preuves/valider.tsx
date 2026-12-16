@@ -115,6 +115,7 @@ export default function ValiderOcrScreen() {
         date,
         amountCents,
         label,
+        reference,
         beneficiaryId: line.beneficiaryId ?? activeBeneficiaryId,
       },
       lines,
@@ -123,7 +124,7 @@ export default function ValiderOcrScreen() {
         fallbackBeneficiaryId: activeBeneficiaryId,
       },
     );
-  }, [activeBeneficiaryId, amountCents, date, label, line, lines]);
+  }, [activeBeneficiaryId, amountCents, date, label, line, lines, reference]);
 
   const hasDuplicate = duplicates.length > 0;
   const duplicateSummary = duplicates
