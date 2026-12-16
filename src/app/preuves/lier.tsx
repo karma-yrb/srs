@@ -178,14 +178,14 @@ export default function LierPreuveScreen() {
       title="Rattacher au soin"
       subtitle="Liez la ligne validée à un soin existant, ou créez le soin manquant."
     >
-      {progress && progress.total > 1 ? (
+      {progress && progress.total > 1 && progress.remainingToValidate > 0 ? (
         <NoticeBanner
           tone="info"
           title={`Lot multi-lignes · ${progress.current} / ${progress.total}`}
           message={
             hasMoreInBatch
               ? `Après ce choix (lier ou non), la validation enchaîne sur la ligne suivante du lot (${progress.remainingToValidate} restante(s)).`
-              : 'Dernière ligne de ce lot. Après ce choix, retour à Preuves.'
+              : 'Dernière ligne à valider de ce lot. Après ce choix, retour à Preuves.'
           }
         />
       ) : null}
