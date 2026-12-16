@@ -10,52 +10,20 @@ import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import {
-  formatReferenceMeta,
-  groupComparableAmountCents,
-  groupLinesByReference,
-  matchingKeyFromReference,
-  type CpamRefGroup,
-} from '@/domain/cpamMatching';
+  ClassifyGroupCard,
+  ClassifyLineCard,
+} from '@/components/preuves/ClassifyGroupCard';
+import { PendingValidationList } from '@/components/preuves/PendingValidationList';
+import { buildClassifyRows } from '@/domain/buildClassifyRows';
+import { formatReferenceMeta, type CpamRefGroup } from '@/domain/cpamMatching';
 import { findDuplicateLines } from '@/domain/duplicateProof';
-import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useListSelection } from '@/hooks/useListSelection';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
-import { PROOF_TYPE_LABELS, type ExtractedLine } from '@/types/preuve';
+import { PROOF_TYPE_LABELS } from '@/types/preuve';
 import { formatDisplayDate } from '@/utils/date';
-
-type ClassifyRow =
-  | { kind: 'group'; group: CpamRefGroup }
-  | { kind: 'line'; line: ExtractedLine };
-
-/** Agrège les lignes à classer par réf CPAM (carte unique si ≥ 2 sœurs). */
-function buildClassifyRows(lines: ExtractedLine[]): ClassifyRow[] {
-  const groupedIds = new Set<string>();
-  const rows: ClassifyRow[] = [];
-  const cpamWithRef = lines.filter(
-    (line) =>
-      line.proofType === 'releve_cpam' && matchingKeyFromReference(line.reference),
-  );
-  const groups = groupLinesByReference(cpamWithRef).filter(
-    (group) =>
-      !group.matchingKey.startsWith('__line:') && group.lines.length >= 2,
-  );
-
-  for (const group of groups) {
-    rows.push({ kind: 'group', group });
-    for (const line of group.lines) {
-      groupedIds.add(line.id);
-    }
-  }
-
-  for (const line of lines) {
-    if (!groupedIds.has(line.id)) {
-      rows.push({ kind: 'line', line });
-    }
-  }
-  return rows;
-}
+import { centsToEuroLabel } from '@/utils/money';
 
 export default function PreuvesScreen() {
   const {
@@ -247,105 +215,33 @@ export default function PreuvesScreen() {
         ) : (
           classifyRows.map((row) => {
             if (row.kind === 'group') {
-              const { group } = row;
-              const anchor = group.lines[0];
-              const hasDup = group.lines.some((line) =>
-                duplicateIds.has(line.id),
-              );
-              const comparable = groupComparableAmountCents(group);
-              const groupIds = group.lines.map((line) => line.id);
+              const groupIds = row.group.lines.map((line) => line.id);
               const groupSelected =
                 groupIds.length > 0 &&
                 groupIds.every((id) => classifySelection.isSelected(id));
               return (
-                <InfoCard
-                  key={`ref-${group.matchingKey}`}
-                  title={group.summaryLabel}
-                  date={formatDisplayDate(group.date)}
-                  meta={`Opération CPAM · ${group.lines.length} lignes · ${group.natureCodes.join(', ') || '—'}${
-                    comparable > 0
-                      ? ` · comparable ${centsToEuroLabel(comparable)}`
-                      : ''
-                  }`}
-                  amount={centsToEuroLabel(group.totalVersedCents)}
-                  badge={
-                    hasDup
-                      ? `Doublon · opération (${group.lines.length})`
-                      : `Opération · ${group.lines.length} lignes`
-                  }
-                  badgeTone={hasDup ? 'warning' : 'default'}
+                <ClassifyGroupCard
+                  key={`ref-${row.group.matchingKey}`}
+                  group={row.group}
+                  duplicateIds={duplicateIds}
                   selectable={classifySelection.active}
                   selected={groupSelected}
                   onToggleSelect={() => classifySelection.toggleMany(groupIds)}
-                  actions={
-                    <EntityActions
-                      onEdit={() =>
-                        router.push({
-                          pathname: '/editer/preuve',
-                          params: { lineId: anchor.id },
-                        })
-                      }
-                      onDelete={() => askDeleteGroup(group)}
-                    />
-                  }
-                >
-                  <PrimaryButton
-                    label="Rattacher l’opération à un soin"
-                    variant="secondary"
-                    onPress={() =>
-                      router.push({
-                        pathname: '/preuves/lier',
-                        params: { lineId: anchor.id },
-                      })
-                    }
-                  />
-                </InfoCard>
+                  onDeleteGroup={askDeleteGroup}
+                />
               );
             }
 
-            const { line } = row;
-            const isDup = duplicateIds.has(line.id);
             return (
-              <InfoCard
-                key={line.id}
-                title={line.label ?? 'Ligne OCR'}
-                date={formatDisplayDate(line.date)}
-                meta={`${PROOF_TYPE_LABELS[line.proofType]}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''} · conf. ${Math.round(line.confidence * 100)}%`}
-                amount={
-                  line.amountCents != null
-                    ? centsToEuroLabel(line.amountCents)
-                    : undefined
-                }
-                badge={isDup ? 'Doublon · à classer' : 'À classer'}
-                badgeTone={isDup ? 'warning' : 'default'}
+              <ClassifyLineCard
+                key={row.line.id}
+                line={row.line}
+                isDup={duplicateIds.has(row.line.id)}
                 selectable={classifySelection.active}
-                selected={classifySelection.isSelected(line.id)}
-                onToggleSelect={() => classifySelection.toggle(line.id)}
-                actions={
-                  <EntityActions
-                    onEdit={() =>
-                      router.push({
-                        pathname: '/editer/preuve',
-                        params: { lineId: line.id },
-                      })
-                    }
-                    onDelete={() =>
-                      askDelete(line.id, line.label ?? 'Ligne OCR')
-                    }
-                  />
-                }
-              >
-                <PrimaryButton
-                  label="Rattacher à un soin"
-                  variant="secondary"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/preuves/lier',
-                      params: { lineId: line.id },
-                    })
-                  }
-                />
-              </InfoCard>
+                selected={classifySelection.isSelected(row.line.id)}
+                onToggleSelect={() => classifySelection.toggle(row.line.id)}
+                onDelete={askDelete}
+              />
             );
           })
         )}
@@ -356,17 +252,12 @@ export default function PreuvesScreen() {
         storageKey="srs.ui.preuves.validationOcr.expanded"
         count={pendingValidation.length}
       >
-        <ListToolbar
-          total={pendingValidation.length}
-          itemLabel="extraction(s)"
-          selectionActive={pendingSelection.active}
-          selectedCount={pendingSelection.selectedCount}
-          allSelected={pendingSelection.allSelected}
-          onEnterSelection={pendingSelection.enter}
-          onExitSelection={pendingSelection.exit}
-          onSelectAll={pendingSelection.selectAll}
-          onClearSelection={pendingSelection.clear}
-          onDeleteSelected={() =>
+        <PendingValidationList
+          lines={pendingValidation}
+          duplicateIds={duplicateIds}
+          selection={pendingSelection}
+          onAskDelete={askDelete}
+          onAskDeleteSelected={() =>
             askDeleteSelected(
               pendingSelection,
               'Supprimer cette extraction ?',
@@ -374,46 +265,6 @@ export default function PreuvesScreen() {
             )
           }
         />
-        {pendingValidation.length === 0 ? (
-          <Text style={styles.empty}>
-            Aucune extraction en attente de validation.
-          </Text>
-        ) : (
-          pendingValidation.map((line) => {
-            const isDup = duplicateIds.has(line.id);
-            return (
-              <InfoCard
-                key={line.id}
-                title={line.label ?? 'Extraction OCR'}
-                date={formatDisplayDate(line.date)}
-                meta={`${PROOF_TYPE_LABELS[line.proofType]}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''} · source ${line.ocrSource}`}
-                amount={
-                  line.amountCents != null
-                    ? centsToEuroLabel(line.amountCents)
-                    : undefined
-                }
-                badge={isDup ? 'Doublon · à corriger' : 'À corriger'}
-                badgeTone={isDup ? 'warning' : 'default'}
-                selectable={pendingSelection.active}
-                selected={pendingSelection.isSelected(line.id)}
-                onToggleSelect={() => pendingSelection.toggle(line.id)}
-                actions={
-                  <EntityActions
-                    onEdit={() =>
-                      router.push({
-                        pathname: '/preuves/valider',
-                        params: { lineId: line.id },
-                      })
-                    }
-                    onDelete={() =>
-                      askDelete(line.id, line.label ?? 'Extraction OCR')
-                    }
-                  />
-                }
-              />
-            );
-          })
-        )}
       </CollapsibleSection>
 
       <CollapsibleSection

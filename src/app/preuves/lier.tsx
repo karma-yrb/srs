@@ -12,71 +12,20 @@ import {
   groupLinesByReference,
 } from '@/domain/cpamMatching';
 import { careStatusLabel } from '@/domain/careStatus';
+import {
+  linkableSiblingIds,
+  nextRouteAfterLink,
+} from '@/domain/linkBatchNavigation';
 import { suggestCareMatchesDetailed } from '@/domain/matchCare';
-import { centsToEuroLabel } from '@/domain/resteACharge';
 import {
   batchValidationProgress,
   nextPendingValidationInBatch,
 } from '@/domain/validationQueue';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
-import { PROOF_TYPE_LABELS, type ExtractedLine } from '@/types/preuve';
+import { PROOF_TYPE_LABELS } from '@/types/preuve';
 import { formatDisplayDate } from '@/utils/date';
-
-/** Après liaison (ou report) : enchaîne la prochaine validation du lot. */
-function continueBatchOrPreuves(
-  lines: ExtractedLine[],
-  batchId: string,
-  excludeLineIds: string[],
-) {
-  const exclude = new Set(excludeLineIds);
-  const next = nextPendingValidationInBatch(
-    lines,
-    batchId,
-    excludeLineIds[0] ?? '',
-  );
-  if (next && !exclude.has(next.id)) {
-    router.replace({
-      pathname: '/preuves/valider',
-      params: { lineId: next.id },
-    });
-    return;
-  }
-  const other = lines.find(
-    (item) =>
-      item.batchId === batchId &&
-      item.validationStatus === 'a_valider' &&
-      !exclude.has(item.id),
-  );
-  if (other) {
-    router.replace({
-      pathname: '/preuves/valider',
-      params: { lineId: other.id },
-    });
-    return;
-  }
-  router.replace('/(tabs)/preuves');
-}
-
-function linkableSiblingIds(
-  line: ExtractedLine,
-  siblings: ExtractedLine[],
-): string[] {
-  return [line, ...siblings]
-    .filter(
-      (item) =>
-        item.validationStatus === 'a_classer' ||
-        item.validationStatus === 'validee' ||
-        item.id === line.id,
-    )
-    .filter(
-      (item) =>
-        !item.careExpenseId ||
-        item.validationStatus === 'a_classer' ||
-        item.id === line.id,
-    )
-    .map((item) => item.id);
-}
+import { centsToEuroLabel } from '@/utils/money';
 
 export default function LierPreuveScreen() {
   const { lineId } = useLocalSearchParams<{ lineId: string }>();
@@ -154,7 +103,12 @@ export default function LierPreuveScreen() {
   }
 
   function finishAfterIds(ids: string[]) {
-    continueBatchOrPreuves(lines, line!.batchId, ids);
+    const route = nextRouteAfterLink(lines, line!.batchId, ids);
+    if (route.pathname === '/preuves/valider') {
+      router.replace(route);
+    } else {
+      router.replace(route.pathname);
+    }
   }
 
   function linkOne(careId: string) {
@@ -226,7 +180,9 @@ export default function LierPreuveScreen() {
         />
       ) : null}
 
-      {line.proofType === 'paiement_soin' && line.reference && siblings.length === 0 ? (
+      {line.proofType === 'paiement_soin' &&
+      line.reference &&
+      siblings.length === 0 ? (
         <NoticeBanner
           tone="info"
           title="Réf CPAM conservée pour le rapprochement"
