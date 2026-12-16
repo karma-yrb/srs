@@ -1,12 +1,15 @@
 import {
   filterRowsByCareCategory,
   type CareImportCategory,
-} from '@/import/careCategory';
+} from '@/domain/careCategory';
+import {
+  lookupNatureCode,
+  normalizeNatureCode,
+} from '@/domain/cpamNatureCodes';
 import {
   isCpamTiersPayantLine,
   stripCpamTiersPayantLines,
-} from '@/ocr/cpamTiersPayant';
-import { lookupNatureCode, normalizeNatureCode } from '@/ocr/cpamNatureCodes';
+} from '@/domain/cpamTiersPayant';
 import type { ParsedOcrFields } from '@/ocr/parseOcrText';
 
 export { isCpamTiersPayantLine, stripCpamTiersPayantLines };

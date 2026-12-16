@@ -1,7 +1,7 @@
 import {
   isCpamTiersPayantLine,
   stripCpamTiersPayantLines,
-} from '@/ocr/cpamTiersPayant';
+} from '@/domain/cpamTiersPayant';
 import type { ProofType } from '@/types/preuve';
 
 export type ParsedOcrFields = {

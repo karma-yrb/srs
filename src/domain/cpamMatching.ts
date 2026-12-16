@@ -8,7 +8,7 @@ import {
   isPharmacyNatureCode,
   normalizeNatureCode,
   natureFamily,
-} from '@/ocr/cpamNatureCodes';
+} from '@/domain/cpamNatureCodes';
 import type { ExtractedLine } from '@/types/preuve';
 import type { CareExpense, CpamReimbursement } from '@/types/remboursement';
 

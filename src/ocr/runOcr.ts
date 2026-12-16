@@ -1,7 +1,7 @@
-import type { CareImportCategory } from '@/import/careCategory';
-import { filterRowsByCareCategory } from '@/import/careCategory';
+import type { CareImportCategory } from '@/domain/careCategory';
+import { filterRowsByCareCategory } from '@/domain/careCategory';
+import { isCpamTiersPayantLine } from '@/domain/cpamTiersPayant';
 import type { LineExtractionSource, ProofType } from '@/types/preuve';
-import { isCpamTiersPayantLine } from '@/ocr/cpamTiersPayant';
 import {
   cpamRowsToOcrFields,
   looksLikeCpamReleve,

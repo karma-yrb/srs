@@ -25,7 +25,7 @@ import {
   CARE_IMPORT_OPTIONS,
   careCategoryLabel,
   type CareImportCategory,
-} from '@/import/careCategory';
+} from '@/domain/careCategory';
 import { detectImportKind, type ImportKind } from '@/import/detectImport';
 import { fetchArrayBuffer, parseExcelBuffer } from '@/import/parseExcel';
 import { parsePdfBuffer } from '@/import/parsePdf';

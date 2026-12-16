@@ -1,11 +1,11 @@
 import {
   filterRowsByCareCategory,
   type CareImportCategory,
-} from '@/import/careCategory';
+} from '@/domain/careCategory';
 import {
   isCpamTiersPayantLine,
   stripCpamTiersPayantLines,
-} from '@/ocr/cpamTiersPayant';
+} from '@/domain/cpamTiersPayant';
 import {
   cpamRowsToOcrFields,
   looksLikeCpamReleve,

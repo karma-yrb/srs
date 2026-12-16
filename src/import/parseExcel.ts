@@ -2,8 +2,8 @@ import * as XLSX from 'xlsx';
 import {
   filterRowsByCareCategory,
   type CareImportCategory,
-} from '@/import/careCategory';
-import { isCpamTiersPayantLine } from '@/ocr/cpamTiersPayant';
+} from '@/domain/careCategory';
+import { isCpamTiersPayantLine } from '@/domain/cpamTiersPayant';
 import {
   extractAmountCents,
   extractDate,
