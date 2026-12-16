@@ -8,6 +8,14 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `src/version.ts`.
 
+## [0.12.0] — 2026-12-16
+
+Fonctionnalités : persister réf et code nature pour distinguer opérations et médecins · redeploy Pages après correction des secrets Supabase.
+
+### Fonctionnalités
+
+- cpam: persister réf et code nature pour distinguer opérations et médecins
+
 ## [0.11.1] — 2026-12-16
 
 Correctifs : fiabiliser EXPO_PUBLIC_* pour le build Pages · injecter les secrets Supabase dans le build Pages d’auto-release.
@@ -216,3 +224,4 @@ déploiement GitHub Pages.
 [0.10.1]: https://github.com/karma-yrb/srs/releases/tag/v0.10.1
 [0.11.0]: https://github.com/karma-yrb/srs/releases/tag/v0.11.0
 [0.11.1]: https://github.com/karma-yrb/srs/releases/tag/v0.11.1
+[0.12.0]: https://github.com/karma-yrb/srs/releases/tag/v0.12.0
