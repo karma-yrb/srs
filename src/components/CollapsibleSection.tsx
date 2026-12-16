@@ -18,6 +18,9 @@ type CollapsibleSectionProps = {
 /**
  * Section repliable : en-tête cliquable, contenu conditionnel,
  * préférence mémorisée via localStorage quand disponible.
+ *
+ * Les clés `srs.ui.*` sont des préférences **appareil** (hors snapshot
+ * `srs.v1` / sync Supabase) — ne pas les fusionner dans AppSnapshot.
  */
 export function CollapsibleSection({
   title,
