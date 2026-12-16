@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
+import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import { careStatusLabel } from '@/domain/careStatus';
 import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useProofStore } from '@/state/ProofStore';
@@ -10,10 +11,13 @@ import { formatDisplayDate } from '@/utils/date';
 
 export default function DashboardScreen() {
   const { reconciliations, linesToClassify } = useProofStore();
-  const remainingTotal = reconciliations.reduce(
-    (sum, item) => sum + item.remainingChargeCents,
-    0,
-  );
+  const remainingTotal = reconciliations.reduce((sum, item) => {
+    // Sans montant payé, le reste à charge n’est pas calculable (0 € trompeur).
+    if (item.careExpense.amountPaidCents <= 0) {
+      return sum;
+    }
+    return sum + item.remainingChargeCents;
+  }, 0);
   const awaitingMutual = reconciliations.filter(
     (item) => item.mutual?.status === 'attendu',
   ).length;
@@ -57,14 +61,22 @@ export default function DashboardScreen() {
           item.mutual ? `Mutuelle ${item.mutual.status}` : 'Mutuelle absente',
           `${item.linkedTransfers.length} virement(s)`,
         ];
+        const paidKnown = item.careExpense.amountPaidCents > 0;
+        const amount = paidKnown
+          ? {
+              text: centsToEuroLabel(item.remainingChargeCents),
+              tone: 'paid' as const,
+            }
+          : careAmountDisplay(item.careExpense, item.cpam, item.mutual);
 
         return (
           <InfoCard
             key={item.careExpense.id}
             title={item.careExpense.label}
             meta={`${formatDisplayDate(item.careExpense.careDate)} · ${statusParts.join(' · ')}`}
-            amount={centsToEuroLabel(item.remainingChargeCents)}
-            badge="Reste à charge"
+            amount={amount.text}
+            amountTone={amount.tone}
+            badge={paidKnown ? 'Reste à charge' : careStatusLabel(item.careExpense.status)}
           />
         );
       })}

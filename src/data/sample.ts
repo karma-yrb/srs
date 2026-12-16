@@ -39,6 +39,16 @@ export const sampleCareExpenses: CareExpense[] = [
     amountPaidCents: 1840,
     status: 'cpam_annonce',
   },
+  {
+    // Payé non renseigné : l’UI doit afficher le versé CPAM, pas « 0,00 € ».
+    id: 'care-4',
+    beneficiaryId: 'ben-1',
+    label: 'Consultation ORL',
+    practitioner: 'Dr Bernard',
+    careDate: '2026-12-10',
+    amountPaidCents: 0,
+    status: 'cpam_annonce',
+  },
 ];
 
 export const sampleCpamReimbursements: CpamReimbursement[] = [
@@ -63,6 +73,14 @@ export const sampleCpamReimbursements: CpamReimbursement[] = [
     careExpenseId: 'care-3',
     amountCents: 980,
     status: 'attendu',
+  },
+  {
+    id: 'cpam-4',
+    careExpenseId: 'care-4',
+    amountCents: 1670,
+    paymentDate: '2026-12-12',
+    status: 'recu',
+    reference: 'AM-2026-1212',
   },
 ];
 

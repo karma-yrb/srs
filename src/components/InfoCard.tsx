@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import type { CareAmountTone } from '@/domain/careAmountDisplay';
 import { colors } from '@/theme/colors';
 
 type InfoCardProps = {
@@ -8,6 +9,8 @@ type InfoCardProps = {
   date?: string;
   meta?: string;
   amount?: string;
+  /** Style du montant (ex. versé annoncé / payé non renseigné). */
+  amountTone?: CareAmountTone;
   badge?: string;
   badgeTone?: 'default' | 'warning';
   /** Actions collées sur la ligne titre/date/source (ou titre si pas de meta). */
@@ -20,6 +23,7 @@ export function InfoCard({
   date,
   meta,
   amount,
+  amountTone = 'paid',
   badge,
   badgeTone = 'default',
   actions,
@@ -34,7 +38,18 @@ export function InfoCard({
         <Text style={styles.title} numberOfLines={2}>
           {title}
         </Text>
-        {amount ? <Text style={styles.amount}>{amount}</Text> : null}
+        {amount ? (
+          <Text
+            style={[
+              styles.amount,
+              amountTone === 'announced' && styles.amountAnnounced,
+              amountTone === 'missing' && styles.amountMissing,
+            ]}
+            numberOfLines={amountTone === 'paid' ? 1 : 3}
+          >
+            {amount}
+          </Text>
+        ) : null}
       </View>
       {showMetaRow ? (
         <View style={styles.metaRow}>
@@ -120,7 +135,22 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: colors.accent,
-    flexShrink: 0,
+    flexShrink: 1,
+    maxWidth: '48%',
+    textAlign: 'right',
+  },
+  amountAnnounced: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textMuted,
+    lineHeight: 16,
+  },
+  amountMissing: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textMuted,
+    fontStyle: 'italic',
+    lineHeight: 16,
   },
   badge: {
     alignSelf: 'flex-start',

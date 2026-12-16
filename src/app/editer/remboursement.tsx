@@ -1,13 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { CareAmountLabel } from '@/components/CareAmountLabel';
 import { ChoiceChips } from '@/components/ChoiceChips';
 import { EditFormActions } from '@/components/EditFormActions';
 import { FieldEditor } from '@/components/FieldEditor';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { careStatusLabel } from '@/domain/careStatus';
-import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { useConfirm } from '@/state/ConfirmDialog';
@@ -178,9 +178,15 @@ export default function EditerRemboursementScreen() {
                 {careStatusLabel(care.status)}
               </Text>
             </View>
-            <Text style={styles.careAmount}>
-              {centsToEuroLabel(care.amountPaidCents)}
-            </Text>
+            <CareAmountLabel
+              care={care}
+              cpam={cpamReimbursements.find(
+                (entry) => entry.careExpenseId === care.id,
+              )}
+              mutual={mutualReimbursements.find(
+                (entry) => entry.careExpenseId === care.id,
+              )}
+            />
           </Pressable>
         );
       })}
@@ -227,10 +233,5 @@ const styles = StyleSheet.create({
   careMeta: {
     fontSize: 12,
     color: colors.textMuted,
-  },
-  careAmount: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.accent,
   },
 });

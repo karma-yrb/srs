@@ -5,8 +5,8 @@ import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { Screen } from '@/components/Screen';
 import { beneficiaryDisplayName } from '@/domain/beneficiary';
+import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import { careStatusLabel } from '@/domain/careStatus';
-import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
@@ -16,6 +16,8 @@ export default function SoinsScreen() {
   const {
     activeCareExpenses,
     beneficiaries,
+    cpamReimbursements,
+    mutualReimbursements,
     deleteCareExpense,
   } = useProofStore();
   const confirm = useConfirm();
@@ -48,13 +50,19 @@ export default function SoinsScreen() {
         const beneficiary = beneficiaries.find(
           (item) => item.id === care.beneficiaryId,
         );
+        const amount = careAmountDisplay(
+          care,
+          cpamReimbursements.find((item) => item.careExpenseId === care.id),
+          mutualReimbursements.find((item) => item.careExpenseId === care.id),
+        );
 
         return (
           <InfoCard
             key={care.id}
             title={care.label}
             meta={`${formatDisplayDate(care.careDate)}${care.practitioner ? ` · ${care.practitioner}` : ''} · ${beneficiary ? beneficiaryDisplayName(beneficiary) : 'Bénéficiaire'}`}
-            amount={centsToEuroLabel(care.amountPaidCents)}
+            amount={amount.text}
+            amountTone={amount.tone}
             badge={careStatusLabel(care.status)}
             actions={
               <EntityActions
