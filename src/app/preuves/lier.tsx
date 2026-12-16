@@ -7,10 +7,11 @@ import { Screen } from '@/components/Screen';
 import {
   findSiblingLinesByReference,
   formatReferenceMeta,
+  groupComparableAmountCents,
   groupLinesByReference,
 } from '@/domain/cpamMatching';
 import { careStatusLabel } from '@/domain/careStatus';
-import { suggestCareMatches } from '@/domain/matchCare';
+import { suggestCareMatchesDetailed } from '@/domain/matchCare';
 import { centsToEuroLabel } from '@/domain/resteACharge';
 import {
   batchValidationProgress,
@@ -25,17 +26,55 @@ import { formatDisplayDate } from '@/utils/date';
 function continueBatchOrPreuves(
   lines: ExtractedLine[],
   batchId: string,
-  excludeLineId: string,
+  excludeLineIds: string[],
 ) {
-  const next = nextPendingValidationInBatch(lines, batchId, excludeLineId);
-  if (next) {
+  const exclude = new Set(excludeLineIds);
+  const next = nextPendingValidationInBatch(
+    lines,
+    batchId,
+    excludeLineIds[0] ?? '',
+  );
+  if (next && !exclude.has(next.id)) {
     router.replace({
       pathname: '/preuves/valider',
       params: { lineId: next.id },
     });
     return;
   }
+  const other = lines.find(
+    (item) =>
+      item.batchId === batchId &&
+      item.validationStatus === 'a_valider' &&
+      !exclude.has(item.id),
+  );
+  if (other) {
+    router.replace({
+      pathname: '/preuves/valider',
+      params: { lineId: other.id },
+    });
+    return;
+  }
   router.replace('/(tabs)/preuves');
+}
+
+function linkableSiblingIds(
+  line: ExtractedLine,
+  siblings: ExtractedLine[],
+): string[] {
+  return [line, ...siblings]
+    .filter(
+      (item) =>
+        item.validationStatus === 'a_classer' ||
+        item.validationStatus === 'validee' ||
+        item.id === line.id,
+    )
+    .filter(
+      (item) =>
+        !item.careExpenseId ||
+        item.validationStatus === 'a_classer' ||
+        item.id === line.id,
+    )
+    .map((item) => item.id);
 }
 
 export default function LierPreuveScreen() {
@@ -45,6 +84,7 @@ export default function LierPreuveScreen() {
     activeCareExpenses,
     cpamReimbursements,
     linkLineToCare,
+    linkLinesToCare,
     createCareFromLine,
   } = useProofStore();
 
@@ -56,14 +96,24 @@ export default function LierPreuveScreen() {
   const suggestions = useMemo(
     () =>
       line
-        ? suggestCareMatches(line, activeCareExpenses, cpamReimbursements)
+        ? suggestCareMatchesDetailed(
+            line,
+            activeCareExpenses,
+            cpamReimbursements,
+            lines,
+          )
         : [],
-    [activeCareExpenses, cpamReimbursements, line],
+    [activeCareExpenses, cpamReimbursements, line, lines],
   );
 
   const siblings = useMemo(
     () => (line ? findSiblingLinesByReference(line, lines) : []),
     [line, lines],
+  );
+
+  const batchLineIds = useMemo(
+    () => (line ? linkableSiblingIds(line, siblings) : []),
+    [line, siblings],
   );
 
   const refGroup = useMemo(() => {
@@ -72,7 +122,9 @@ export default function LierPreuveScreen() {
     }
     return (
       groupLinesByReference([line, ...siblings]).find(
-        (group) => group.matchingKey === line.reference || group.lines.some((l) => l.id === line.id),
+        (group) =>
+          group.matchingKey === line.reference ||
+          group.lines.some((item) => item.id === line.id),
       ) ?? null
     );
   }, [line, siblings]);
@@ -86,6 +138,8 @@ export default function LierPreuveScreen() {
     ? nextPendingValidationInBatch(lines, line.batchId, line.id) != null
     : false;
 
+  const canBatchLink = Boolean(refGroup && batchLineIds.length > 1);
+
   if (!line) {
     return (
       <Screen title="Rattacher" subtitle="Ligne introuvable.">
@@ -97,14 +151,27 @@ export default function LierPreuveScreen() {
     );
   }
 
-  function finishLine() {
-    continueBatchOrPreuves(lines, line!.batchId, line!.id);
+  function finishAfterIds(ids: string[]) {
+    continueBatchOrPreuves(lines, line!.batchId, ids);
   }
 
-  function link(careId: string) {
+  function linkOne(careId: string) {
     linkLineToCare(line!.id, careId);
-    finishLine();
+    finishAfterIds([line!.id]);
   }
+
+  function linkBatch(careId: string) {
+    const ids = batchLineIds.length > 0 ? batchLineIds : [line!.id];
+    if (ids.length > 1) {
+      linkLinesToCare(ids, careId);
+    } else {
+      linkLineToCare(line!.id, careId);
+    }
+    finishAfterIds(ids);
+  }
+
+  const comparable =
+    refGroup != null ? groupComparableAmountCents(refGroup) : null;
 
   return (
     <Screen
@@ -149,35 +216,56 @@ export default function LierPreuveScreen() {
                 ? `Même opération consultation (${siblings.length + 1} lignes)`
                 : `Même réf CPAM (${siblings.length + 1} lignes)`
           }
-          message={`${refGroup.summaryLabel}. Codes : ${refGroup.natureCodes.join(', ') || '—'}. Versé net ${centsToEuroLabel(refGroup.totalVersedCents)}. Liez idéalement toutes ces lignes au même soin.`}
+          message={`${refGroup.summaryLabel}. Codes : ${refGroup.natureCodes.join(', ') || '—'}. Versé net ${centsToEuroLabel(refGroup.totalVersedCents)}${
+            comparable != null && comparable > 0
+              ? ` · comparable PH/HD ou honoraires ${centsToEuroLabel(comparable)}`
+              : ''
+          }. Vous pouvez rattacher les ${batchLineIds.length} lignes sœurs d’un coup.`}
         />
       ) : null}
 
       <Text style={styles.section}>Suggestions</Text>
       {suggestions.length === 0 ? (
         <Text style={styles.empty}>
-          Aucune suggestion automatique (montant / date). Choisissez un soin
-          ci-dessous.
+          Aucune suggestion automatique (date / montant / type). Choisissez un
+          soin ci-dessous.
         </Text>
       ) : (
-        suggestions.map((care) => (
-          <Pressable
-            key={`suggest-${care.id}`}
-            style={styles.careRow}
-            onPress={() => link(care.id)}
-          >
-            <View style={styles.careMain}>
-              <Text style={styles.careTitle}>{care.label}</Text>
-              <Text style={styles.careMeta}>
-                {formatDisplayDate(care.careDate)}
-                {care.practitioner ? ` · ${care.practitioner}` : ''} ·{' '}
-                {careStatusLabel(care.status)}
+        suggestions.map((item) => (
+          <View key={`suggest-${item.care.id}`} style={styles.suggestBlock}>
+            <Pressable
+              style={styles.careRow}
+              onPress={() =>
+                canBatchLink ? linkBatch(item.care.id) : linkOne(item.care.id)
+              }
+            >
+              <View style={styles.careMain}>
+                <Text style={styles.careTitle}>{item.care.label}</Text>
+                <Text style={styles.careMeta}>
+                  {formatDisplayDate(item.care.careDate)}
+                  {item.care.practitioner
+                    ? ` · ${item.care.practitioner}`
+                    : ''}{' '}
+                  · {careStatusLabel(item.care.status)}
+                </Text>
+                {item.reasons.length > 0 ? (
+                  <Text style={styles.careReasons}>
+                    {item.reasons.slice(0, 3).join(' · ')}
+                  </Text>
+                ) : null}
+              </View>
+              <Text style={styles.careAmount}>
+                {centsToEuroLabel(item.care.amountPaidCents)}
               </Text>
-            </View>
-            <Text style={styles.careAmount}>
-              {centsToEuroLabel(care.amountPaidCents)}
-            </Text>
-          </Pressable>
+            </Pressable>
+            {canBatchLink ? (
+              <PrimaryButton
+                label={`Rattacher les ${batchLineIds.length} lignes de l’opération`}
+                variant="secondary"
+                onPress={() => linkBatch(item.care.id)}
+              />
+            ) : null}
+          </View>
         ))
       )}
 
@@ -186,7 +274,7 @@ export default function LierPreuveScreen() {
         <Pressable
           key={care.id}
           style={styles.careRow}
-          onPress={() => link(care.id)}
+          onPress={() => (canBatchLink ? linkBatch(care.id) : linkOne(care.id))}
         >
           <View style={styles.careMain}>
             <Text style={styles.careTitle}>{care.label}</Text>
@@ -202,13 +290,33 @@ export default function LierPreuveScreen() {
         </Pressable>
       ))}
 
-      <PrimaryButton
-        label="Créer un soin depuis cette ligne"
-        onPress={() => {
-          createCareFromLine(line.id);
-          finishLine();
-        }}
-      />
+      {canBatchLink ? (
+        <PrimaryButton
+          label={`Créer un soin et rattacher l’opération (${batchLineIds.length} lignes)`}
+          onPress={() => {
+            createCareFromLine(line.id, { includeSiblingRefs: true });
+            finishAfterIds(batchLineIds);
+          }}
+        />
+      ) : (
+        <PrimaryButton
+          label="Créer un soin depuis cette ligne"
+          onPress={() => {
+            createCareFromLine(line.id);
+            finishAfterIds([line.id]);
+          }}
+        />
+      )}
+      {!canBatchLink ? null : (
+        <PrimaryButton
+          label="Créer un soin depuis cette ligne seule"
+          variant="secondary"
+          onPress={() => {
+            createCareFromLine(line.id);
+            finishAfterIds([line.id]);
+          }}
+        />
+      )}
       <PrimaryButton
         label={
           hasMoreInBatch
@@ -216,7 +324,7 @@ export default function LierPreuveScreen() {
             : 'Plus tard (rester à classer)'
         }
         variant="secondary"
-        onPress={finishLine}
+        onPress={() => finishAfterIds([line.id])}
       />
     </Screen>
   );
@@ -251,6 +359,9 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     lineHeight: 19,
   },
+  suggestBlock: {
+    gap: 8,
+  },
   careRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -273,6 +384,11 @@ const styles = StyleSheet.create({
   careMeta: {
     fontSize: 12,
     color: colors.textMuted,
+  },
+  careReasons: {
+    fontSize: 12,
+    color: colors.accent,
+    lineHeight: 16,
   },
   careAmount: {
     fontSize: 15,

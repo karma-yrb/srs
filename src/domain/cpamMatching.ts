@@ -195,15 +195,220 @@ export function findSiblingLinesByReference(
   );
 }
 
+function daysBetweenIso(a?: string, b?: string): number | null {
+  if (!a || !b) {
+    return null;
+  }
+  const da = Date.parse(a);
+  const db = Date.parse(b);
+  if (Number.isNaN(da) || Number.isNaN(db)) {
+    return null;
+  }
+  return Math.abs(da - db) / (1000 * 60 * 60 * 24);
+}
+
+export type FuzzyAmountBand = 'exact' | 'tight' | 'close' | 'loose' | 'none';
+
+/**
+ * Montant comparable d’un groupe réf pour le score flou ticket/honoraires :
+ * - pharmacie → somme des versés positifs PH / HD (hors FRT) ;
+ * - consultation → somme des versés positifs d’acte (hors PFH) ;
+ * - sinon → versés positifs du groupe.
+ */
+export function groupComparableAmountCents(group: CpamRefGroup): number {
+  let sum = 0;
+  for (const line of group.lines) {
+    if (line.amountCents == null || line.amountCents <= 0) {
+      continue;
+    }
+    const family = natureFamily(line.natureCode);
+    if (group.kind === 'pharmacie') {
+      if (family === 'pharmacie' || family === 'honoraire_dispensation') {
+        sum += line.amountCents;
+      }
+      continue;
+    }
+    if (group.kind === 'consultation') {
+      if (family === 'consultation' || family === 'acte_technique') {
+        sum += line.amountCents;
+      }
+      continue;
+    }
+    if (family !== 'retenue') {
+      sum += line.amountCents;
+    }
+  }
+  return sum > 0 ? sum : group.positiveVersedCents;
+}
+
+/** Bandes floues montant payé ↔ cible (somme PH/HD ou honoraires). */
+export function fuzzyAmountBand(
+  paidCents: number,
+  targetCents: number,
+): FuzzyAmountBand {
+  if (targetCents <= 0 && paidCents <= 0) {
+    return 'exact';
+  }
+  if (targetCents <= 0 || paidCents <= 0) {
+    return 'none';
+  }
+  const delta = Math.abs(paidCents - targetCents);
+  if (delta === 0) {
+    return 'exact';
+  }
+  const relative = delta / Math.max(targetCents, paidCents);
+  if (delta <= 50 || relative <= 0.05) {
+    return 'tight';
+  }
+  if (delta <= 200 || relative <= 0.15) {
+    return 'close';
+  }
+  if (delta <= 800 || relative <= 0.35) {
+    return 'loose';
+  }
+  return 'none';
+}
+
+function amountBandScore(band: FuzzyAmountBand): number {
+  switch (band) {
+    case 'exact':
+      return 4;
+    case 'tight':
+      return 3;
+    case 'close':
+      return 2;
+    case 'loose':
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+function careKindAligned(
+  care: CareExpense,
+  kind: CpamOperationKind,
+): boolean {
+  if (kind === 'pharmacie') {
+    return /pharma|officine|ordonnance/i.test(care.label);
+  }
+  if (kind === 'consultation') {
+    return /consult|g[eé]n[eé]ral|sp[eé]cial|m[eé]decin|docteur/i.test(
+      care.label,
+    );
+  }
+  return false;
+}
+
+export type CareRefMatchDetail = {
+  score: number;
+  reasons: string[];
+  amountBand: FuzzyAmountBand;
+  comparableCents: number;
+  dateGapDays: number | null;
+};
+
+/**
+ * Score flou soin (ticket / honoraires) ↔ groupe réf CPAM.
+ * Critères : date, montant payé ≈ somme PH/HD ou honoraires, type d’opération.
+ * Le filtre bénéficiaire actif reste à la charge de l’appelant.
+ */
+export function scoreCareAgainstCpamRefGroup(
+  care: CareExpense,
+  group: CpamRefGroup,
+  cpamForCare?: CpamReimbursement,
+): CareRefMatchDetail {
+  let score = 0;
+  const reasons: string[] = [];
+
+  const noteKey = matchingKeyFromReference(care.notes);
+  const noteHasRef =
+    Boolean(care.notes) &&
+    (care.notes!.includes(group.matchingKey) ||
+      care.notes!.includes(group.matchingKey.replace('-', ' ')) ||
+      (noteKey != null && noteKey === group.matchingKey));
+  if (noteHasRef) {
+    score += 5;
+    reasons.push('réf déjà dans les notes du soin');
+  }
+  const cpamKey = matchingKeyFromReference(cpamForCare?.reference);
+  if (cpamKey && cpamKey === group.matchingKey) {
+    score += 5;
+    reasons.push('réf déjà liée au remboursement CPAM');
+  }
+
+  const gap = daysBetweenIso(group.date, care.careDate);
+  if (gap != null) {
+    if (gap === 0) {
+      score += 3;
+      reasons.push('même date');
+    } else if (gap <= 3) {
+      score += 2;
+      reasons.push(`date ±${Math.round(gap)} j`);
+    } else if (gap <= 14) {
+      score += 1;
+      reasons.push(`date ±${Math.round(gap)} j`);
+    }
+  }
+
+  const comparableCents = groupComparableAmountCents(group);
+  const band = fuzzyAmountBand(care.amountPaidCents, comparableCents);
+  const bandPts = amountBandScore(band);
+  if (bandPts > 0) {
+    score += bandPts;
+    reasons.push(
+      band === 'exact'
+        ? 'montant payé = somme PH/HD ou honoraires'
+        : `montant payé ≈ somme groupe (${band})`,
+    );
+  } else if (
+    group.positiveVersedCents > 0 &&
+    group.positiveVersedCents !== comparableCents
+  ) {
+    const fallback = fuzzyAmountBand(
+      care.amountPaidCents,
+      group.positiveVersedCents,
+    );
+    const fallbackPts = amountBandScore(fallback);
+    if (fallbackPts > 0) {
+      score += Math.max(1, fallbackPts - 1);
+      reasons.push('montant proche du versé positif du groupe');
+    }
+  }
+
+  if (careKindAligned(care, group.kind)) {
+    score += 2;
+    reasons.push(
+      group.kind === 'pharmacie'
+        ? 'soin pharmacie'
+        : group.kind === 'consultation'
+          ? 'soin consultation'
+          : 'type proche',
+    );
+  }
+
+  return {
+    score,
+    reasons,
+    amountBand: band,
+    comparableCents,
+    dateGapDays: gap,
+  };
+}
+
 /**
  * Score de rapprochement soin ↔ ligne CPAM.
- * La réf dans les notes / remboursements CPAM prime sur le montant seul.
+ * Si un groupe réf est fourni, le score flou groupe prime (montant / date).
  */
 export function scoreCareAgainstCpamLine(
   line: ExtractedLine,
   care: CareExpense,
   cpamForCare?: CpamReimbursement,
+  refGroup?: CpamRefGroup,
 ): number {
+  if (refGroup) {
+    return scoreCareAgainstCpamRefGroup(care, refGroup, cpamForCare).score;
+  }
+
   let score = 0;
   const lineKey = matchingKeyFromReference(line.reference);
   if (lineKey) {
@@ -227,15 +432,17 @@ export function scoreCareAgainstCpamLine(
     care.amountPaidCents === line.amountCents
   ) {
     score += 2;
+  } else if (line.amountCents != null) {
+    score += amountBandScore(
+      fuzzyAmountBand(care.amountPaidCents, line.amountCents),
+    );
   }
 
-  if (line.date && care.careDate === line.date) {
-    score += 2;
-  } else if (line.date && care.careDate) {
-    const gap =
-      Math.abs(Date.parse(line.date) - Date.parse(care.careDate)) /
-      (1000 * 60 * 60 * 24);
-    if (gap <= 7) {
+  const gap = daysBetweenIso(line.date, care.careDate);
+  if (gap != null) {
+    if (gap === 0) {
+      score += 2;
+    } else if (gap <= 7) {
       score += 1;
     }
   }
@@ -262,6 +469,26 @@ export function scoreCareAgainstCpamLine(
   }
 
   return score;
+}
+
+/** Suggestions de groupes réf pour un ticket / honoraires (paiement de soin). */
+export function suggestCpamRefGroupsForCare(
+  care: CareExpense,
+  lines: ExtractedLine[],
+  cpamForCare?: CpamReimbursement,
+  minScore = 2,
+): { group: CpamRefGroup; detail: CareRefMatchDetail }[] {
+  const groups = groupLinesByReference(
+    lines.filter((line) => line.proofType === 'releve_cpam'),
+  ).filter((group) => !group.matchingKey.startsWith('__line:'));
+
+  return groups
+    .map((group) => ({
+      group,
+      detail: scoreCareAgainstCpamRefGroup(care, group, cpamForCare),
+    }))
+    .filter((item) => item.detail.score >= minScore)
+    .sort((a, b) => b.detail.score - a.detail.score);
 }
 
 export function formatReferenceMeta(

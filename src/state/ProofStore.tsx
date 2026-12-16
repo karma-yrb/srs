@@ -16,6 +16,10 @@ import {
   sampleMutualReimbursements,
 } from '@/data/sample';
 import { advanceCareStatus, statusFromProofType } from '@/domain/careStatus';
+import {
+  findSiblingLinesByReference,
+  groupLinesByReference,
+} from '@/domain/cpamMatching';
 import { reconcileCareExpense } from '@/domain/resteACharge';
 import {
   buildSnapshot,
@@ -199,8 +203,17 @@ type ProofStoreValue = {
     patch?: LineEditablePatch,
   ) => void;
   linkLineToCare: (lineId: string, careExpenseId: string) => void;
+  /** Rattache plusieurs lignes (ex. sœurs même réf) au même soin. */
+  linkLinesToCare: (lineIds: string[], careExpenseId: string) => void;
   unlinkLineFromCare: (lineId: string) => void;
-  createCareFromLine: (lineId: string) => string;
+  /**
+   * Crée un soin depuis une ligne.
+   * Si `includeSiblingRefs`, rattache aussi les lignes sœurs (même réf).
+   */
+  createCareFromLine: (
+    lineId: string,
+    options?: { includeSiblingRefs?: boolean },
+  ) => string;
   updateCareExpense: (careId: string, patch: CareExpensePatch) => void;
   deleteCareExpense: (careId: string) => void;
   updateCpamReimbursement: (id: string, patch: CpamPatch) => void;
@@ -812,10 +825,69 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     [applyProofSideEffects],
   );
 
+  const linkLinesToCare = useCallback(
+    (lineIds: string[], careExpenseId: string) => {
+      const uniqueIds = [...new Set(lineIds.filter(Boolean))];
+      if (uniqueIds.length === 0) {
+        return;
+      }
+      setLines((prev) => {
+        const targets = prev.filter((line) => uniqueIds.includes(line.id));
+        if (targets.length === 0) {
+          return prev;
+        }
+        queueMicrotask(() => {
+          for (const target of targets) {
+            applyProofSideEffects(target, careExpenseId);
+          }
+        });
+        const idSet = new Set(targets.map((line) => line.id));
+        return prev.map((line) =>
+          idSet.has(line.id)
+            ? {
+                ...line,
+                careExpenseId,
+                validationStatus: 'classee' as const,
+              }
+            : line,
+        );
+      });
+    },
+    [applyProofSideEffects],
+  );
+
   const createCareFromLine = useCallback(
-    (lineId: string) => {
+    (lineId: string, options?: { includeSiblingRefs?: boolean }) => {
       const line = lines.find((item) => item.id === lineId);
       const careId = createId('care');
+
+      let siblingIds: string[] = [];
+      let summaryLabel = line?.label ?? 'Nouveau soin';
+      let summaryDate = line?.date ?? new Date().toISOString().slice(0, 10);
+      let notes = line?.reference
+        ? `Réf ${line.reference}${line.natureCode ? ` · ${line.natureCode}` : ''}`
+        : undefined;
+
+      if (options?.includeSiblingRefs && line?.reference) {
+        const siblings = findSiblingLinesByReference(line, lines).filter(
+          (item) =>
+            item.validationStatus === 'a_classer' ||
+            item.validationStatus === 'validee' ||
+            item.id === line.id,
+        );
+        siblingIds = siblings.map((item) => item.id);
+        const group = groupLinesByReference([line, ...siblings])[0];
+        if (group) {
+          summaryLabel = group.summaryLabel;
+          summaryDate = group.date ?? summaryDate;
+          notes = `Réf ${group.reference}${
+            group.natureCodes.length > 0
+              ? ` · ${group.natureCodes.join(', ')}`
+              : ''
+          }`;
+        }
+      }
+
       const care: CareExpense = {
         id: careId,
         beneficiaryId:
@@ -823,18 +895,18 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
           activeBeneficiaryId ??
           beneficiaries[0]?.id ??
           'ben-1',
-        label: line?.label ?? 'Nouveau soin',
-        careDate: line?.date ?? new Date().toISOString().slice(0, 10),
+        label: summaryLabel,
+        careDate: summaryDate,
         amountPaidCents: line?.amountCents ?? 0,
         status: 'paye' as CareStatus,
-        notes: line?.reference
-          ? `Réf ${line.reference}${line.natureCode ? ` · ${line.natureCode}` : ''}`
-          : undefined,
+        notes,
       };
       setCareExpenses((prev) => [care, ...prev]);
+
+      const idsToLink = new Set<string>([lineId, ...siblingIds]);
       setLines((prev) =>
         prev.map((item) =>
-          item.id === lineId
+          idsToLink.has(item.id)
             ? {
                 ...item,
                 careExpenseId: careId,
@@ -846,6 +918,12 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       if (line) {
         queueMicrotask(() => {
           applyProofSideEffects(line, careId);
+          for (const siblingId of siblingIds) {
+            const sibling = lines.find((item) => item.id === siblingId);
+            if (sibling && sibling.id !== line.id) {
+              applyProofSideEffects(sibling, careId);
+            }
+          }
         });
       }
       return careId;
@@ -1027,6 +1105,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       ignoreLine,
       confirmLineValidation,
       linkLineToCare,
+      linkLinesToCare,
       unlinkLineFromCare,
       createCareFromLine,
       updateCareExpense,
@@ -1064,6 +1143,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       lines,
       linesToClassify,
       linkLineToCare,
+      linkLinesToCare,
       mutualReimbursements,
       pushSnapshotNow,
       registeredLines,

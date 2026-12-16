@@ -35,7 +35,7 @@ export const sampleCareExpenses: CareExpense[] = [
     id: 'care-3',
     beneficiaryId: 'ben-1',
     label: 'Pharmacie',
-    careDate: '2026-12-05',
+    careDate: '2025-12-27',
     amountPaidCents: 1840,
     status: 'cpam_annonce',
   },
