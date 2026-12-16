@@ -9,6 +9,21 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.17.1] — 2026-12-16
+
+Correctifs : éviter le conflit de variable notes dans bump-version · couvrir cpamMatching, matchCare, doublons et parseur CPAM · générer RELEASE_NOTES depuis CHANGELOG (12 dernières)….
+
+### Correctifs
+
+- bump: éviter le conflit de variable notes dans bump-version
+
+### Refactoring
+
+- version: générer RELEASE_NOTES depuis CHANGELOG (12 dernières)
+- state: appliquer les side-effects de liaison de façon synchrone
+- preuves: extraire useImportProofBatch et cartes file/validation
+- utils: factoriser normalisation texte, daysBetweenIso et affichage euro
+
 ## [0.17.0] — 2026-12-16
 
 compteurs de liste et suppression multi-sélection.
@@ -333,3 +348,4 @@ déploiement GitHub Pages.
 [0.15.1]: https://github.com/karma-yrb/srs/releases/tag/v0.15.1
 [0.16.0]: https://github.com/karma-yrb/srs/releases/tag/v0.16.0
 [0.17.0]: https://github.com/karma-yrb/srs/releases/tag/v0.17.0
+[0.17.1]: https://github.com/karma-yrb/srs/releases/tag/v0.17.1
