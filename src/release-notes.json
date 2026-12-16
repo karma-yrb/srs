@@ -1,5 +1,58 @@
 [
   {
+    "version": "0.18.0",
+    "date": "2026-12-16",
+    "summary": "Fonctionnalités : carte Preuves à classer cliquable vers Preuves · helper confirmDelete · createId UUID · prefs Collapsible hors snapshot.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "synthese: carte Preuves à classer cliquable vers Preuves"
+        ]
+      },
+      {
+        "heading": "UI",
+        "items": [
+          "helper confirmDelete pour listes et formulaires"
+        ]
+      },
+      {
+        "heading": "Refactoring",
+        "items": [
+          "state: createId via crypto.randomUUID et imports @/"
+        ]
+      },
+      {
+        "heading": "Documentation",
+        "items": [
+          "préférences Collapsible Preuves hors snapshot syncé"
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.17.1",
+    "date": "2026-12-16",
+    "summary": "Correctifs : éviter le conflit de variable notes dans bump-version · couvrir cpamMatching, matchCare, doublons et parseur CPAM · générer RELEASE_NOTES depuis CHANGELOG (12 dernières)….",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "bump: éviter le conflit de variable notes dans bump-version"
+        ]
+      },
+      {
+        "heading": "Refactoring",
+        "items": [
+          "version: générer RELEASE_NOTES depuis CHANGELOG (12 dernières)",
+          "state: appliquer les side-effects de liaison de façon synchrone",
+          "preuves: extraire useImportProofBatch et cartes file/validation",
+          "utils: factoriser normalisation texte, daysBetweenIso et affichage euro"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.17.0",
     "date": "2026-12-16",
     "summary": "compteurs de liste et suppression multi-sélection.",
@@ -135,32 +188,6 @@
         "heading": "Fonctionnalités",
         "items": [
           "cpam: lier tickets/honoraires aux groupes réf avec score flou et lot"
-        ]
-      }
-    ]
-  },
-  {
-    "version": "0.12.1",
-    "date": "2026-12-16",
-    "summary": "inclure la réf dans la clé de doublon.",
-    "sections": [
-      {
-        "heading": "Correctifs",
-        "items": [
-          "cpam: inclure la réf dans la clé de doublon"
-        ]
-      }
-    ]
-  },
-  {
-    "version": "0.12.0",
-    "date": "2026-12-16",
-    "summary": "Fonctionnalités : persister réf et code nature pour distinguer opérations et médecins · redeploy Pages après correction des secrets Supabase.",
-    "sections": [
-      {
-        "heading": "Fonctionnalités",
-        "items": [
-          "cpam: persister réf et code nature pour distinguer opérations et médecins"
         ]
       }
     ]

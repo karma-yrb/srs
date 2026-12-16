@@ -9,6 +9,26 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.18.0] — 2026-12-16
+
+Fonctionnalités : carte Preuves à classer cliquable vers Preuves · helper confirmDelete · createId UUID · prefs Collapsible hors snapshot.
+
+### Fonctionnalités
+
+- synthese: carte Preuves à classer cliquable vers Preuves
+
+### UI
+
+- helper confirmDelete pour listes et formulaires
+
+### Refactoring
+
+- state: createId via crypto.randomUUID et imports @/
+
+### Documentation
+
+- préférences Collapsible Preuves hors snapshot syncé
+
 ## [0.17.1] — 2026-12-16
 
 Correctifs : éviter le conflit de variable notes dans bump-version · couvrir cpamMatching, matchCare, doublons et parseur CPAM · générer RELEASE_NOTES depuis CHANGELOG (12 dernières)….
@@ -349,3 +369,4 @@ déploiement GitHub Pages.
 [0.16.0]: https://github.com/karma-yrb/srs/releases/tag/v0.16.0
 [0.17.0]: https://github.com/karma-yrb/srs/releases/tag/v0.17.0
 [0.17.1]: https://github.com/karma-yrb/srs/releases/tag/v0.17.1
+[0.18.0]: https://github.com/karma-yrb/srs/releases/tag/v0.18.0
