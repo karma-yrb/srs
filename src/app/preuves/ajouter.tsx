@@ -230,6 +230,7 @@ export default function AjouterPreuveScreen() {
         amountCents?: number;
         label?: string;
         reference?: string;
+        natureCode?: string;
         beneficiaryId?: string;
         rawText?: string;
         confidence: number;
@@ -262,6 +263,7 @@ export default function AjouterPreuveScreen() {
             amountCents: result.amountCents,
             label: result.label,
             reference: result.reference,
+            natureCode: result.natureCode,
             beneficiaryId: activeBeneficiaryId,
             rawText: result.rawText,
             confidence: result.confidence,
@@ -305,6 +307,7 @@ export default function AjouterPreuveScreen() {
               amountCents: row.amountCents,
               label: row.label,
               reference: row.reference,
+              natureCode: row.natureCode,
               beneficiaryId: activeBeneficiaryId,
               rawText: row.rawText,
               confidence: row.confidence,
@@ -352,6 +355,7 @@ export default function AjouterPreuveScreen() {
               amountCents: row.amountCents,
               label: row.label,
               reference: row.reference,
+              natureCode: row.natureCode,
               beneficiaryId: activeBeneficiaryId,
               rawText: row.rawText,
               confidence: row.confidence,
@@ -489,7 +493,7 @@ export default function AjouterPreuveScreen() {
       <NoticeBanner
         tone="info"
         title="Images, Excel et PDF"
-        message={`Mode ${careLabel} : Pharmacie = codes PH7 / HD7 / HDR / FRT ; Consultation = les autres actes. Filtrage aussi sur le bénéficiaire actif.`}
+        message={`Mode ${careLabel} : Pharmacie = codes PH*/HD*/HDR/FRT… ; Consultation = G, CS, etc. Même réf CPAM = même opération. Filtrage aussi sur le bénéficiaire actif.`}
       />
 
       <Text style={styles.section}>Type de preuve</Text>

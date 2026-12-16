@@ -5,6 +5,7 @@ import { FieldEditor } from '@/components/FieldEditor';
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { formatReferenceMeta } from '@/domain/cpamMatching';
 import {
   describeDuplicateMatch,
   findDuplicateLines,
@@ -295,7 +296,7 @@ export default function ValiderOcrScreen() {
       <NoticeBanner
         tone="info"
         title="Minimisation des données"
-        message="Après validation : date, montant, intitulé, type, lien soin et id bénéficiaire. Pas de texte brut ni de fichier source."
+        message="Après validation : date, montant, intitulé, réf CPAM, code nature, type, lien soin et id bénéficiaire. Pas de texte brut ni de fichier source."
       />
 
       {hasDuplicate ? (
@@ -322,6 +323,12 @@ export default function ValiderOcrScreen() {
             ? ` · brut ${centsToEuroLabel(currentLine.amountCents)}`
             : ''}
         </Text>
+        {formatReferenceMeta(currentLine.reference, currentLine.natureCode) ? (
+          <Text style={styles.metaText}>
+            Opération :{' '}
+            {formatReferenceMeta(currentLine.reference, currentLine.natureCode)}
+          </Text>
+        ) : null}
       </View>
 
       <FieldEditor
@@ -339,10 +346,17 @@ export default function ValiderOcrScreen() {
       />
       <FieldEditor label="Intitulé" value={label} onChangeText={setLabel} />
       <FieldEditor
-        label="Référence (optionnel)"
+        label="Réf liquidation CPAM (rapprochement)"
         value={reference}
         onChangeText={setReference}
+        placeholder="0010-2536410005252"
       />
+      {currentLine.natureCode ? (
+        <Text style={styles.natureHint}>
+          Code nature : {currentLine.natureCode} (classifie l’acte ; la réf
+          ci-dessus regroupe la même opération / le même médecin ou pharmacie).
+        </Text>
+      ) : null}
 
       {currentLine.rawText ? (
         <View style={styles.rawBox}>
@@ -439,6 +453,12 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 13,
     color: colors.textMuted,
+  },
+  natureHint: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.textMuted,
+    marginTop: -4,
   },
   rawBox: {
     backgroundColor: colors.surface,

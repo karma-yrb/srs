@@ -40,6 +40,8 @@ export default function EditerPreuveScreen() {
   const [date, setDate] = useState(toInputDate(line?.date));
   const [amount, setAmount] = useState(centsToInput(line?.amountCents));
   const [label, setLabel] = useState(line?.label ?? '');
+  const [reference, setReference] = useState(line?.reference ?? '');
+  const [natureCode, setNatureCode] = useState(line?.natureCode ?? '');
   const [careExpenseId, setCareExpenseId] = useState(line?.careExpenseId);
 
   if (!line) {
@@ -59,6 +61,8 @@ export default function EditerPreuveScreen() {
       date: toStorageDate(date) || undefined,
       amountCents: euroInputToCents(amount),
       label: label || undefined,
+      reference: reference.trim() || undefined,
+      natureCode: natureCode.trim().toUpperCase() || undefined,
       careExpenseId,
     });
     router.back();
@@ -108,6 +112,18 @@ export default function EditerPreuveScreen() {
         keyboardType="decimal-pad"
       />
       <FieldEditor label="Libellé" value={label} onChangeText={setLabel} />
+      <FieldEditor
+        label="Réf liquidation CPAM"
+        value={reference}
+        onChangeText={setReference}
+        placeholder="0010-2536410005252"
+      />
+      <FieldEditor
+        label="Code nature (PH7, G, CS…)"
+        value={natureCode}
+        onChangeText={setNatureCode}
+        placeholder="PH7"
+      />
 
       <Text style={styles.section}>Lien soin</Text>
       <Pressable

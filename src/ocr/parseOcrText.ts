@@ -9,6 +9,8 @@ export type ParsedOcrFields = {
   amountCents?: number;
   label?: string;
   reference?: string;
+  /** Code nature CPAM (PH7, CS…) — classification, pas clé de matching. */
+  natureCode?: string;
   confidence: number;
 };
 
@@ -23,6 +25,12 @@ const AMOUNT_PATTERN =
 
 const REFERENCE_PATTERN =
   /\b(?:r[eé]f(?:[eé]rence)?|n[°o])[:\s-]*((?:AM|MUT)[-]?[A-Z0-9-]{3,})\b/i;
+
+/** Réf liquidation relevé assuré : `réf 0010 2536410005252`. */
+const CPAM_REF_PATTERN = /\br[eé]f\s+(\d{4})\s+(\d{10,})\b/i;
+
+const NATURE_CODE_PATTERN =
+  /\(\s*((?:PH[1247N]|PG7|PMR|HD[1247]|HG[1247]|HDR|HDA|HDE|HC|FRT|FRR|PFH|PFR|APC|ADI|CS|G|C|[A-Z0-9]{2,4})(?:\+PC)?)\s*\)/i;
 
 function toIsoDate(day: string, month: string, year: string): string | undefined {
   const y = Number(year);
@@ -75,8 +83,20 @@ export function extractAmountCents(text: string): number | undefined {
 }
 
 export function extractReference(text: string): string | undefined {
+  const cpam = text.match(CPAM_REF_PATTERN);
+  if (cpam) {
+    return `${cpam[1]}-${cpam[2]}`;
+  }
   const match = text.match(REFERENCE_PATTERN);
   return match?.[1]?.replace(/\s+/g, '-').toUpperCase();
+}
+
+export function extractNatureCode(text: string): string | undefined {
+  const match = text.match(NATURE_CODE_PATTERN);
+  if (!match?.[1]) {
+    return undefined;
+  }
+  return match[1].toUpperCase().replace(/\+PC$/i, '').replace(/\s+/g, '');
 }
 
 function defaultLabel(proofType: ProofType, text: string): string {
@@ -123,12 +143,14 @@ export function parseOcrText(
   const date = extractDate(text);
   const amountCents = extractAmountCents(text);
   const reference = extractReference(text);
+  const natureCode = extractNatureCode(text);
   const label = defaultLabel(proofType, text);
 
   let confidence = 0.35;
   if (date) confidence += 0.2;
   if (amountCents != null) confidence += 0.25;
   if (reference) confidence += 0.1;
+  if (natureCode) confidence += 0.05;
   if (text.length > 20) confidence += 0.05;
 
   return {
@@ -136,6 +158,7 @@ export function parseOcrText(
     amountCents,
     label,
     reference,
+    natureCode,
     confidence: Math.min(0.95, confidence),
   };
 }
@@ -164,7 +187,10 @@ export function fallbackDemoText(proofType: ProofType): string[] {
         '27/12/2025 HONOR.DISPENS.REM (HDR) 0,61 0,61 65 % 0,40',
         'réglé le 02/01/2026 au destinataire PHARMACIE EXEMPLE : 1,78 euro(s)',
         'réf 0010 2601150099999',
-        '15/01/2026 CONSULTATION (CS) 30,00 25,00 70 % 17,50',
+        '15/01/2026 GENERALISTE (G) 30,00 25,00 70 % 16,50',
+        'participation forfaitaire (PFH) -1,00',
+        'réf 0010 2601180088888',
+        '18/01/2026 CONSULTATION (CS) 50,00 30,00 70 % 20,00',
         'réf 0010 2601210023102',
         '07/01/2026 PHARMACIE (PH7) 28,65 28,65 65 % 18,62',
         'franchise à retenir (FRT) -1,00',

@@ -7,6 +7,7 @@ import { InfoCard } from '@/components/InfoCard';
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { formatReferenceMeta } from '@/domain/cpamMatching';
 import { findDuplicateLines } from '@/domain/duplicateProof';
 import { centsToEuroLabel } from '@/domain/resteACharge';
 import { useConfirm } from '@/state/ConfirmDialog';
@@ -127,7 +128,7 @@ export default function PreuvesScreen() {
             key={line.id}
             title={line.label ?? 'Ligne OCR'}
             date={formatDisplayDate(line.date)}
-            meta={`${PROOF_TYPE_LABELS[line.proofType]} · conf. ${Math.round(line.confidence * 100)}%`}
+            meta={`${PROOF_TYPE_LABELS[line.proofType]}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''} · conf. ${Math.round(line.confidence * 100)}%`}
             amount={
               line.amountCents != null
                 ? centsToEuroLabel(line.amountCents)
@@ -174,7 +175,7 @@ export default function PreuvesScreen() {
               key={line.id}
               title={line.label ?? 'Extraction OCR'}
               date={formatDisplayDate(line.date)}
-              meta={`${PROOF_TYPE_LABELS[line.proofType]} · source ${line.ocrSource}`}
+              meta={`${PROOF_TYPE_LABELS[line.proofType]}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''} · source ${line.ocrSource}`}
               amount={
                 line.amountCents != null
                   ? centsToEuroLabel(line.amountCents)
@@ -212,7 +213,7 @@ export default function PreuvesScreen() {
             key={line.id}
             title={line.label ?? 'Preuve classée'}
             date={formatDisplayDate(line.date)}
-            meta={`${PROOF_TYPE_LABELS[line.proofType]}${careLabel(line.careExpenseId) ? ` · ${careLabel(line.careExpenseId)}` : ''}`}
+            meta={`${PROOF_TYPE_LABELS[line.proofType]}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''}${careLabel(line.careExpenseId) ? ` · ${careLabel(line.careExpenseId)}` : ''}`}
             amount={
               line.amountCents != null
                 ? centsToEuroLabel(line.amountCents)

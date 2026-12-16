@@ -58,7 +58,13 @@ function parseImageLines(
         return {
           ...parsed,
           // Résumé d’acte uniquement — pas d’en-tête / PII du document.
-          rawText: [parsed.date, parsed.label, amountLabel, parsed.reference]
+          rawText: [
+            parsed.date,
+            parsed.label,
+            amountLabel,
+            parsed.reference,
+            parsed.natureCode,
+          ]
             .filter(Boolean)
             .join(' · '),
           ocrSource,

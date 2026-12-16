@@ -6,6 +6,7 @@ import {
   isCpamTiersPayantLine,
   stripCpamTiersPayantLines,
 } from '@/ocr/cpamTiersPayant';
+import { lookupNatureCode, normalizeNatureCode } from '@/ocr/cpamNatureCodes';
 import type { ParsedOcrFields } from '@/ocr/parseOcrText';
 
 export { isCpamTiersPayantLine, stripCpamTiersPayantLines };
@@ -14,12 +15,11 @@ export { isCpamTiersPayantLine, stripCpamTiersPayantLines };
  * Parseur dédié aux relevés de remboursement CPAM / ameli.
  * Montant métier = colonne « montant versé » (dernier token monétaire).
  * Ignore PII, en-têtes et lignes « réglé le … ».
+ * Clé de rapprochement = `réf` ; code nature = classification (PH7, G…).
  */
 
-const KNOWN_CODES = ['PH7', 'HD7', 'HDR', 'FRT'] as const;
-type KnownCode = (typeof KNOWN_CODES)[number];
-
-const CODE_ALT = 'PH7|HD7|HDR|FRT|[A-Z0-9]{2,4}';
+const CODE_ALT =
+  'PH[1247N]|PG7|PMR|HD[1247]|HG[1247]|HDR|HDA|HDE|HC|FRT|FRR|PFH|PFR|APC|ADI|CS|G|C|[A-Z0-9]{2,4}(?:\\+PC)?';
 
 const REF_RE = /\br[eé]f\s+(\d{4})\s+(\d{10,})\b/i;
 const COLUMN_HEADER_RE =
@@ -38,17 +38,23 @@ const ACTE_LINE_RE = new RegExp(
   'i',
 );
 
-const FRT_LINE_RE =
-  /^(?:franchise\s+[aà]\s+retenir)\s*(?:\([^)]*\))?\s*\(\s*FRT\s*\)\s*(?:\([^)]*\))?\s*(?<verse>-?\d+[.,]\d{2})\s*$/i;
+const RETENUE_LINE_RE =
+  /^(?:franchise\s+[aà]\s+retenir|participation\s+forfaitaire(?:\s+retenue)?)\s*(?:\([^)]*\))?\s*\(\s*(?<code>FRT|FRR|PFH|PFR)\s*\)\s*(?:\([^)]*\))?\s*(?<verse>-?\d+[.,]\d{2})\s*$/i;
 
 const ACTE_LOOSE_RE = new RegExp(
   `^(?<date>\\d{2}\\/\\d{2}\\/\\d{4})\\s+(?<rest>.+?)\\(\\s*(?<code>${CODE_ALT})\\s*\\)\\s*(?<tail>.*)$`,
   'i',
 );
 
+const CODE_WRAP_RE = new RegExp(
+  `\\(\\s*[\\n\\r]?\\s*(${CODE_ALT})\\s*[\\n\\r]?\\s*\\)`,
+  'gi',
+);
+
 export type CpamParsedRow = ParsedOcrFields & {
   amountCents: number;
   label: string;
+  /** @deprecated Utiliser natureCode — alias pour filtres legacy. */
   code?: string;
 };
 
@@ -75,6 +81,25 @@ function formatRef(prefix: string, number: string): string {
   return `${prefix}-${number}`;
 }
 
+function canonCode(raw: string): string {
+  return normalizeNatureCode(raw) ?? raw.toUpperCase();
+}
+
+function retenueLabel(code: string): string {
+  switch (code) {
+    case 'FRT':
+      return 'franchise à retenir (FRT)';
+    case 'FRR':
+      return 'franchise retenue (FRR)';
+    case 'PFH':
+      return 'participation forfaitaire (PFH)';
+    case 'PFR':
+      return 'participation forfaitaire retenue (PFR)';
+    default:
+      return `retenue (${code})`;
+  }
+}
+
 /** Détecte un relevé CPAM / ameli (en-têtes ou codes d’actes connus). */
 export function looksLikeCpamReleve(text: string): boolean {
   const hay = text.normalize('NFC');
@@ -83,7 +108,7 @@ export function looksLikeCpamReleve(text: string): boolean {
     /montant\s+vers[eé]/i.test(hay);
   const hasRef = REF_RE.test(hay);
   const hasCodes =
-    /\(\s*(?:PH7|HD7|HDR|FRT)\s*\)/i.test(hay) ||
+    /\(\s*(?:PH[1247N]|HD[1247]|HDR|FRT|PFH|G|CS)\s*\)/i.test(hay) ||
     /franchise\s+[aà]\s+retenir/i.test(hay);
   return (hasColumns && hasRef) || (hasRef && hasCodes) || (hasColumns && hasCodes);
 }
@@ -98,10 +123,7 @@ export function normalizeCpamText(text: string): string {
     .replace(/\u2019/g, "'");
 
   // Coller "(" / code / ")" éventuellement séparés par espaces ou retours ligne.
-  out = out.replace(
-    /\(\s*[\n\r]?\s*(PH7|HD7|HDR|FRT|[A-Z0-9]{2,4})\s*[\n\r]?\s*\)/gi,
-    (_m, code: string) => `(${code.toUpperCase()})`,
-  );
+  out = out.replace(CODE_WRAP_RE, (_m, code: string) => `(${canonCode(code)})`);
 
   // Exposants / notes OCR collés après FRT : (FRT)(1) → (FRT)
   out = out.replace(/\(FRT\)\s*\([^)]{0,4}\)/gi, '(FRT)');
@@ -121,8 +143,11 @@ function cleanNatureLabel(nature: string, code: string): string {
     .replace(/[.\s]+$/g, (s) => (s.includes('.') ? '.' : ''))
     .trim();
   const upperCode = code.toUpperCase();
-  if (/franchise/i.test(trimmed) || upperCode === 'FRT') {
-    return 'franchise à retenir (FRT)';
+  if (/franchise/i.test(trimmed) || upperCode === 'FRT' || upperCode === 'FRR') {
+    return retenueLabel(upperCode);
+  }
+  if (/participation\s+forfaitaire/i.test(trimmed) || upperCode === 'PFH' || upperCode === 'PFR') {
+    return retenueLabel(upperCode);
   }
   const base = trimmed || upperCode;
   if (new RegExp(`\\(\\s*${upperCode}\\s*\\)`, 'i').test(base)) {
@@ -141,7 +166,11 @@ function isSkippableMetaLine(line: string): boolean {
   if (BENEF_RE.test(line)) return true;
   if (PERIOD_RE.test(line)) return true;
   if (REGIME_RE.test(line) && !DATE_FR_RE.test(line)) return true;
-  if (ADDRESS_RE.test(line) && !DATE_FR_RE.test(line) && !/\(PH7|HD7|HDR|FRT\)/i.test(line)) {
+  if (
+    ADDRESS_RE.test(line) &&
+    !DATE_FR_RE.test(line) &&
+    !/\([A-Z0-9+]{1,6}\)/i.test(line)
+  ) {
     return true;
   }
   if (/assurance\s+maladie|pour\s+information|t[eé]l[eé]transmis/i.test(line)) {
@@ -161,6 +190,18 @@ function extractAmounts(text: string): number[] {
   return cents;
 }
 
+function rowWithCode(
+  base: Omit<CpamParsedRow, 'code' | 'natureCode'> & {
+    natureCode: string;
+  },
+): CpamParsedRow {
+  return {
+    ...base,
+    code: base.natureCode,
+    natureCode: base.natureCode,
+  };
+}
+
 function parseActeLoose(
   line: string,
   currentRef: string | undefined,
@@ -174,22 +215,22 @@ function parseActeLoose(
     match.groups.date.slice(3, 5),
     match.groups.date.slice(6, 10),
   );
-  const code = match.groups.code.toUpperCase();
-  const label = cleanNatureLabel(match.groups.rest ?? '', code);
+  const natureCode = canonCode(match.groups.code);
+  const label = cleanNatureLabel(match.groups.rest ?? '', natureCode);
   const amounts = extractAmounts(match.groups.tail ?? '');
-  // Heuristique §5.4 : dernier montant = versé.
+  // Heuristique : dernier montant = versé.
   const paidOut = amounts.length > 0 ? amounts[amounts.length - 1] : undefined;
   if (paidOut == null || !date) {
     return null;
   }
-  return {
+  return rowWithCode({
     date,
     label,
     amountCents: paidOut,
     reference: currentRef,
-    code,
+    natureCode,
     confidence: amounts.length >= 3 ? 0.9 : 0.75,
-  };
+  });
 }
 
 function parseLine(
@@ -197,20 +238,21 @@ function parseLine(
   currentRef: string | undefined,
   lastActeDate: string | undefined,
 ): CpamParsedRow | null {
-  const frt = line.match(FRT_LINE_RE);
-  if (frt?.groups?.verse) {
-    const paidOut = parseEuroToCents(frt.groups.verse);
+  const retenue = line.match(RETENUE_LINE_RE);
+  if (retenue?.groups?.verse) {
+    const paidOut = parseEuroToCents(retenue.groups.verse);
+    const natureCode = canonCode(retenue.groups.code ?? 'FRT');
     if (paidOut == null) {
       return null;
     }
-    return {
+    return rowWithCode({
       date: lastActeDate,
-      label: 'franchise à retenir (FRT)',
+      label: retenueLabel(natureCode),
       amountCents: paidOut,
       reference: currentRef,
-      code: 'FRT',
+      natureCode,
       confidence: lastActeDate ? 0.92 : 0.7,
-    };
+    });
   }
 
   const acte = line.match(ACTE_LINE_RE);
@@ -220,27 +262,30 @@ function parseLine(
       acte.groups.date.slice(3, 5),
       acte.groups.date.slice(6, 10),
     );
-    const code = acte.groups.code.toUpperCase();
+    const natureCode = canonCode(acte.groups.code);
     const paidOut = parseEuroToCents(acte.groups.verse);
     if (!date || paidOut == null) {
       return null;
     }
-    return {
+    return rowWithCode({
       date,
-      label: cleanNatureLabel(acte.groups.label, code),
+      label: cleanNatureLabel(acte.groups.label, natureCode),
       amountCents: paidOut,
       reference: currentRef,
-      code,
+      natureCode,
       confidence: 0.95,
-    };
+    });
   }
 
   if (DATE_FR_RE.test(line) && /\(/i.test(line)) {
     return parseActeLoose(line, currentRef);
   }
 
-  // FRT sans regex stricte : « franchise … (FRT) … -1,00 »
-  if (/franchise/i.test(line) && /\(\s*FRT\s*\)/i.test(line)) {
+  // Retenue sans regex stricte
+  if (
+    (/franchise/i.test(line) && /\(\s*FRT\s*\)/i.test(line)) ||
+    (/participation\s+forfaitaire/i.test(line) && /\(\s*PFH\s*\)/i.test(line))
+  ) {
     const amounts = extractAmounts(line);
     const paidOut =
       amounts.find((c) => c < 0) ??
@@ -248,14 +293,15 @@ function parseLine(
     if (paidOut == null) {
       return null;
     }
-    return {
+    const natureCode = /\(\s*PFH\s*\)/i.test(line) ? 'PFH' : 'FRT';
+    return rowWithCode({
       date: lastActeDate,
-      label: 'franchise à retenir (FRT)',
+      label: retenueLabel(natureCode),
       amountCents: paidOut,
       reference: currentRef,
-      code: 'FRT',
+      natureCode,
       confidence: 0.8,
-    };
+    });
   }
 
   return null;
@@ -263,8 +309,8 @@ function parseLine(
 
 /**
  * Scanne le texte d’un relevé CPAM et renvoie une ligne SRS par acte
- * (label propre + montant versé signé). Les règlements tiers payant sont ignorés.
- * Si `careCategory` est fourni : Pharmacie = PH7/HD7/HDR/FRT ; Consultation = le reste.
+ * (label propre + montant versé signé + réf + code nature).
+ * Les règlements tiers payant sont ignorés.
  */
 export function parseCpamReleveText(
   text: string,
@@ -286,12 +332,16 @@ export function parseCpamReleveText(
 
   // Fusionne wraps OCR du type "HONOR. DISPENS. (" + "HD7 ) 1,02 …"
   const lines: string[] = [];
+  const codeContinueRe = new RegExp(
+    `^\\s*(?:${CODE_ALT})\\s*\\)`,
+    'i',
+  );
   for (const line of rawLines) {
     const prev = lines[lines.length - 1];
     if (
       prev &&
       /\(\s*$/.test(prev) &&
-      /^\s*(?:PH7|HD7|HDR|FRT|[A-Z0-9]{2,4})\s*\)/i.test(line)
+      codeContinueRe.test(line)
     ) {
       lines[lines.length - 1] = `${prev}${line}`.replace(/\s+/g, ' ');
       continue;
@@ -301,7 +351,7 @@ export function parseCpamReleveText(
       !DATE_FR_RE.test(line) &&
       !REF_RE.test(line) &&
       !isCpamTiersPayantLine(line) &&
-      /^\s*(?:PH7|HD7|HDR|FRT)\s*\)/i.test(line)
+      codeContinueRe.test(line)
     ) {
       lines[lines.length - 1] = `${prev} ${line}`.replace(/\s+/g, ' ');
       continue;
@@ -340,7 +390,13 @@ export function parseCpamReleveText(
     if (!parsed) {
       continue;
     }
-    if (parsed.code !== 'FRT' && parsed.date) {
+    if (
+      parsed.natureCode !== 'FRT' &&
+      parsed.natureCode !== 'FRR' &&
+      parsed.natureCode !== 'PFH' &&
+      parsed.natureCode !== 'PFR' &&
+      parsed.date
+    ) {
       lastActeDate = parsed.date;
     }
     rows.push(parsed);
@@ -352,17 +408,18 @@ export function parseCpamReleveText(
   return filterRowsByCareCategory(rows, careCategory);
 }
 
-/** Mapping pratique vers ParsedOcrFields (sans exposer code en stockage). */
+/** Mapping vers ParsedOcrFields — conserve réf + code nature pour le rapprochement. */
 export function cpamRowsToOcrFields(rows: CpamParsedRow[]): ParsedOcrFields[] {
   return rows.map((row) => ({
     date: row.date,
     amountCents: row.amountCents,
     label: row.label,
     reference: row.reference,
+    natureCode: row.natureCode ?? row.code,
     confidence: row.confidence,
   }));
 }
 
-export function isKnownCpamCode(code: string): code is KnownCode {
-  return (KNOWN_CODES as readonly string[]).includes(code.toUpperCase());
+export function isKnownCpamCode(code: string): boolean {
+  return Boolean(lookupNatureCode(code));
 }

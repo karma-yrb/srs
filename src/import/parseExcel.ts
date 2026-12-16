@@ -7,6 +7,7 @@ import { isCpamTiersPayantLine } from '@/ocr/cpamTiersPayant';
 import {
   extractAmountCents,
   extractDate,
+  extractNatureCode,
   extractReference,
   parseOcrText,
 } from '@/ocr/parseOcrText';
@@ -17,6 +18,7 @@ export type ExcelParsedRow = {
   amountCents?: number;
   label?: string;
   reference?: string;
+  natureCode?: string;
   /** Texte nominatif éventuel (colonne bénéficiaire) — utilisé pour filtrer, non persisté. */
   beneficiaryText?: string;
   confidence: number;
@@ -49,6 +51,14 @@ const LABEL_HEADERS = [
   'désignation',
 ];
 const REF_HEADERS = ['reference', 'référence', 'ref', 'réf', 'numero', 'numéro'];
+const CODE_HEADERS = [
+  'code',
+  'nature',
+  'naturecode',
+  'codenature',
+  'acte',
+  'codeacte',
+];
 const BENEFICIARY_HEADERS = [
   'beneficiaire',
   'beneficiary',
@@ -174,6 +184,7 @@ export function parseExcelBuffer(
   const amountCol = findColumnIndex(normalizedHeaders, AMOUNT_HEADERS);
   const labelCol = findColumnIndex(normalizedHeaders, LABEL_HEADERS);
   const refCol = findColumnIndex(normalizedHeaders, REF_HEADERS);
+  const codeCol = findColumnIndex(normalizedHeaders, CODE_HEADERS);
   const beneficiaryCol = findColumnIndex(
     normalizedHeaders,
     BENEFICIARY_HEADERS,
@@ -183,6 +194,7 @@ export function parseExcelBuffer(
     amountCol != null ||
     labelCol != null ||
     refCol != null ||
+    codeCol != null ||
     beneficiaryCol != null;
 
   const dataRows = hasHeaders ? rows.slice(1) : rows;
@@ -205,6 +217,7 @@ export function parseExcelBuffer(
       const amountRaw = amountCol != null ? cells[amountCol] ?? '' : '';
       const labelRaw = labelCol != null ? cells[labelCol] ?? '' : '';
       const refRaw = refCol != null ? cells[refCol] ?? '' : '';
+      const codeRaw = codeCol != null ? cells[codeCol] ?? '' : '';
       const beneficiaryRaw =
         beneficiaryCol != null ? cells[beneficiaryCol] ?? '' : '';
       const date = dateFromCell(dateRaw);
@@ -213,6 +226,10 @@ export function parseExcelBuffer(
       const label =
         labelRaw.trim() ||
         parseOcrText(cells.filter(Boolean), proofType).label;
+      const natureCode =
+        (codeRaw ? extractNatureCode(`(${codeRaw})`) ?? codeRaw.trim().toUpperCase() : undefined) ||
+        extractNatureCode(labelRaw) ||
+        extractNatureCode(rowText);
       const beneficiaryText = beneficiaryRaw.trim() || undefined;
 
       if (date == null && amountCents == null && !labelRaw) {
@@ -223,12 +240,14 @@ export function parseExcelBuffer(
       if (date) confidence += 0.2;
       if (amountCents != null) confidence += 0.25;
       if (label) confidence += 0.05;
+      if (reference) confidence += 0.05;
 
       results.push({
         date,
         amountCents,
         label,
         reference,
+        natureCode: natureCode || undefined,
         beneficiaryText,
         confidence: Math.min(0.95, confidence),
         rawText: cells.filter(Boolean).join(' | '),
@@ -251,6 +270,7 @@ export function parseExcelBuffer(
       amountCents: parsed.amountCents,
       label: parsed.label,
       reference: parsed.reference,
+      natureCode: parsed.natureCode,
       confidence: Math.max(0.4, parsed.confidence),
       rawText: joined.join('\n'),
       ocrSource: 'excel',

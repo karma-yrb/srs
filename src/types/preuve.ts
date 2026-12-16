@@ -31,8 +31,13 @@ export type ExtractedLine = {
   date?: string;
   amountCents?: number;
   label?: string;
-  /** Référence opérationnelle (AM/MUT…) — pas de donnée nominative. */
+  /** Référence opérationnelle (réf CPAM liquidation, AM/MUT…) — pas de donnée nominative. */
   reference?: string;
+  /**
+   * Code nature CPAM (PH7, HD7, CS, FRT…) — classification de ligne.
+   * La clé de rapprochement reste `reference` (même réf = même opération).
+   */
+  natureCode?: string;
   /** Profil bénéficiaire actif au moment de l’import / création. */
   beneficiaryId?: EntityId;
   /** Texte brut temporaire, purgé à la validation. */

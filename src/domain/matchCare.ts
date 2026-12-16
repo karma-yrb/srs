@@ -1,5 +1,9 @@
+import {
+  matchingKeyFromReference,
+  scoreCareAgainstCpamLine,
+} from '@/domain/cpamMatching';
 import type { ExtractedLine } from '@/types/preuve';
-import type { CareExpense } from '@/types/remboursement';
+import type { CareExpense, CpamReimbursement } from '@/types/remboursement';
 
 function daysBetween(a: string, b: string): number | null {
   const da = Date.parse(a);
@@ -11,26 +15,33 @@ function daysBetween(a: string, b: string): number | null {
 }
 
 /**
- * Suggestions de rattachement MVP : montant exact puis date proche.
- * Le choix final reste manuel.
+ * Suggestions de rattachement : réf CPAM (liquidation) en priorité,
+ * puis montant / date / intitulé. Le choix final reste manuel.
  */
 export function suggestCareMatches(
   line: ExtractedLine,
   cares: CareExpense[],
+  cpamReimbursements: CpamReimbursement[] = [],
 ): CareExpense[] {
   const scoped = line.beneficiaryId
     ? cares.filter((care) => care.beneficiaryId === line.beneficiaryId)
     : cares;
 
   const scored = scoped.map((care) => {
-    let score = 0;
+    const cpamForCare = cpamReimbursements.find(
+      (item) => item.careExpenseId === care.id,
+    );
+    let score = scoreCareAgainstCpamLine(line, care, cpamForCare);
+
+    // Filet générique (hors scores CPAM déjà comptés).
     if (
+      score === 0 &&
       line.amountCents != null &&
       care.amountPaidCents === line.amountCents
     ) {
       score += 3;
     }
-    if (line.date) {
+    if (line.date && score < 3) {
       const gap = daysBetween(line.date, care.careDate);
       if (gap != null && gap <= 7) {
         score += 2;
@@ -44,6 +55,12 @@ export function suggestCareMatches(
     ) {
       score += 1;
     }
+
+    const lineKey = matchingKeyFromReference(line.reference);
+    if (lineKey && care.notes?.includes(lineKey)) {
+      score = Math.max(score, 6);
+    }
+
     return { care, score };
   });
 

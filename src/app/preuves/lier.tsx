@@ -4,6 +4,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import {
+  findSiblingLinesByReference,
+  formatReferenceMeta,
+  groupLinesByReference,
+} from '@/domain/cpamMatching';
 import { careStatusLabel } from '@/domain/careStatus';
 import { suggestCareMatches } from '@/domain/matchCare';
 import { centsToEuroLabel } from '@/domain/resteACharge';
@@ -38,6 +43,7 @@ export default function LierPreuveScreen() {
   const {
     lines,
     activeCareExpenses,
+    cpamReimbursements,
     linkLineToCare,
     createCareFromLine,
   } = useProofStore();
@@ -48,9 +54,28 @@ export default function LierPreuveScreen() {
   );
 
   const suggestions = useMemo(
-    () => (line ? suggestCareMatches(line, activeCareExpenses) : []),
-    [activeCareExpenses, line],
+    () =>
+      line
+        ? suggestCareMatches(line, activeCareExpenses, cpamReimbursements)
+        : [],
+    [activeCareExpenses, cpamReimbursements, line],
   );
+
+  const siblings = useMemo(
+    () => (line ? findSiblingLinesByReference(line, lines) : []),
+    [line, lines],
+  );
+
+  const refGroup = useMemo(() => {
+    if (!line?.reference) {
+      return null;
+    }
+    return (
+      groupLinesByReference([line, ...siblings]).find(
+        (group) => group.matchingKey === line.reference || group.lines.some((l) => l.id === line.id),
+      ) ?? null
+    );
+  }, [line, siblings]);
 
   const progress = useMemo(
     () => (line ? batchValidationProgress(lines, line) : null),
@@ -107,7 +132,26 @@ export default function LierPreuveScreen() {
             ? ` · ${centsToEuroLabel(line.amountCents)}`
             : ''}
         </Text>
+        {formatReferenceMeta(line.reference, line.natureCode) ? (
+          <Text style={styles.summaryMeta}>
+            {formatReferenceMeta(line.reference, line.natureCode)}
+          </Text>
+        ) : null}
       </View>
+
+      {refGroup && siblings.length > 0 ? (
+        <NoticeBanner
+          tone="info"
+          title={
+            refGroup.kind === 'pharmacie'
+              ? `Même opération pharmacie (${siblings.length + 1} lignes)`
+              : refGroup.kind === 'consultation'
+                ? `Même opération consultation (${siblings.length + 1} lignes)`
+                : `Même réf CPAM (${siblings.length + 1} lignes)`
+          }
+          message={`${refGroup.summaryLabel}. Codes : ${refGroup.natureCodes.join(', ') || '—'}. Versé net ${centsToEuroLabel(refGroup.totalVersedCents)}. Liez idéalement toutes ces lignes au même soin.`}
+        />
+      ) : null}
 
       <Text style={styles.section}>Suggestions</Text>
       {suggestions.length === 0 ? (
@@ -125,7 +169,8 @@ export default function LierPreuveScreen() {
             <View style={styles.careMain}>
               <Text style={styles.careTitle}>{care.label}</Text>
               <Text style={styles.careMeta}>
-                {formatDisplayDate(care.careDate)} ·{' '}
+                {formatDisplayDate(care.careDate)}
+                {care.practitioner ? ` · ${care.practitioner}` : ''} ·{' '}
                 {careStatusLabel(care.status)}
               </Text>
             </View>
@@ -146,7 +191,8 @@ export default function LierPreuveScreen() {
           <View style={styles.careMain}>
             <Text style={styles.careTitle}>{care.label}</Text>
             <Text style={styles.careMeta}>
-              {formatDisplayDate(care.careDate)} ·{' '}
+              {formatDisplayDate(care.careDate)}
+              {care.practitioner ? ` · ${care.practitioner}` : ''} ·{' '}
               {careStatusLabel(care.status)}
             </Text>
           </View>

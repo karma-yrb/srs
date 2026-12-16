@@ -97,6 +97,7 @@ type DraftLineInput = {
   amountCents?: number;
   label?: string;
   reference?: string;
+  natureCode?: string;
   beneficiaryId?: string;
   /** Conservé seulement jusqu’à validation humaine. */
   rawText?: string;
@@ -151,6 +152,7 @@ export type LineEditablePatch = Partial<
     | 'amountCents'
     | 'label'
     | 'reference'
+    | 'natureCode'
     | 'beneficiaryId'
     | 'careExpenseId'
     | 'validationStatus'
@@ -496,6 +498,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         amountCents: draft.amountCents,
         label: draft.label,
         reference: draft.reference,
+        natureCode: draft.natureCode,
         beneficiaryId: draft.beneficiaryId,
         rawText: draft.rawText,
         confidence: draft.confidence,
@@ -572,6 +575,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
           amountCents: line.amountCents,
           label: line.label,
           reference: line.reference,
+          natureCode: line.natureCode,
           beneficiaryId: line.beneficiaryId,
           confidence: line.confidence,
           careExpenseId: line.careExpenseId,
@@ -596,7 +600,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
           )
             ? patch?.careExpenseId
             : merged.careExpenseId;
-          // Minimisation : date / montant / intitulé + type / lien / id bénéficiaire.
+          // Minimisation : date / montant / intitulé + réf / code nature + type / lien / id bénéficiaire.
           const minimized: ExtractedLine = {
             id: merged.id,
             batchId: merged.batchId,
@@ -605,6 +609,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
             amountCents: merged.amountCents,
             label: merged.label,
             reference: merged.reference,
+            natureCode: merged.natureCode,
             beneficiaryId: merged.beneficiaryId,
             confidence: merged.confidence,
             careExpenseId,
@@ -822,7 +827,9 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         careDate: line?.date ?? new Date().toISOString().slice(0, 10),
         amountPaidCents: line?.amountCents ?? 0,
         status: 'paye' as CareStatus,
-        notes: line?.reference ? `Réf ${line.reference}` : undefined,
+        notes: line?.reference
+          ? `Réf ${line.reference}${line.natureCode ? ` · ${line.natureCode}` : ''}`
+          : undefined,
       };
       setCareExpenses((prev) => [care, ...prev]);
       setLines((prev) =>

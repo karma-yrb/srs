@@ -1,7 +1,9 @@
 /**
  * Catégorie manuelle choisie avant import : Consultation vs Pharmacie.
- * Codes CPAM pharmacie (relevé ameli) : PH7, HD7, HDR, FRT.
+ * Codes CPAM pharmacie : famille PH, HD, HG, HDR, FRT… (table `cpamNatureCodes`).
  */
+
+import { isPharmacyNatureCode } from '@/ocr/cpamNatureCodes';
 
 export type CareImportCategory = 'consultation' | 'pharmacie';
 
@@ -13,27 +15,32 @@ export const CARE_IMPORT_OPTIONS: {
   { value: 'pharmacie', label: 'Pharmacie' },
 ];
 
-export const PHARMACY_CPAM_CODES = ['PH7', 'HD7', 'HDR', 'FRT'] as const;
+/** @deprecated Préférer isPharmacyNatureCode — conservé pour messages UI. */
+export const PHARMACY_CPAM_CODES = [
+  'PH7',
+  'HD7',
+  'HDR',
+  'FRT',
+  'PH1',
+  'PH2',
+  'PH4',
+] as const;
 
 const PHARMACY_CODE_IN_TEXT_RE =
-  /\(\s*(?:PH7|HD7|HDR|FRT)\s*\)|franchise\s+[aà]\s+retenir|\bPHARMACIE\b|\bHONOR\.?\s*DISPENS/i;
+  /\(\s*(?:PH[1247N]|PG7|PMR|HD[1247]|HG[1247]|HDR|HDA|HDE|HC|FRT|FRR)\s*\)|\bPH[1247N]\+PC\b|franchise\s+[aà]\s+retenir|\bPHARMACIE\b|\bHONOR\.?\s*DISPENS/i;
 
 export function isPharmacyCpamCode(code: string | undefined | null): boolean {
-  if (!code) {
-    return false;
-  }
-  return (PHARMACY_CPAM_CODES as readonly string[]).includes(
-    code.trim().toUpperCase(),
-  );
+  return isPharmacyNatureCode(code);
 }
 
 /** Détecte une ligne pharmacie via code CPAM ou intitulé / texte. */
 export function rowLooksLikePharmacy(row: {
   code?: string | null;
+  natureCode?: string | null;
   label?: string | null;
   rawText?: string | null;
 }): boolean {
-  if (isPharmacyCpamCode(row.code)) {
+  if (isPharmacyNatureCode(row.natureCode ?? row.code)) {
     return true;
   }
   const hay = `${row.label ?? ''} ${row.rawText ?? ''}`;
@@ -45,11 +52,12 @@ export function careCategoryLabel(category: CareImportCategory): string {
 }
 
 /**
- * Garde les lignes pharmacie (PH7/HD7/HDR/FRT) ou les autres (consultations / actes hors pharmacie).
+ * Garde les lignes pharmacie ou les autres (consultations / actes hors pharmacie).
  */
 export function filterRowsByCareCategory<
   T extends {
     code?: string | null;
+    natureCode?: string | null;
     label?: string | null;
     rawText?: string | null;
   },

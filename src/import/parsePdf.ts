@@ -23,6 +23,7 @@ export type PdfParsedRow = {
   amountCents?: number;
   label?: string;
   reference?: string;
+  natureCode?: string;
   confidence: number;
   rawText: string;
   ocrSource: LineExtractionSource;
@@ -197,8 +198,9 @@ export async function parsePdfBuffer(
         amountCents: parsed.amountCents,
         label: parsed.label,
         reference: parsed.reference,
+        natureCode: parsed.natureCode,
         confidence: Math.max(0.55, parsed.confidence),
-        rawText: [parsed.date, parsed.label, parsed.reference]
+        rawText: [parsed.date, parsed.label, parsed.reference, parsed.natureCode]
           .filter(Boolean)
           .join(' · '),
         ocrSource: 'pdf' as const,
@@ -241,6 +243,7 @@ export async function parsePdfBuffer(
       amountCents: parsed.amountCents,
       label: parsed.label,
       reference: parsed.reference,
+      natureCode: parsed.natureCode,
       confidence: Math.max(0.4, parsed.confidence),
       rawText: cleaned,
       ocrSource: 'pdf',
