@@ -8,6 +8,14 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `src/version.ts`.
 
+## [0.13.3] — 2026-12-16
+
+réutiliser careAmountDisplay sur Synthèse, Soins et listes d’édition.
+
+### UI
+
+- réutiliser careAmountDisplay sur Synthèse, Soins et listes d’édition
+
 ## [0.13.2] — 2026-12-16
 
 clarifier montants 0 € et resserrer suggestions paiement→soin.
@@ -261,3 +269,4 @@ déploiement GitHub Pages.
 [0.13.0]: https://github.com/karma-yrb/srs/releases/tag/v0.13.0
 [0.13.1]: https://github.com/karma-yrb/srs/releases/tag/v0.13.1
 [0.13.2]: https://github.com/karma-yrb/srs/releases/tag/v0.13.2
+[0.13.3]: https://github.com/karma-yrb/srs/releases/tag/v0.13.3
