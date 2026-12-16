@@ -1,4 +1,5 @@
 import type { CareBeneficiary } from '@/types/remboursement';
+import { normalizeSearchText } from '@/utils/text';
 
 /** Affichage « Prénom Nom ». */
 export function beneficiaryDisplayName(beneficiary: CareBeneficiary): string {
@@ -7,11 +8,7 @@ export function beneficiaryDisplayName(beneficiary: CareBeneficiary): string {
 
 /** Normalise un fragment de nom pour comparaison (accents / casse / ponctuation). */
 export function normalizeNamePart(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '');
+  return normalizeSearchText(value, 'compact');
 }
 
 /**

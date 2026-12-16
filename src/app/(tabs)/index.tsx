@@ -8,7 +8,7 @@ import { ListToolbar } from '@/components/ListToolbar';
 import { Screen } from '@/components/Screen';
 import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import { careStatusLabel } from '@/domain/careStatus';
-import { centsToEuroLabel } from '@/domain/resteACharge';
+import { centsToEuroLabel } from '@/utils/money';
 import { useListSelection } from '@/hooks/useListSelection';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';

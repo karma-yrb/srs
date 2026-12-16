@@ -22,3 +22,16 @@ export function centsToInput(cents: number | undefined): string {
   }
   return (cents / 100).toFixed(2);
 }
+
+/** Affichage monnaie FR (ex. « 16,70 € »). */
+export function centsToEuroLabel(cents: number): string {
+  return new Intl.NumberFormat('fr-FR', {
+    style: 'currency',
+    currency: 'EUR',
+  }).format(cents / 100);
+}
+
+/** Libellé compact pour rawText OCR (virgule FR, suffixe €). */
+export function centsToPlainEuro(cents: number): string {
+  return `${(cents / 100).toFixed(2).replace('.', ',')} €`;
+}

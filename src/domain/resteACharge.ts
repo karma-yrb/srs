@@ -6,12 +6,8 @@ import type {
   MutualReimbursement,
 } from '@/types/remboursement';
 
-export function centsToEuroLabel(cents: number): string {
-  return new Intl.NumberFormat('fr-FR', {
-    style: 'currency',
-    currency: 'EUR',
-  }).format(cents / 100);
-}
+/** @deprecated Importer depuis `@/utils/money`. */
+export { centsToEuroLabel } from '@/utils/money';
 
 /**
  * Reste à charge = montant payé - parts CPAM/mutuelle déjà reçues ou attendues.

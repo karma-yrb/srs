@@ -9,15 +9,7 @@ import {
 import { labelProximity } from '@/domain/careLabelMatch';
 import type { ExtractedLine } from '@/types/preuve';
 import type { CareExpense, CpamReimbursement } from '@/types/remboursement';
-
-function daysBetween(a: string, b: string): number | null {
-  const da = Date.parse(a);
-  const db = Date.parse(b);
-  if (Number.isNaN(da) || Number.isNaN(db)) {
-    return null;
-  }
-  return Math.abs(da - db) / (1000 * 60 * 60 * 24);
-}
+import { daysBetweenIso } from '@/utils/date';
 
 export type CareMatchSuggestion = {
   care: CareExpense;
@@ -95,7 +87,7 @@ export function suggestCareMatchesDetailed(
     }
 
     if (line.date && score < 4) {
-      const gap = daysBetween(line.date, care.careDate);
+      const gap = daysBetweenIso(line.date, care.careDate);
       const alreadyDated = reasons.some(
         (r) => r.startsWith('date') || r.includes('même date'),
       );

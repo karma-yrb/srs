@@ -2,7 +2,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { EntityActions } from '@/components/EntityActions';
 import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import { careStatusLabel } from '@/domain/careStatus';
-import { centsToEuroLabel } from '@/domain/resteACharge';
+import { centsToEuroLabel } from '@/utils/money';
 import { colors } from '@/theme/colors';
 import type { CareReconciliation } from '@/types/remboursement';
 import { formatDisplayDate } from '@/utils/date';

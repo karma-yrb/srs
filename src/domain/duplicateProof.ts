@@ -1,6 +1,7 @@
-import { centsToEuroLabel } from '@/domain/resteACharge';
 import type { ExtractedLine } from '@/types/preuve';
 import { formatDisplayDate, toStorageDate } from '@/utils/date';
+import { centsToEuroLabel } from '@/utils/money';
+import { normalizeSearchText } from '@/utils/text';
 
 export type ProofIdentityFields = {
   date?: string;
@@ -19,16 +20,7 @@ export const normalizeProofDate = toStorageDate;
  * Ex. « Cons. Générale !! » ≈ « cons generale ».
  */
 export function normalizeProofLabel(value: string | undefined): string {
-  if (!value) {
-    return '';
-  }
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-    .replace(/\s+/g, ' ');
+  return normalizeSearchText(value, 'spaces');
 }
 
 /** Clé stable date + montant + intitulé + réf + bénéficiaire (vide si champs incomplets). */

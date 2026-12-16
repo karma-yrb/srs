@@ -1,4 +1,4 @@
-import { centsToEuroLabel } from '@/domain/resteACharge';
+import { centsToEuroLabel } from '@/utils/money';
 import type {
   CareExpense,
   CpamReimbursement,

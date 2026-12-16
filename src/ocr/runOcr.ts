@@ -12,6 +12,7 @@ import {
   parseOcrText,
   type ParsedOcrFields,
 } from '@/ocr/parseOcrText';
+import { centsToPlainEuro } from '@/utils/money';
 
 export type OcrRunResult = ParsedOcrFields & {
   /** Texte brut temporaire — purgé à la validation. */
@@ -53,7 +54,7 @@ function parseImageLines(
       return cpamRowsToOcrFields(cpamRows).map((parsed) => {
         const amountLabel =
           parsed.amountCents != null
-            ? `${(parsed.amountCents / 100).toFixed(2).replace('.', ',')} €`
+            ? centsToPlainEuro(parsed.amountCents)
             : undefined;
         return {
           ...parsed,

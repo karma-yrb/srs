@@ -55,3 +55,22 @@ export function toStorageDate(value: string | undefined): string {
   }
   return trimmed.toLowerCase();
 }
+
+/**
+ * Écart absolu en jours entre deux dates parseables (ISO ou Date.parse).
+ * `null` si l’une des valeurs est absente ou invalide.
+ */
+export function daysBetweenIso(
+  a?: string | null,
+  b?: string | null,
+): number | null {
+  if (!a || !b) {
+    return null;
+  }
+  const da = Date.parse(a);
+  const db = Date.parse(b);
+  if (Number.isNaN(da) || Number.isNaN(db)) {
+    return null;
+  }
+  return Math.abs(da - db) / (1000 * 60 * 60 * 24);
+}

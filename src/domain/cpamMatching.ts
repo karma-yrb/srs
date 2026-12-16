@@ -11,6 +11,7 @@ import {
 } from '@/domain/cpamNatureCodes';
 import type { ExtractedLine } from '@/types/preuve';
 import type { CareExpense, CpamReimbursement } from '@/types/remboursement';
+import { daysBetweenIso } from '@/utils/date';
 
 export type CpamOperationKind = 'pharmacie' | 'consultation' | 'autre';
 
@@ -193,18 +194,6 @@ export function findSiblingLinesByReference(
       item.id !== line.id &&
       matchingKeyFromReference(item.reference) === key,
   );
-}
-
-function daysBetweenIso(a?: string, b?: string): number | null {
-  if (!a || !b) {
-    return null;
-  }
-  const da = Date.parse(a);
-  const db = Date.parse(b);
-  if (Number.isNaN(da) || Number.isNaN(db)) {
-    return null;
-  }
-  return Math.abs(da - db) / (1000 * 60 * 60 * 24);
 }
 
 export type FuzzyAmountBand = 'exact' | 'tight' | 'close' | 'loose' | 'none';

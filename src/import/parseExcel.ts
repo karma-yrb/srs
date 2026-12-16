@@ -12,6 +12,7 @@ import {
   parseOcrText,
 } from '@/ocr/parseOcrText';
 import type { LineExtractionSource, ProofType } from '@/types/preuve';
+import { normalizeSearchText } from '@/utils/text';
 
 export type ExcelParsedRow = {
   date?: string;
@@ -70,11 +71,7 @@ const BENEFICIARY_HEADERS = [
 ];
 
 function normalizeHeader(value: unknown): string {
-  return String(value ?? '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '');
+  return normalizeSearchText(String(value ?? ''), 'compact');
 }
 
 function cellToString(value: unknown): string {

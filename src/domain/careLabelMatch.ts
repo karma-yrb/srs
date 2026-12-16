@@ -3,6 +3,8 @@
  * Évite les faux positifs du type « Consultation » seul (ORL ↔ généraliste).
  */
 
+import { normalizeSearchText } from '@/utils/text';
+
 const STOPWORDS = new Set([
   'consultation',
   'consult',
@@ -42,13 +44,7 @@ const SPECIALTY_PATTERNS: { id: string; re: RegExp }[] = [
 export type LabelProximity = 'strong' | 'weak' | 'none' | 'conflict';
 
 function normalize(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return normalizeSearchText(text, 'spaces');
 }
 
 export function specialtyIdsFromLabel(label: string): string[] {

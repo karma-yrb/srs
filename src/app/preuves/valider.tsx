@@ -10,7 +10,6 @@ import {
   describeDuplicateMatch,
   findDuplicateLines,
 } from '@/domain/duplicateProof';
-import { centsToEuroLabel } from '@/domain/resteACharge';
 import {
   batchValidationProgress,
   nextPendingValidationInBatch,
@@ -25,7 +24,11 @@ import {
   toInputDate,
   toStorageDate,
 } from '@/utils/date';
-import { centsToInput, euroInputToCents } from '@/utils/money';
+import {
+  centsToEuroLabel,
+  centsToInput,
+  euroInputToCents,
+} from '@/utils/money';
 
 /** Après une ligne du lot : enchaîne la suivante à valider, sinon retour Preuves. */
 function continueBatchOrPreuves(

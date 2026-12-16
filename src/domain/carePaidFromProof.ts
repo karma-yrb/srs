@@ -1,6 +1,7 @@
-import { advanceCareStatus, statusFromProofType } from './careStatus';
-import type { ExtractedLine } from '../types/preuve';
-import type { CareExpense, CareStatus } from '../types/remboursement';
+import { advanceCareStatus, statusFromProofType } from '@/domain/careStatus';
+import type { ExtractedLine } from '@/types/preuve';
+import type { CareExpense, CareStatus } from '@/types/remboursement';
+import { normalizeSearchText } from '@/utils/text';
 
 /** Montant payé porté par une preuve « paiement de soin ». */
 export function paymentAmountCents(line: ExtractedLine): number | undefined {
@@ -27,12 +28,7 @@ export function maxPaymentAmountCents(
 }
 
 function normalizeLabel(value: string | undefined): string {
-  return (value ?? '')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
+  return normalizeSearchText(value, 'spaces');
 }
 
 function labelsLooselyMatch(
