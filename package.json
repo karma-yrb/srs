@@ -13,6 +13,7 @@
     "postinstall": "node scripts/copy-pdf-worker.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
+    "test": "tsx --test src/domain/carePaidFromProof.test.ts",
     "bump": "node scripts/bump-version.mjs",
     "release": "node scripts/release.mjs"
   },
@@ -42,6 +43,7 @@
     "@types/xlsx": "^0.0.35",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3"
   }
 }

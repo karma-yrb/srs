@@ -18,7 +18,11 @@ import {
 import {
   backfillAmountPaidFromPayments,
   backfillCareExpensesFromPayments,
+  initialCareStatusFromLines,
+  maxPaymentAmountCents,
   paymentAmountCents,
+  relinkOrphanPaymentLines,
+  statusFromProofLine,
 } from '@/domain/carePaidFromProof';
 import { advanceCareStatus, statusFromProofType } from '@/domain/careStatus';
 import {
@@ -72,16 +76,21 @@ function createSampleSnapshot(): AppSnapshot {
 }
 
 function healSnapshotAmounts(snapshot: AppSnapshot): AppSnapshot {
-  const healed = backfillCareExpensesFromPayments(
+  const relinked = relinkOrphanPaymentLines(
     snapshot.careExpenses,
     snapshot.lines,
   );
-  if (!healed.changed) {
+  const healed = backfillCareExpensesFromPayments(
+    snapshot.careExpenses,
+    relinked.lines,
+  );
+  if (!healed.changed && !relinked.changed) {
     return snapshot;
   }
   return {
     ...snapshot,
     careExpenses: healed.cares,
+    lines: relinked.lines,
   };
 }
 
@@ -300,18 +309,15 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
 
   const applySnapshot = useCallback((snapshot: AppSnapshot) => {
     skipRemotePushRef.current = true;
-    const healed = backfillCareExpensesFromPayments(
-      snapshot.careExpenses,
-      snapshot.lines,
-    );
-    setBeneficiaries(snapshot.beneficiaries);
-    setActiveBeneficiaryIdState(snapshot.activeBeneficiaryId);
-    setCareExpenses(healed.cares);
-    setCpamReimbursements(snapshot.cpamReimbursements);
-    setMutualReimbursements(snapshot.mutualReimbursements);
-    setBankTransfers(snapshot.bankTransfers);
-    setBatches(snapshot.batches);
-    setLines(snapshot.lines);
+    const healed = healSnapshotAmounts(snapshot);
+    setBeneficiaries(healed.beneficiaries);
+    setActiveBeneficiaryIdState(healed.activeBeneficiaryId);
+    setCareExpenses(healed.careExpenses);
+    setCpamReimbursements(healed.cpamReimbursements);
+    setMutualReimbursements(healed.mutualReimbursements);
+    setBankTransfers(healed.bankTransfers);
+    setBatches(healed.batches);
+    setLines(healed.lines);
     queueMicrotask(() => {
       skipRemotePushRef.current = false;
     });
@@ -557,6 +563,9 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const updateLine = useCallback((lineId: string, patch: LineEditablePatch) => {
+    const paymentSync: {
+      current: { line: ExtractedLine; careExpenseId: string } | null;
+    } = { current: null };
     setLines((prev) =>
       prev.map((line) => {
         if (line.id !== lineId) {
@@ -580,9 +589,55 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         } else if (patch.careExpenseId) {
           next.validationStatus = 'classee';
         }
+        // Édition / rattachement manuel d’un paiement → sync montant + statut.
+        if (next.careExpenseId && next.proofType === 'paiement_soin') {
+          paymentSync.current = {
+            line: next,
+            careExpenseId: next.careExpenseId,
+          };
+        }
         return next;
       }),
     );
+    const sync = paymentSync.current;
+    if (sync) {
+      const paymentLine = sync.line;
+      const careExpenseId = sync.careExpenseId;
+      const paidCents = paymentAmountCents(paymentLine);
+      const proofStatus = statusFromProofLine(paymentLine);
+      queueMicrotask(() => {
+        setCareExpenses((prev) =>
+          prev.map((care) => {
+            if (care.id !== careExpenseId) {
+              return care;
+            }
+            const nextNotes =
+              paymentLine.reference &&
+              !care.notes?.includes(paymentLine.reference)
+                ? [care.notes, `Réf ${paymentLine.reference}`]
+                    .filter(Boolean)
+                    .join(' · ')
+                : care.notes;
+            let status = care.status;
+            if (proofStatus != null) {
+              status = advanceCareStatus(status, proofStatus);
+            } else if (
+              status === 'paye' &&
+              (paidCents == null || paidCents <= 0)
+            ) {
+              status = initialCareStatusFromLines([paymentLine], 0);
+            }
+            return {
+              ...care,
+              status,
+              ...(paidCents != null ? { amountPaidCents: paidCents } : {}),
+              ...(paymentLine.label ? { label: paymentLine.label } : {}),
+              ...(nextNotes !== care.notes ? { notes: nextNotes } : {}),
+            };
+          }),
+        );
+      });
+    }
   }, []);
 
   const deleteLine = useCallback((lineId: string) => {
@@ -687,7 +742,8 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
 
   const applyProofSideEffects = useCallback(
     (line: ExtractedLine, careExpenseId: string) => {
-      const nextStatus = statusFromProofType(line.proofType);
+      // Paiement sans montant : ne compte pas comme « Payé ».
+      const nextStatus = statusFromProofLine(line);
       const paidCents = paymentAmountCents(line);
 
       setCareExpenses((prev) =>
@@ -705,7 +761,11 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
               : care.notes;
           return {
             ...care,
-            status: advanceCareStatus(care.status, nextStatus),
+            // Jamais avancer vers « Payé » sans montant sur la preuve paiement.
+            status:
+              nextStatus != null
+                ? advanceCareStatus(care.status, nextStatus)
+                : care.status,
             // Paiement de soin → toujours propager le montant payé (y compris
             // si le soin était encore à 0 après une création ratée).
             ...(paidCents != null ? { amountPaidCents: paidCents } : {}),
@@ -970,9 +1030,14 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      // Seul un paiement de soin renseigne le montant payé. Un versé CPAM /
-      // mutuelle ne doit pas se faire passer pour un montant payé.
-      const amountPaidCents = paymentAmountCents(line) ?? 0;
+      const idsToLink = new Set<string>([lineId, ...siblingIds]);
+      const targets = currentLines.filter((item) => idsToLink.has(item.id));
+
+      // Montant depuis le seed ET les sœurs paiement (pas seulement la ligne
+      // cliquée — trou fréquent si création depuis une ligne CPAM du groupe).
+      const amountPaidCents = maxPaymentAmountCents(targets) ?? 0;
+      // Jamais « Payé » si montant ≤ 0.
+      const status = initialCareStatusFromLines(targets, amountPaidCents);
 
       const care: CareExpense = {
         id: careId,
@@ -984,13 +1049,11 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         label: summaryLabel,
         careDate: summaryDate,
         amountPaidCents,
-        status: statusFromProofType(line.proofType),
+        status,
         notes,
       };
       setCareExpenses((prev) => [care, ...prev]);
 
-      const idsToLink = new Set<string>([lineId, ...siblingIds]);
-      const targets = currentLines.filter((item) => idsToLink.has(item.id));
       setLines((prev) =>
         prev.map((item) =>
           idsToLink.has(item.id)
@@ -1021,9 +1084,25 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   const updateCareExpense = useCallback(
     (careId: string, patch: CareExpensePatch) => {
       setCareExpenses((prev) =>
-        prev.map((care) =>
-          care.id === careId ? { ...care, ...patch } : care,
-        ),
+        prev.map((care) => {
+          if (care.id !== careId) {
+            return care;
+          }
+          const merged = { ...care, ...patch };
+          const amount =
+            typeof merged.amountPaidCents === 'number' &&
+            Number.isFinite(merged.amountPaidCents)
+              ? merged.amountPaidCents
+              : 0;
+          // Interdit : statut Payé avec montant manquant / à 0.
+          if (merged.status === 'paye' && amount <= 0) {
+            merged.status = 'cpam_annonce';
+            merged.amountPaidCents = amount;
+          } else {
+            merged.amountPaidCents = amount;
+          }
+          return merged;
+        }),
       );
     },
     [],

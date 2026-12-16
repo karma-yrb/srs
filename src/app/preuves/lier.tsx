@@ -244,6 +244,15 @@ export default function LierPreuveScreen() {
         />
       ) : null}
 
+      {line.proofType === 'paiement_soin' &&
+      (line.amountCents == null || line.amountCents <= 0) ? (
+        <NoticeBanner
+          tone="warning"
+          title="Montant payé manquant"
+          message="Sans montant sur cette preuve, le soin ne sera pas marqué « Payé ». Revenez à la validation pour saisir le montant, ou créez le soin puis complétez-le."
+        />
+      ) : null}
+
       <Text style={styles.section}>Suggestions</Text>
       {suggestions.length === 0 ? (
         <Text style={styles.empty}>
