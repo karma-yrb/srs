@@ -8,6 +8,19 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `src/version.ts`.
 
+## [0.16.0] — 2026-12-16
+
+Fonctionnalités : garde updated_at avant push et signal conflit visible · extraire proofSideEffects pur et useSnapshotSync · déplacer codes nature / tiers payant / catégorie vers domain.
+
+### Fonctionnalités
+
+- sync: garde updated_at avant push et signal conflit visible
+
+### Refactoring
+
+- state: extraire proofSideEffects pur et useSnapshotSync
+- domain: déplacer codes nature / tiers payant / catégorie vers domain
+
 ## [0.15.1] — 2026-12-16
 
 Corrige les soins « Payé » sans montant : propager amountPaidCents depuis la preuve paiement (seed + sœurs), interdire le statut Payé si montant ≤ 0, réparation soft (relink orphelin + backfill) au chargement du snapshot.
@@ -309,3 +322,4 @@ déploiement GitHub Pages.
 [0.14.0]: https://github.com/karma-yrb/srs/releases/tag/v0.14.0
 [0.15.0]: https://github.com/karma-yrb/srs/releases/tag/v0.15.0
 [0.15.1]: https://github.com/karma-yrb/srs/releases/tag/v0.15.1
+[0.16.0]: https://github.com/karma-yrb/srs/releases/tag/v0.16.0

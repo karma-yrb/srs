@@ -3,7 +3,7 @@
  * Garder aligné avec package.json, app.json et CHANGELOG.md
  * (utiliser `npm run bump`).
  */
-export const APP_VERSION = '0.15.1';
+export const APP_VERSION = '0.16.0';
 
 export type ReleaseSection = {
   heading: string;
@@ -19,6 +19,27 @@ export type ReleaseNote = {
 
 /** Notes affichées dans l’app (miroir lisible de CHANGELOG.md). */
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '0.16.0',
+    date: '2026-12-16',
+    summary:
+      "Fonctionnalités : garde updated_at avant push et signal conflit visible · extraire proofSideEffects pur et useSnapshotSync · déplacer codes nature / tiers payant / catégorie vers domain.",
+    sections: [
+      {
+        heading: "Fonctionnalités",
+        items: [
+          "sync: garde updated_at avant push et signal conflit visible",
+        ],
+      },
+      {
+        heading: "Refactoring",
+        items: [
+          "state: extraire proofSideEffects pur et useSnapshotSync",
+          "domain: déplacer codes nature / tiers payant / catégorie vers domain",
+        ],
+      },
+    ],
+  },
   {
     version: '0.15.1',
     date: '2026-12-16',
