@@ -1,0 +1,6 @@
+Nature des prestations          Montant payé  Base  Taux  Montant versé
+Pour CAMILLE né(e) le 01/01/1990
+Réf 0010 2536410005252
+27/04/2026 Paracétamol 500mg ( PH7 ) 12,00 12,00 65% 7,80
+27/04/2026 Honoraire dispensation ( HD7 ) 1,02 1,02 65% 0,66
+Franchise à retenir ( FRT ) -0,50
