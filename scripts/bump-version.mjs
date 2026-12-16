@@ -172,10 +172,10 @@ writeJson('app.json', app);
 
 updateChangelog(next, date, summary, sections);
 updateVersionTs(next);
-const notes = writeReleaseNotesJson();
+const generatedNotes = writeReleaseNotesJson();
 
 console.log(`Version ${prev} → ${next}`);
 console.log(
-  `Fichiers mis à jour : package.json, app.json, src/version.ts, CHANGELOG.md, src/release-notes.json (${notes.length} notes)`,
+  `Fichiers mis à jour : package.json, app.json, src/version.ts, CHANGELOG.md, src/release-notes.json (${generatedNotes.length} notes)`,
 );
 console.log('Ensuite : relire les notes, commit détaillé, push main.');
