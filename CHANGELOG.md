@@ -8,6 +8,14 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `src/version.ts`.
 
+## [0.13.0] — 2026-12-16
+
+lier tickets/honoraires aux groupes réf avec score flou et lot.
+
+### Fonctionnalités
+
+- cpam: lier tickets/honoraires aux groupes réf avec score flou et lot
+
 ## [0.12.1] — 2026-12-16
 
 inclure la réf dans la clé de doublon.
@@ -234,3 +242,4 @@ déploiement GitHub Pages.
 [0.11.1]: https://github.com/karma-yrb/srs/releases/tag/v0.11.1
 [0.12.0]: https://github.com/karma-yrb/srs/releases/tag/v0.12.0
 [0.12.1]: https://github.com/karma-yrb/srs/releases/tag/v0.12.1
+[0.13.0]: https://github.com/karma-yrb/srs/releases/tag/v0.13.0
