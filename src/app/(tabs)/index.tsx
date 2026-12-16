@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { CareDetailModal } from '@/components/CareDetailModal';
 import { InfoCard } from '@/components/InfoCard';
+import { ListToolbar } from '@/components/ListToolbar';
 import { Screen } from '@/components/Screen';
 import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import { careStatusLabel } from '@/domain/careStatus';
 import { centsToEuroLabel } from '@/domain/resteACharge';
+import { useListSelection } from '@/hooks/useListSelection';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
@@ -15,10 +17,15 @@ import type { CareReconciliation } from '@/types/remboursement';
 import { formatDisplayDate } from '@/utils/date';
 
 export default function DashboardScreen() {
-  const { reconciliations, linesToClassify, deleteCareExpense } =
+  const { reconciliations, linesToClassify, deleteCareExpense, deleteCareExpenses } =
     useProofStore();
   const confirm = useConfirm();
   const [detail, setDetail] = useState<CareReconciliation | null>(null);
+  const careIds = useMemo(
+    () => reconciliations.map((item) => item.careExpense.id),
+    [reconciliations],
+  );
+  const selection = useListSelection(careIds);
 
   const remainingTotal = reconciliations.reduce((sum, item) => {
     // Sans montant payé, le reste à charge n’est pas calculable (0 € trompeur).
@@ -45,6 +52,30 @@ export default function DashboardScreen() {
         return;
       }
       deleteCareExpense(item.careExpense.id);
+      setDetail(null);
+    });
+  }
+
+  function askDeleteSelected() {
+    const count = selection.selectedCount;
+    if (count === 0) {
+      return;
+    }
+    void confirm({
+      title:
+        count === 1
+          ? 'Supprimer ce soin ?'
+          : `Supprimer ${count} soins ?`,
+      message:
+        'Les remboursements liés seront retirés. Les preuves repasseront « à classer ».',
+      tone: 'danger',
+      confirmLabel: 'Supprimer',
+    }).then((ok) => {
+      if (!ok) {
+        return;
+      }
+      deleteCareExpenses(selection.selectedIds);
+      selection.exit();
       setDetail(null);
     });
   }
@@ -78,6 +109,19 @@ export default function DashboardScreen() {
         />
       ) : null}
 
+      <ListToolbar
+        total={reconciliations.length}
+        itemLabel="soin(s)"
+        selectionActive={selection.active}
+        selectedCount={selection.selectedCount}
+        allSelected={selection.allSelected}
+        onEnterSelection={selection.enter}
+        onExitSelection={selection.exit}
+        onSelectAll={selection.selectAll}
+        onClearSelection={selection.clear}
+        onDeleteSelected={askDeleteSelected}
+      />
+
       {reconciliations.map((item) => {
         const statusParts = [
           careStatusLabel(item.careExpense.status),
@@ -105,7 +149,14 @@ export default function DashboardScreen() {
                 ? 'Reste à charge'
                 : careStatusLabel(item.careExpense.status)
             }
-            onPress={() => setDetail(item)}
+            selectable={selection.active}
+            selected={selection.isSelected(item.careExpense.id)}
+            onToggleSelect={() => selection.toggle(item.careExpense.id)}
+            onPress={
+              selection.active
+                ? undefined
+                : () => setDetail(item)
+            }
           />
         );
       })}

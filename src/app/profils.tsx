@@ -1,12 +1,15 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { EntityActions } from '@/components/EntityActions';
 import { FieldEditor } from '@/components/FieldEditor';
+import { ListToolbar } from '@/components/ListToolbar';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { SelectMark } from '@/components/SelectMark';
 import { SyncAccountPanel } from '@/components/SyncAccountPanel';
 import { beneficiaryDisplayName } from '@/domain/beneficiary';
+import { useListSelection } from '@/hooks/useListSelection';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
@@ -19,6 +22,7 @@ export default function ProfilsScreen() {
     addBeneficiary,
     updateBeneficiary,
     deleteBeneficiary,
+    deleteBeneficiaries,
   } = useProofStore();
   const confirm = useConfirm();
 
@@ -26,6 +30,11 @@ export default function ProfilsScreen() {
   const [lastName, setLastName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const beneficiaryIds = useMemo(
+    () => beneficiaries.map((item) => item.id),
+    [beneficiaries],
+  );
+  const selection = useListSelection(beneficiaryIds);
 
   function resetForm() {
     setFirstName('');
@@ -96,43 +105,111 @@ export default function ProfilsScreen() {
       </View>
 
       <Text style={styles.section}>Profils enregistrés</Text>
+      <ListToolbar
+        total={beneficiaries.length}
+        itemLabel="profil(s)"
+        selectionActive={selection.active}
+        selectedCount={selection.selectedCount}
+        allSelected={selection.allSelected}
+        onEnterSelection={selection.enter}
+        onExitSelection={selection.exit}
+        onSelectAll={selection.selectAll}
+        onClearSelection={selection.clear}
+        onDeleteSelected={() => {
+          const count = selection.selectedCount;
+          if (count === 0) {
+            return;
+          }
+          if (count >= beneficiaries.length) {
+            setError('Conservez au moins un profil.');
+            return;
+          }
+          void confirm({
+            title:
+              count === 1
+                ? 'Supprimer ce profil ?'
+                : `Supprimer ${count} profils ?`,
+            message:
+              'Les soins déjà créés restent (id bénéficiaire inchangé).',
+            tone: 'danger',
+            confirmLabel: 'Supprimer',
+          }).then((ok) => {
+            if (!ok) {
+              return;
+            }
+            deleteBeneficiaries(selection.selectedIds);
+            selection.exit();
+          });
+        }}
+        allowSelection={beneficiaries.length > 1}
+      />
       {beneficiaries.map((item) => {
         const active = item.id === activeBeneficiaryId;
+        const selected = selection.isSelected(item.id);
         return (
           <View
             key={item.id}
-            style={[styles.row, active && styles.rowActive]}
+            style={[
+              styles.row,
+              active && !selection.active && styles.rowActive,
+              selection.active && selected && styles.rowSelected,
+            ]}
           >
-            <Pressable
-              style={styles.rowMain}
-              onPress={() => setActiveBeneficiaryId(item.id)}
-            >
-              <Text style={styles.rowTitle}>
-                {beneficiaryDisplayName(item)}
-              </Text>
-              <Text style={styles.rowMeta}>
-                {active ? 'Actif — utilisé pour l’import' : 'Toucher pour activer'}
-              </Text>
-            </Pressable>
-            <EntityActions
-              onEdit={() => startEdit(item.id)}
-              onDelete={() => {
-                if (beneficiaries.length <= 1) {
-                  setError('Conservez au moins un profil.');
-                  return;
-                }
-                void confirm({
-                  title: 'Supprimer ce profil ?',
-                  message: `« ${beneficiaryDisplayName(item)} » sera retiré. Les soins déjà créés restent (id inchangé).`,
-                  tone: 'danger',
-                  confirmLabel: 'Supprimer',
-                }).then((ok) => {
-                  if (ok) {
-                    deleteBeneficiary(item.id);
-                  }
-                });
-              }}
-            />
+            {selection.active ? (
+              <Pressable
+                style={styles.rowMain}
+                onPress={() => selection.toggle(item.id)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: selected }}
+              >
+                <View style={styles.selectRow}>
+                  <SelectMark selected={selected} />
+                  <View style={styles.rowMain}>
+                    <Text style={styles.rowTitle}>
+                      {beneficiaryDisplayName(item)}
+                    </Text>
+                    <Text style={styles.rowMeta}>
+                      {active ? 'Actif' : 'Profil'}
+                    </Text>
+                  </View>
+                </View>
+              </Pressable>
+            ) : (
+              <>
+                <Pressable
+                  style={styles.rowMain}
+                  onPress={() => setActiveBeneficiaryId(item.id)}
+                >
+                  <Text style={styles.rowTitle}>
+                    {beneficiaryDisplayName(item)}
+                  </Text>
+                  <Text style={styles.rowMeta}>
+                    {active
+                      ? 'Actif — utilisé pour l’import'
+                      : 'Toucher pour activer'}
+                  </Text>
+                </Pressable>
+                <EntityActions
+                  onEdit={() => startEdit(item.id)}
+                  onDelete={() => {
+                    if (beneficiaries.length <= 1) {
+                      setError('Conservez au moins un profil.');
+                      return;
+                    }
+                    void confirm({
+                      title: 'Supprimer ce profil ?',
+                      message: `« ${beneficiaryDisplayName(item)} » sera retiré. Les soins déjà créés restent (id inchangé).`,
+                      tone: 'danger',
+                      confirmLabel: 'Supprimer',
+                    }).then((ok) => {
+                      if (ok) {
+                        deleteBeneficiary(item.id);
+                      }
+                    });
+                  }}
+                />
+              </>
+            )}
           </View>
         );
       })}
@@ -186,6 +263,15 @@ const styles = StyleSheet.create({
   rowActive: {
     borderColor: colors.accent,
     backgroundColor: colors.accentSoft,
+  },
+  rowSelected: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSoft,
+  },
+  selectRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
   },
   rowMain: {
     flex: 1,

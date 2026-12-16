@@ -5,6 +5,7 @@ import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { CollapsibleSection } from '@/components/CollapsibleSection';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
+import { ListToolbar } from '@/components/ListToolbar';
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
@@ -17,6 +18,7 @@ import {
 } from '@/domain/cpamMatching';
 import { findDuplicateLines } from '@/domain/duplicateProof';
 import { centsToEuroLabel } from '@/domain/resteACharge';
+import { useListSelection } from '@/hooks/useListSelection';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
@@ -64,6 +66,7 @@ export default function PreuvesScreen() {
     careExpenses,
     activeBeneficiaryId,
     deleteLine,
+    deleteLines,
   } = useProofStore();
   const confirm = useConfirm();
   const pendingValidation = lines.filter(
@@ -102,6 +105,23 @@ export default function PreuvesScreen() {
     [linesToClassify],
   );
 
+  const classifyIds = useMemo(
+    () => linesToClassify.map((line) => line.id),
+    [linesToClassify],
+  );
+  const pendingIds = useMemo(
+    () => pendingValidation.map((line) => line.id),
+    [pendingValidation],
+  );
+  const registeredIds = useMemo(
+    () => registeredLines.map((line) => line.id),
+    [registeredLines],
+  );
+
+  const classifySelection = useListSelection(classifyIds);
+  const pendingSelection = useListSelection(pendingIds);
+  const registeredSelection = useListSelection(registeredIds);
+
   function careLabel(careExpenseId?: string): string | undefined {
     if (!careExpenseId) {
       return undefined;
@@ -130,10 +150,31 @@ export default function PreuvesScreen() {
       confirmLabel: 'Supprimer',
     }).then((ok) => {
       if (ok) {
-        for (const line of group.lines) {
-          deleteLine(line.id);
-        }
+        deleteLines(group.lines.map((line) => line.id));
       }
+    });
+  }
+
+  function askDeleteSelected(
+    selection: ReturnType<typeof useListSelection>,
+    singular: string,
+    plural: string,
+  ) {
+    const count = selection.selectedCount;
+    if (count === 0) {
+      return;
+    }
+    void confirm({
+      title: count === 1 ? singular : plural.replace('%n', String(count)),
+      message: 'Les éléments sélectionnés seront retirés définitivement.',
+      tone: 'danger',
+      confirmLabel: 'Supprimer',
+    }).then((ok) => {
+      if (!ok) {
+        return;
+      }
+      deleteLines(selection.selectedIds);
+      selection.exit();
     });
   }
 
@@ -180,6 +221,24 @@ export default function PreuvesScreen() {
         storageKey="srs.ui.preuves.fileAClasser.expanded"
         count={linesToClassify.length}
       >
+        <ListToolbar
+          total={linesToClassify.length}
+          itemLabel="preuve(s)"
+          selectionActive={classifySelection.active}
+          selectedCount={classifySelection.selectedCount}
+          allSelected={classifySelection.allSelected}
+          onEnterSelection={classifySelection.enter}
+          onExitSelection={classifySelection.exit}
+          onSelectAll={classifySelection.selectAll}
+          onClearSelection={classifySelection.clear}
+          onDeleteSelected={() =>
+            askDeleteSelected(
+              classifySelection,
+              'Supprimer cette preuve ?',
+              'Supprimer %n preuves ?',
+            )
+          }
+        />
         {linesToClassify.length === 0 ? (
           <Text style={styles.empty}>
             Aucune ligne en attente. Ajoutez une capture pour démarrer
@@ -194,6 +253,10 @@ export default function PreuvesScreen() {
                 duplicateIds.has(line.id),
               );
               const comparable = groupComparableAmountCents(group);
+              const groupIds = group.lines.map((line) => line.id);
+              const groupSelected =
+                groupIds.length > 0 &&
+                groupIds.every((id) => classifySelection.isSelected(id));
               return (
                 <InfoCard
                   key={`ref-${group.matchingKey}`}
@@ -211,6 +274,9 @@ export default function PreuvesScreen() {
                       : `Opération · ${group.lines.length} lignes`
                   }
                   badgeTone={hasDup ? 'warning' : 'default'}
+                  selectable={classifySelection.active}
+                  selected={groupSelected}
+                  onToggleSelect={() => classifySelection.toggleMany(groupIds)}
                   actions={
                     <EntityActions
                       onEdit={() =>
@@ -252,6 +318,9 @@ export default function PreuvesScreen() {
                 }
                 badge={isDup ? 'Doublon · à classer' : 'À classer'}
                 badgeTone={isDup ? 'warning' : 'default'}
+                selectable={classifySelection.active}
+                selected={classifySelection.isSelected(line.id)}
+                onToggleSelect={() => classifySelection.toggle(line.id)}
                 actions={
                   <EntityActions
                     onEdit={() =>
@@ -287,6 +356,24 @@ export default function PreuvesScreen() {
         storageKey="srs.ui.preuves.validationOcr.expanded"
         count={pendingValidation.length}
       >
+        <ListToolbar
+          total={pendingValidation.length}
+          itemLabel="extraction(s)"
+          selectionActive={pendingSelection.active}
+          selectedCount={pendingSelection.selectedCount}
+          allSelected={pendingSelection.allSelected}
+          onEnterSelection={pendingSelection.enter}
+          onExitSelection={pendingSelection.exit}
+          onSelectAll={pendingSelection.selectAll}
+          onClearSelection={pendingSelection.clear}
+          onDeleteSelected={() =>
+            askDeleteSelected(
+              pendingSelection,
+              'Supprimer cette extraction ?',
+              'Supprimer %n extractions ?',
+            )
+          }
+        />
         {pendingValidation.length === 0 ? (
           <Text style={styles.empty}>
             Aucune extraction en attente de validation.
@@ -307,6 +394,9 @@ export default function PreuvesScreen() {
                 }
                 badge={isDup ? 'Doublon · à corriger' : 'À corriger'}
                 badgeTone={isDup ? 'warning' : 'default'}
+                selectable={pendingSelection.active}
+                selected={pendingSelection.isSelected(line.id)}
+                onToggleSelect={() => pendingSelection.toggle(line.id)}
                 actions={
                   <EntityActions
                     onEdit={() =>
@@ -331,6 +421,24 @@ export default function PreuvesScreen() {
         storageKey="srs.ui.preuves.enregistrees.expanded"
         count={registeredLines.length}
       >
+        <ListToolbar
+          total={registeredLines.length}
+          itemLabel="preuve(s)"
+          selectionActive={registeredSelection.active}
+          selectedCount={registeredSelection.selectedCount}
+          allSelected={registeredSelection.allSelected}
+          onEnterSelection={registeredSelection.enter}
+          onExitSelection={registeredSelection.exit}
+          onSelectAll={registeredSelection.selectAll}
+          onClearSelection={registeredSelection.clear}
+          onDeleteSelected={() =>
+            askDeleteSelected(
+              registeredSelection,
+              'Supprimer cette preuve ?',
+              'Supprimer %n preuves ?',
+            )
+          }
+        />
         {registeredLines.length === 0 ? (
           <Text style={styles.empty}>
             Aucune preuve classée pour l&apos;instant.
@@ -348,6 +456,9 @@ export default function PreuvesScreen() {
                   : undefined
               }
               badge="Classée"
+              selectable={registeredSelection.active}
+              selected={registeredSelection.isSelected(line.id)}
+              onToggleSelect={() => registeredSelection.toggle(line.id)}
               actions={
                 <EntityActions
                   onEdit={() =>

@@ -206,6 +206,8 @@ type ProofStoreValue = {
   addBeneficiary: (input: BeneficiaryInput) => string;
   updateBeneficiary: (id: string, input: BeneficiaryInput) => void;
   deleteBeneficiary: (id: string) => void;
+  /** Suppression en lot (conserve au moins un profil). */
+  deleteBeneficiaries: (ids: string[]) => void;
   careExpenses: CareExpense[];
   cpamReimbursements: CpamReimbursement[];
   mutualReimbursements: MutualReimbursement[];
@@ -226,6 +228,8 @@ type ProofStoreValue = {
   }) => { batchId: string; lineIds: string[] };
   updateLine: (lineId: string, patch: LineEditablePatch) => void;
   deleteLine: (lineId: string) => void;
+  /** Suppression en lot de preuves / lignes OCR. */
+  deleteLines: (lineIds: string[]) => void;
   /** Marque une ligne comme ignorée (ex. doublon volontairement écarté). */
   ignoreLine: (lineId: string) => void;
   confirmLineValidation: (
@@ -246,12 +250,17 @@ type ProofStoreValue = {
   ) => string;
   updateCareExpense: (careId: string, patch: CareExpensePatch) => void;
   deleteCareExpense: (careId: string) => void;
+  /** Suppression en lot de soins (+ remboursements liés). */
+  deleteCareExpenses: (careIds: string[]) => void;
   updateCpamReimbursement: (id: string, patch: CpamPatch) => void;
   deleteCpamReimbursement: (id: string) => void;
+  deleteCpamReimbursements: (ids: string[]) => void;
   updateMutualReimbursement: (id: string, patch: MutualPatch) => void;
   deleteMutualReimbursement: (id: string) => void;
+  deleteMutualReimbursements: (ids: string[]) => void;
   updateBankTransfer: (id: string, patch: BankTransferPatch) => void;
   deleteBankTransfer: (id: string) => void;
+  deleteBankTransfers: (ids: string[]) => void;
   /** Sync cloud : dernier statut (local / push / pull). */
   syncStatus: SyncStatus;
   syncError: string | null;
@@ -440,6 +449,28 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const deleteBeneficiaries = useCallback((ids: string[]) => {
+    const remove = new Set(ids.filter(Boolean));
+    if (remove.size === 0) {
+      return;
+    }
+    setBeneficiaries((prev) => {
+      if (prev.length <= 1) {
+        return prev;
+      }
+      let next = prev.filter((item) => !remove.has(item.id));
+      if (next.length === 0) {
+        next = prev.slice(0, 1);
+      }
+      setActiveBeneficiaryIdState((current) =>
+        next.some((item) => item.id === current)
+          ? current
+          : (next[0]?.id ?? current),
+      );
+      return next;
+    });
+  }, []);
+
   const createBatchWithLines = useCallback(
     (input: {
       proofType: ProofType;
@@ -574,6 +605,31 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
             batchesPrev.filter((batch) => batch.id !== target.batchId),
           );
         }
+      }
+      return next;
+    });
+  }, []);
+
+  const deleteLines = useCallback((lineIds: string[]) => {
+    const remove = new Set(lineIds.filter(Boolean));
+    if (remove.size === 0) {
+      return;
+    }
+    setLines((prev) => {
+      const removedBatches = new Set(
+        prev
+          .filter((line) => remove.has(line.id))
+          .map((line) => line.batchId),
+      );
+      const next = prev.filter((line) => !remove.has(line.id));
+      const orphanBatches = [...removedBatches].filter(
+        (batchId) => !next.some((line) => line.batchId === batchId),
+      );
+      if (orphanBatches.length > 0) {
+        const orphanSet = new Set(orphanBatches);
+        setBatches((batchesPrev) =>
+          batchesPrev.filter((batch) => !orphanSet.has(batch.id)),
+        );
       }
       return next;
     });
@@ -903,6 +959,49 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     [cpamReimbursements, mutualReimbursements],
   );
 
+  const deleteCareExpenses = useCallback(
+    (careIds: string[]) => {
+      const remove = new Set(careIds.filter(Boolean));
+      if (remove.size === 0) {
+        return;
+      }
+      const removedReimbursementIds = new Set<string>([
+        ...cpamReimbursements
+          .filter((item) => remove.has(item.careExpenseId))
+          .map((item) => item.id),
+        ...mutualReimbursements
+          .filter((item) => remove.has(item.careExpenseId))
+          .map((item) => item.id),
+      ]);
+
+      setCareExpenses((prev) => prev.filter((care) => !remove.has(care.id)));
+      setCpamReimbursements((prev) =>
+        prev.filter((item) => !remove.has(item.careExpenseId)),
+      );
+      setMutualReimbursements((prev) =>
+        prev.filter((item) => !remove.has(item.careExpenseId)),
+      );
+      setBankTransfers((prev) =>
+        stripReimbursementLinks(prev, removedReimbursementIds),
+      );
+      setLines((prev) =>
+        prev.map((line) =>
+          line.careExpenseId && remove.has(line.careExpenseId)
+            ? {
+                ...line,
+                careExpenseId: undefined,
+                validationStatus:
+                  line.validationStatus === 'classee'
+                    ? 'a_classer'
+                    : line.validationStatus,
+              }
+            : line,
+        ),
+      );
+    },
+    [cpamReimbursements, mutualReimbursements],
+  );
+
   const updateCpamReimbursement = useCallback(
     (id: string, patch: CpamPatch) => {
       setCpamReimbursements((prev) =>
@@ -915,6 +1014,17 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   const deleteCpamReimbursement = useCallback((id: string) => {
     setCpamReimbursements((prev) => prev.filter((item) => item.id !== id));
     setBankTransfers((prev) => stripReimbursementLinks(prev, new Set([id])));
+  }, []);
+
+  const deleteCpamReimbursements = useCallback((ids: string[]) => {
+    const remove = new Set(ids.filter(Boolean));
+    if (remove.size === 0) {
+      return;
+    }
+    setCpamReimbursements((prev) =>
+      prev.filter((item) => !remove.has(item.id)),
+    );
+    setBankTransfers((prev) => stripReimbursementLinks(prev, remove));
   }, []);
 
   const updateMutualReimbursement = useCallback(
@@ -931,6 +1041,17 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     setBankTransfers((prev) => stripReimbursementLinks(prev, new Set([id])));
   }, []);
 
+  const deleteMutualReimbursements = useCallback((ids: string[]) => {
+    const remove = new Set(ids.filter(Boolean));
+    if (remove.size === 0) {
+      return;
+    }
+    setMutualReimbursements((prev) =>
+      prev.filter((item) => !remove.has(item.id)),
+    );
+    setBankTransfers((prev) => stripReimbursementLinks(prev, remove));
+  }, []);
+
   const updateBankTransfer = useCallback(
     (id: string, patch: BankTransferPatch) => {
       setBankTransfers((prev) =>
@@ -942,6 +1063,14 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
 
   const deleteBankTransfer = useCallback((id: string) => {
     setBankTransfers((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const deleteBankTransfers = useCallback((ids: string[]) => {
+    const remove = new Set(ids.filter(Boolean));
+    if (remove.size === 0) {
+      return;
+    }
+    setBankTransfers((prev) => prev.filter((item) => !remove.has(item.id)));
   }, []);
 
   const activeBeneficiary = useMemo(
@@ -1012,6 +1141,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       addBeneficiary,
       updateBeneficiary,
       deleteBeneficiary,
+      deleteBeneficiaries,
       careExpenses,
       cpamReimbursements,
       mutualReimbursements,
@@ -1025,6 +1155,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       createBatchWithLines,
       updateLine,
       deleteLine,
+      deleteLines,
       ignoreLine,
       confirmLineValidation,
       linkLineToCare,
@@ -1033,12 +1164,16 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       createCareFromLine,
       updateCareExpense,
       deleteCareExpense,
+      deleteCareExpenses,
       updateCpamReimbursement,
       deleteCpamReimbursement,
+      deleteCpamReimbursements,
       updateMutualReimbursement,
       deleteMutualReimbursement,
+      deleteMutualReimbursements,
       updateBankTransfer,
       deleteBankTransfer,
+      deleteBankTransfers,
       syncStatus,
       syncError,
       pushSnapshotNow,
@@ -1057,11 +1192,17 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       createBatchWithLines,
       createCareFromLine,
       deleteBankTransfer,
+      deleteBankTransfers,
+      deleteBeneficiaries,
       deleteBeneficiary,
       deleteCareExpense,
+      deleteCareExpenses,
       deleteCpamReimbursement,
+      deleteCpamReimbursements,
       deleteLine,
+      deleteLines,
       deleteMutualReimbursement,
+      deleteMutualReimbursements,
       ignoreLine,
       lines,
       linesToClassify,

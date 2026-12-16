@@ -1,5 +1,6 @@
 import { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SelectMark } from '@/components/SelectMark';
 import type { CareAmountTone } from '@/domain/careAmountDisplay';
 import { colors } from '@/theme/colors';
 
@@ -16,6 +17,10 @@ type InfoCardProps = {
   /** Actions collées sur la ligne titre/date/source (ou titre si pas de meta). */
   actions?: ReactNode;
   onPress?: () => void;
+  /** Mode sélection multiple : case à cocher + surbrillance. */
+  selectable?: boolean;
+  selected?: boolean;
+  onToggleSelect?: () => void;
   children?: ReactNode;
 };
 
@@ -29,13 +34,18 @@ export function InfoCard({
   badgeTone = 'default',
   actions,
   onPress,
+  selectable = false,
+  selected = false,
+  onToggleSelect,
   children,
 }: InfoCardProps) {
-  const showMetaRow = Boolean(date) || Boolean(meta) || Boolean(actions);
+  const showMetaRow =
+    Boolean(date) || Boolean(meta) || (Boolean(actions) && !selectable);
   const isWarningBadge = badgeTone === 'warning';
+  const pressHandler = selectable ? onToggleSelect : onPress;
 
-  const content = (
-    <>
+  const body = (
+    <View style={styles.body}>
       <View style={styles.header}>
         <Text style={styles.title} numberOfLines={2}>
           {title}
@@ -67,7 +77,7 @@ export function InfoCard({
           ) : date || actions ? (
             <View style={styles.metaSpacer} />
           ) : null}
-          {actions}
+          {!selectable ? actions : null}
         </View>
       ) : null}
       {badge ? (
@@ -82,23 +92,36 @@ export function InfoCard({
           </Text>
         </View>
       ) : null}
-      {children}
-    </>
+      {!selectable ? children : null}
+    </View>
   );
 
-  if (onPress) {
+  const content = (
+    <View style={[styles.row, selectable && styles.rowSelectable]}>
+      {selectable ? <SelectMark selected={selected} /> : null}
+      {body}
+    </View>
+  );
+
+  const cardStyle = [
+    styles.card,
+    selectable && selected && styles.cardSelected,
+  ];
+
+  if (pressHandler) {
     return (
       <Pressable
-        accessibilityRole="button"
-        onPress={onPress}
-        style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+        accessibilityRole={selectable ? 'checkbox' : 'button'}
+        accessibilityState={selectable ? { checked: selected } : undefined}
+        onPress={pressHandler}
+        style={({ pressed }) => [...cardStyle, pressed && styles.pressed]}
       >
         {content}
       </Pressable>
     );
   }
 
-  return <View style={styles.card}>{content}</View>;
+  return <View style={cardStyle}>{content}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -108,6 +131,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 16,
     padding: 16,
+    gap: 8,
+  },
+  cardSelected: {
+    borderColor: colors.accent,
+    backgroundColor: colors.accentSoft,
+  },
+  row: {
+    gap: 8,
+  },
+  rowSelectable: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  body: {
+    flex: 1,
+    minWidth: 0,
     gap: 8,
   },
   pressed: {

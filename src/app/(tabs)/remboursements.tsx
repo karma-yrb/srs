@@ -1,11 +1,13 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
+import { ListToolbar } from '@/components/ListToolbar';
 import { Screen } from '@/components/Screen';
 import { centsToEuroLabel } from '@/domain/resteACharge';
+import { useListSelection } from '@/hooks/useListSelection';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
@@ -17,7 +19,9 @@ export default function RemboursementsScreen() {
     cpamReimbursements,
     mutualReimbursements,
     deleteCpamReimbursement,
+    deleteCpamReimbursements,
     deleteMutualReimbursement,
+    deleteMutualReimbursements,
   } = useProofStore();
   const confirm = useConfirm();
 
@@ -41,6 +45,17 @@ export default function RemboursementsScreen() {
       ),
     [activeCareIds, mutualReimbursements],
   );
+
+  const cpamIds = useMemo(
+    () => activeCpam.map((item) => item.id),
+    [activeCpam],
+  );
+  const mutualIds = useMemo(
+    () => activeMutual.map((item) => item.id),
+    [activeMutual],
+  );
+  const cpamSelection = useListSelection(cpamIds);
+  const mutualSelection = useListSelection(mutualIds);
 
   function careLabel(careExpenseId: string): string {
     return (
@@ -75,15 +90,73 @@ export default function RemboursementsScreen() {
     });
   }
 
+  function askDeleteSelectedCpam() {
+    const count = cpamSelection.selectedCount;
+    if (count === 0) {
+      return;
+    }
+    void confirm({
+      title:
+        count === 1
+          ? 'Supprimer ce remboursement CPAM ?'
+          : `Supprimer ${count} remboursements CPAM ?`,
+      message: 'Les virements liés perdront uniquement ces liens.',
+      tone: 'danger',
+      confirmLabel: 'Supprimer',
+    }).then((ok) => {
+      if (!ok) {
+        return;
+      }
+      deleteCpamReimbursements(cpamSelection.selectedIds);
+      cpamSelection.exit();
+    });
+  }
+
+  function askDeleteSelectedMutual() {
+    const count = mutualSelection.selectedCount;
+    if (count === 0) {
+      return;
+    }
+    void confirm({
+      title:
+        count === 1
+          ? 'Supprimer ce remboursement mutuelle ?'
+          : `Supprimer ${count} remboursements mutuelle ?`,
+      message: 'Les virements liés perdront uniquement ces liens.',
+      tone: 'danger',
+      confirmLabel: 'Supprimer',
+    }).then((ok) => {
+      if (!ok) {
+        return;
+      }
+      deleteMutualReimbursements(mutualSelection.selectedIds);
+      mutualSelection.exit();
+    });
+  }
+
   return (
     <Screen
       title="Remboursements"
       subtitle="Parts CPAM et mutuelle du bénéficiaire actif."
     >
       <ActiveBeneficiaryPicker />
-      <Text style={{ fontWeight: '700', fontSize: 16, color: colors.text }}>
-        CPAM
-      </Text>
+      <View style={{ gap: 8 }}>
+        <Text style={{ fontWeight: '700', fontSize: 16, color: colors.text }}>
+          CPAM
+        </Text>
+        <ListToolbar
+          total={activeCpam.length}
+          itemLabel="remboursement(s)"
+          selectionActive={cpamSelection.active}
+          selectedCount={cpamSelection.selectedCount}
+          allSelected={cpamSelection.allSelected}
+          onEnterSelection={cpamSelection.enter}
+          onExitSelection={cpamSelection.exit}
+          onSelectAll={cpamSelection.selectAll}
+          onClearSelection={cpamSelection.clear}
+          onDeleteSelected={askDeleteSelectedCpam}
+        />
+      </View>
       {activeCpam.map((item) => (
         <InfoCard
           key={item.id}
@@ -91,6 +164,9 @@ export default function RemboursementsScreen() {
           meta={`${item.paymentDate ? formatDisplayDate(item.paymentDate) : 'Date à confirmer'}${item.reference ? ` · ${item.reference}` : ''}`}
           amount={centsToEuroLabel(item.amountCents)}
           badge={`CPAM · ${item.status}`}
+          selectable={cpamSelection.active}
+          selected={cpamSelection.isSelected(item.id)}
+          onToggleSelect={() => cpamSelection.toggle(item.id)}
           actions={
             <EntityActions
               onEdit={() =>
@@ -105,9 +181,23 @@ export default function RemboursementsScreen() {
         />
       ))}
 
-      <Text style={{ fontWeight: '700', fontSize: 16, color: colors.text }}>
-        Mutuelle
-      </Text>
+      <View style={{ gap: 8 }}>
+        <Text style={{ fontWeight: '700', fontSize: 16, color: colors.text }}>
+          Mutuelle
+        </Text>
+        <ListToolbar
+          total={activeMutual.length}
+          itemLabel="remboursement(s)"
+          selectionActive={mutualSelection.active}
+          selectedCount={mutualSelection.selectedCount}
+          allSelected={mutualSelection.allSelected}
+          onEnterSelection={mutualSelection.enter}
+          onExitSelection={mutualSelection.exit}
+          onSelectAll={mutualSelection.selectAll}
+          onClearSelection={mutualSelection.clear}
+          onDeleteSelected={askDeleteSelectedMutual}
+        />
+      </View>
       {activeMutual.map((item) => (
         <InfoCard
           key={item.id}
@@ -115,6 +205,9 @@ export default function RemboursementsScreen() {
           meta={`${item.insurerName} · ${item.paymentDate ? formatDisplayDate(item.paymentDate) : 'Date à confirmer'}${item.reference ? ` · ${item.reference}` : ''}`}
           amount={centsToEuroLabel(item.amountCents)}
           badge={`Mutuelle · ${item.status}`}
+          selectable={mutualSelection.active}
+          selected={mutualSelection.isSelected(item.id)}
+          onToggleSelect={() => mutualSelection.toggle(item.id)}
           actions={
             <EntityActions
               onEdit={() =>
