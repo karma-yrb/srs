@@ -1,0 +1,263 @@
+/**
+ * Effets métier purs lors du rattachement d’une preuve à un soin :
+ * statut / montant payé, créations CPAM / mutuelle / virement.
+ * Pas de React — testable unitairement.
+ */
+
+import {
+  paymentAmountCents,
+  statusFromProofLine,
+} from './carePaidFromProof';
+import { advanceCareStatus, statusFromProofType } from './careStatus';
+import type { ExtractedLine } from '../types/preuve';
+import type {
+  BankTransfer,
+  CareExpense,
+  CpamReimbursement,
+  MutualReimbursement,
+  ReimbursementStatus,
+} from '../types/remboursement';
+
+export type ProofSideEffectState = {
+  careExpenses: CareExpense[];
+  cpamReimbursements: CpamReimbursement[];
+  mutualReimbursements: MutualReimbursement[];
+  bankTransfers: BankTransfer[];
+};
+
+export type CreateIdFn = (prefix: string) => string;
+
+function defaultCreateId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function patchCareForLine(
+  care: CareExpense,
+  line: ExtractedLine,
+  careExpenseId: string,
+): CareExpense {
+  if (care.id !== careExpenseId) {
+    return care;
+  }
+  const nextStatus = statusFromProofLine(line);
+  const paidCents = paymentAmountCents(line);
+  const nextNotes =
+    line.proofType === 'paiement_soin' && line.reference
+      ? care.notes?.includes(line.reference)
+        ? care.notes
+        : [care.notes, `Réf ${line.reference}`].filter(Boolean).join(' · ')
+      : care.notes;
+  return {
+    ...care,
+    status:
+      nextStatus != null
+        ? advanceCareStatus(care.status, nextStatus)
+        : care.status,
+    ...(paidCents != null ? { amountPaidCents: paidCents } : {}),
+    ...(line.label && line.proofType === 'paiement_soin'
+      ? { label: line.label }
+      : {}),
+    ...(nextNotes !== care.notes ? { notes: nextNotes } : {}),
+  };
+}
+
+function upsertCpam(
+  prev: CpamReimbursement[],
+  line: ExtractedLine,
+  careExpenseId: string,
+  createId: CreateIdFn,
+): CpamReimbursement[] {
+  if (line.proofType !== 'releve_cpam' || line.amountCents == null) {
+    return prev;
+  }
+  const existing = prev.find((item) => item.careExpenseId === careExpenseId);
+  if (existing) {
+    return prev.map((item) =>
+      item.id === existing.id
+        ? {
+            ...item,
+            amountCents: line.amountCents ?? item.amountCents,
+            paymentDate: line.date ?? item.paymentDate,
+            status: 'attendu' as ReimbursementStatus,
+            reference: line.reference ?? item.reference,
+          }
+        : item,
+    );
+  }
+  return [
+    ...prev,
+    {
+      id: createId('cpam'),
+      careExpenseId,
+      amountCents: line.amountCents,
+      paymentDate: line.date,
+      status: 'attendu' as const,
+      reference: line.reference,
+    },
+  ];
+}
+
+function upsertMutual(
+  prev: MutualReimbursement[],
+  line: ExtractedLine,
+  careExpenseId: string,
+  createId: CreateIdFn,
+): MutualReimbursement[] {
+  if (line.proofType !== 'releve_mutuelle' || line.amountCents == null) {
+    return prev;
+  }
+  const existing = prev.find((item) => item.careExpenseId === careExpenseId);
+  if (existing) {
+    return prev.map((item) =>
+      item.id === existing.id
+        ? {
+            ...item,
+            amountCents: line.amountCents ?? item.amountCents,
+            paymentDate: line.date ?? item.paymentDate,
+            status: 'attendu' as ReimbursementStatus,
+            reference: line.reference ?? item.reference,
+          }
+        : item,
+    );
+  }
+  return [
+    ...prev,
+    {
+      id: createId('mut'),
+      careExpenseId,
+      insurerName: line.label ?? 'Mutuelle',
+      amountCents: line.amountCents,
+      paymentDate: line.date,
+      status: 'attendu' as const,
+      reference: line.reference,
+    },
+  ];
+}
+
+function applyBankTransfer(
+  state: ProofSideEffectState,
+  line: ExtractedLine,
+  careExpenseId: string,
+  createId: CreateIdFn,
+): ProofSideEffectState {
+  if (line.proofType !== 'virement_banque' || line.amountCents == null) {
+    return state;
+  }
+
+  const haystack = `${line.label ?? ''} ${line.reference ?? ''}`.toLowerCase();
+  const source = haystack.includes('mutuel')
+    ? 'mutuelle'
+    : haystack.includes('cpam')
+      ? 'cpam'
+      : 'inconnu';
+
+  let careExpenses = state.careExpenses.map((care) =>
+    care.id === careExpenseId
+      ? {
+          ...care,
+          status: advanceCareStatus(
+            care.status,
+            statusFromProofType(line.proofType, source),
+          ),
+        }
+      : care,
+  );
+
+  let cpamReimbursements = state.cpamReimbursements;
+  let mutualReimbursements = state.mutualReimbursements;
+  const linkedIds: string[] = [];
+
+  if (source === 'cpam') {
+    const cpam = cpamReimbursements.find(
+      (item) => item.careExpenseId === careExpenseId,
+    );
+    if (cpam) {
+      linkedIds.push(cpam.id);
+      cpamReimbursements = cpamReimbursements.map((item) =>
+        item.id === cpam.id ? { ...item, status: 'recu' } : item,
+      );
+    }
+  }
+  if (source === 'mutuelle') {
+    const mutual = mutualReimbursements.find(
+      (item) => item.careExpenseId === careExpenseId,
+    );
+    if (mutual) {
+      linkedIds.push(mutual.id);
+      mutualReimbursements = mutualReimbursements.map((item) =>
+        item.id === mutual.id ? { ...item, status: 'recu' } : item,
+      );
+    }
+  }
+
+  const transfer: BankTransfer = {
+    id: createId('bank'),
+    receivedAt: line.date ?? new Date().toISOString().slice(0, 10),
+    amountCents: line.amountCents,
+    label: line.label ?? 'Virement',
+    source,
+    linkedReimbursementIds: linkedIds,
+  };
+
+  return {
+    careExpenses,
+    cpamReimbursements,
+    mutualReimbursements,
+    bankTransfers: [transfer, ...state.bankTransfers],
+  };
+}
+
+/**
+ * Applique les effets d’une preuve rattachée à un soin.
+ * Retourne les slices mises à jour (immutables).
+ */
+export function applyProofSideEffects(params: {
+  line: ExtractedLine;
+  careExpenseId: string;
+  state: ProofSideEffectState;
+  createId?: CreateIdFn;
+}): ProofSideEffectState {
+  const createId = params.createId ?? defaultCreateId;
+  const { line, careExpenseId } = params;
+
+  let next: ProofSideEffectState = {
+    careExpenses: params.state.careExpenses.map((care) =>
+      patchCareForLine(care, line, careExpenseId),
+    ),
+    cpamReimbursements: upsertCpam(
+      params.state.cpamReimbursements,
+      line,
+      careExpenseId,
+      createId,
+    ),
+    mutualReimbursements: upsertMutual(
+      params.state.mutualReimbursements,
+      line,
+      careExpenseId,
+      createId,
+    ),
+    bankTransfers: params.state.bankTransfers,
+  };
+
+  next = applyBankTransfer(next, line, careExpenseId, createId);
+  return next;
+}
+
+/** Enchaîne plusieurs preuves (ex. sœurs même réf) sur le même soin. */
+export function applyProofSideEffectsForLines(params: {
+  lines: ExtractedLine[];
+  careExpenseId: string;
+  state: ProofSideEffectState;
+  createId?: CreateIdFn;
+}): ProofSideEffectState {
+  return params.lines.reduce(
+    (state, line) =>
+      applyProofSideEffects({
+        line,
+        careExpenseId: params.careExpenseId,
+        state,
+        createId: params.createId,
+      }),
+    params.state,
+  );
+}

@@ -24,25 +24,27 @@ import {
   relinkOrphanPaymentLines,
   statusFromProofLine,
 } from '@/domain/carePaidFromProof';
-import { advanceCareStatus, statusFromProofType } from '@/domain/careStatus';
+import { advanceCareStatus } from '@/domain/careStatus';
 import {
   findSiblingLinesByReference,
   groupLinesByReference,
 } from '@/domain/cpamMatching';
 import { reconcileCareExpense } from '@/domain/resteACharge';
 import {
+  applyProofSideEffectsForLines,
+  type ProofSideEffectState,
+} from '@/domain/proofSideEffects';
+import {
   buildSnapshot,
   loadLocalSnapshot,
-  saveLocalSnapshot,
   type AppSnapshot,
 } from '@/lib/snapshot';
-import {
-  createDefaultSnapshotFromSamples,
-  hydrateSnapshotOnLogin,
-  saveRemoteSnapshot,
-} from '@/lib/snapshotRemote';
-import { getSupabaseClient } from '@/lib/supabase';
+import { createDefaultSnapshotFromSamples } from '@/lib/snapshotRemote';
 import { useAuth } from '@/state/AuthStore';
+import {
+  useSnapshotSync,
+  type SyncStatus,
+} from '@/state/useSnapshotSync';
 import type {
   ExtractedLine,
   LineExtractionSource,
@@ -57,8 +59,9 @@ import type {
   CareReconciliation,
   CpamReimbursement,
   MutualReimbursement,
-  ReimbursementStatus,
 } from '@/types/remboursement';
+
+export type { SyncStatus };
 
 function createId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -255,13 +258,6 @@ type ProofStoreValue = {
   pushSnapshotNow: () => Promise<boolean>;
 };
 
-export type SyncStatus =
-  | 'local_only'
-  | 'idle'
-  | 'hydrating'
-  | 'saving'
-  | 'error';
-
 const ProofStoreContext = createContext<ProofStoreValue | null>(null);
 
 function stripReimbursementLinks(
@@ -293,19 +289,27 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   const [bankTransfers, setBankTransfers] = useState(initial.bankTransfers);
   const [batches, setBatches] = useState<ProofBatch[]>(initial.batches);
   const [lines, setLines] = useState<ExtractedLine[]>(initial.lines);
-  const [cloudSync, setCloudSync] = useState<
-    Exclude<SyncStatus, 'local_only'>
-  >('idle');
-  const [syncError, setSyncError] = useState<string | null>(null);
-  const syncStatus: SyncStatus = auth.configured ? cloudSync : 'local_only';
   const skipRemotePushRef = useRef(false);
-  const hydratedUserRef = useRef<string | null>(null);
-  const remoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const linesRef = useRef(lines);
+  const sideEffectStateRef = useRef<ProofSideEffectState>({
+    careExpenses: initial.careExpenses,
+    cpamReimbursements: initial.cpamReimbursements,
+    mutualReimbursements: initial.mutualReimbursements,
+    bankTransfers: initial.bankTransfers,
+  });
 
   useEffect(() => {
     linesRef.current = lines;
   }, [lines]);
+
+  useEffect(() => {
+    sideEffectStateRef.current = {
+      careExpenses,
+      cpamReimbursements,
+      mutualReimbursements,
+      bankTransfers,
+    };
+  }, [bankTransfers, careExpenses, cpamReimbursements, mutualReimbursements]);
 
   const applySnapshot = useCallback((snapshot: AppSnapshot) => {
     skipRemotePushRef.current = true;
@@ -347,123 +351,40 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  // Persistance locale complète (debounce léger)
-  useEffect(() => {
-    const snapshot = currentSnapshot();
-    const timer = setTimeout(() => {
-      saveLocalSnapshot(snapshot);
-    }, 200);
-    return () => clearTimeout(timer);
-  }, [currentSnapshot]);
+  const { syncStatus, syncError, pushSnapshotNow } = useSnapshotSync({
+    auth,
+    currentSnapshot,
+    applySnapshot,
+    createDefaultSnapshot: createSampleSnapshot,
+    skipRemotePushRef,
+    mutationDeps: {
+      beneficiaries,
+      activeBeneficiaryId,
+      careExpenses,
+      cpamReimbursements,
+      mutualReimbursements,
+      bankTransfers,
+      batches,
+      lines,
+    },
+  });
 
-  const pushSnapshotNow = useCallback(async () => {
-    if (!auth.configured || auth.status !== 'authenticated' || !auth.user) {
-      return false;
-    }
-    try {
-      setCloudSync('saving');
-      setSyncError(null);
-      const client = getSupabaseClient();
-      await saveRemoteSnapshot(client, auth.user.id, currentSnapshot());
-      setCloudSync('idle');
-      return true;
-    } catch (err) {
-      setCloudSync('error');
-      setSyncError(
-        err instanceof Error ? err.message : 'Échec de la sync cloud.',
-      );
-      return false;
-    }
-  }, [auth.configured, auth.status, auth.user, currentSnapshot]);
-
-  // Hydratation cloud au login (remote prioritaire)
-  useEffect(() => {
-    if (!auth.configured || auth.status !== 'authenticated' || !auth.user) {
-      hydratedUserRef.current = null;
-      return;
-    }
-    if (hydratedUserRef.current === auth.user.id) {
-      return;
-    }
-
-    let cancelled = false;
-    const userId = auth.user.id;
-
-    void (async () => {
-      setCloudSync('hydrating');
-      setSyncError(null);
-      try {
-        const client = getSupabaseClient();
-        const local = loadLocalSnapshot() ?? currentSnapshot();
-        const result = await hydrateSnapshotOnLogin({
-          client,
-          userId,
-          local,
-          createDefault: createSampleSnapshot,
-        });
-        if (cancelled) {
-          return;
-        }
-        applySnapshot(result.snapshot);
-        saveLocalSnapshot(result.snapshot);
-        hydratedUserRef.current = userId;
-        setCloudSync('idle');
-      } catch (err) {
-        if (cancelled) {
-          return;
-        }
-        setCloudSync('error');
-        setSyncError(
-          err instanceof Error ? err.message : 'Échec hydratation cloud.',
-        );
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-    // currentSnapshot volontairement omis : hydratation une fois par user
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth.configured, auth.status, auth.user, applySnapshot]);
-
-  // Push cloud debouncé après mutations locales
-  useEffect(() => {
-    if (
-      !auth.configured ||
-      auth.status !== 'authenticated' ||
-      !auth.user ||
-      skipRemotePushRef.current ||
-      hydratedUserRef.current !== auth.user.id
-    ) {
-      return;
-    }
-
-    if (remoteTimerRef.current) {
-      clearTimeout(remoteTimerRef.current);
-    }
-    remoteTimerRef.current = setTimeout(() => {
-      void pushSnapshotNow();
-    }, 900);
-
-    return () => {
-      if (remoteTimerRef.current) {
-        clearTimeout(remoteTimerRef.current);
-      }
-    };
-  }, [
-    auth.configured,
-    auth.status,
-    auth.user,
-    beneficiaries,
-    activeBeneficiaryId,
-    careExpenses,
-    cpamReimbursements,
-    mutualReimbursements,
-    bankTransfers,
-    batches,
-    lines,
-    pushSnapshotNow,
-  ]);
+  const runProofSideEffects = useCallback(
+    (effectLines: ExtractedLine[], careExpenseId: string) => {
+      const next = applyProofSideEffectsForLines({
+        lines: effectLines,
+        careExpenseId,
+        state: sideEffectStateRef.current,
+        createId,
+      });
+      sideEffectStateRef.current = next;
+      setCareExpenses(next.careExpenses);
+      setCpamReimbursements(next.cpamReimbursements);
+      setMutualReimbursements(next.mutualReimbursements);
+      setBankTransfers(next.bankTransfers);
+    },
+    [],
+  );
 
   const setActiveBeneficiaryId = useCallback(
     (id: string) => {
@@ -740,173 +661,6 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const applyProofSideEffects = useCallback(
-    (line: ExtractedLine, careExpenseId: string) => {
-      // Paiement sans montant : ne compte pas comme « Payé ».
-      const nextStatus = statusFromProofLine(line);
-      const paidCents = paymentAmountCents(line);
-
-      setCareExpenses((prev) =>
-        prev.map((care) => {
-          if (care.id !== careExpenseId) {
-            return care;
-          }
-          const nextNotes =
-            line.proofType === 'paiement_soin' && line.reference
-              ? care.notes?.includes(line.reference)
-                ? care.notes
-                : [care.notes, `Réf ${line.reference}`]
-                    .filter(Boolean)
-                    .join(' · ')
-              : care.notes;
-          return {
-            ...care,
-            // Jamais avancer vers « Payé » sans montant sur la preuve paiement.
-            status:
-              nextStatus != null
-                ? advanceCareStatus(care.status, nextStatus)
-                : care.status,
-            // Paiement de soin → toujours propager le montant payé (y compris
-            // si le soin était encore à 0 après une création ratée).
-            ...(paidCents != null ? { amountPaidCents: paidCents } : {}),
-            ...(line.label && line.proofType === 'paiement_soin'
-              ? { label: line.label }
-              : {}),
-            ...(nextNotes !== care.notes ? { notes: nextNotes } : {}),
-          };
-        }),
-      );
-
-      if (line.proofType === 'releve_cpam' && line.amountCents != null) {
-        setCpamReimbursements((prev) => {
-          const existing = prev.find(
-            (item) => item.careExpenseId === careExpenseId,
-          );
-          if (existing) {
-            return prev.map((item) =>
-              item.id === existing.id
-                ? {
-                    ...item,
-                    amountCents: line.amountCents ?? item.amountCents,
-                    paymentDate: line.date ?? item.paymentDate,
-                    status: 'attendu' as ReimbursementStatus,
-                    reference: line.reference ?? item.reference,
-                  }
-                : item,
-            );
-          }
-          return [
-            ...prev,
-            {
-              id: createId('cpam'),
-              careExpenseId,
-              amountCents: line.amountCents!,
-              paymentDate: line.date,
-              status: 'attendu' as const,
-              reference: line.reference,
-            },
-          ];
-        });
-      }
-
-      if (line.proofType === 'releve_mutuelle' && line.amountCents != null) {
-        setMutualReimbursements((prev) => {
-          const existing = prev.find(
-            (item) => item.careExpenseId === careExpenseId,
-          );
-          if (existing) {
-            return prev.map((item) =>
-              item.id === existing.id
-                ? {
-                    ...item,
-                    amountCents: line.amountCents ?? item.amountCents,
-                    paymentDate: line.date ?? item.paymentDate,
-                    status: 'attendu' as ReimbursementStatus,
-                    reference: line.reference ?? item.reference,
-                  }
-                : item,
-            );
-          }
-          return [
-            ...prev,
-            {
-              id: createId('mut'),
-              careExpenseId,
-              insurerName: line.label ?? 'Mutuelle',
-              amountCents: line.amountCents!,
-              paymentDate: line.date,
-              status: 'attendu' as const,
-              reference: line.reference,
-            },
-          ];
-        });
-      }
-
-      if (line.proofType === 'virement_banque' && line.amountCents != null) {
-        const haystack =
-          `${line.label ?? ''} ${line.reference ?? ''}`.toLowerCase();
-        const source = haystack.includes('mutuel')
-          ? 'mutuelle'
-          : haystack.includes('cpam')
-            ? 'cpam'
-            : 'inconnu';
-
-        setCareExpenses((prev) =>
-          prev.map((care) =>
-            care.id === careExpenseId
-              ? {
-                  ...care,
-                  status: advanceCareStatus(
-                    care.status,
-                    statusFromProofType(line.proofType, source),
-                  ),
-                }
-              : care,
-          ),
-        );
-
-        const linkedIds: string[] = [];
-        if (source === 'cpam') {
-          const cpam = cpamReimbursements.find(
-            (item) => item.careExpenseId === careExpenseId,
-          );
-          if (cpam) {
-            linkedIds.push(cpam.id);
-            setCpamReimbursements((prev) =>
-              prev.map((item) =>
-                item.id === cpam.id ? { ...item, status: 'recu' } : item,
-              ),
-            );
-          }
-        }
-        if (source === 'mutuelle') {
-          const mutual = mutualReimbursements.find(
-            (item) => item.careExpenseId === careExpenseId,
-          );
-          if (mutual) {
-            linkedIds.push(mutual.id);
-            setMutualReimbursements((prev) =>
-              prev.map((item) =>
-                item.id === mutual.id ? { ...item, status: 'recu' } : item,
-              ),
-            );
-          }
-        }
-
-        const transfer: BankTransfer = {
-          id: createId('bank'),
-          receivedAt: line.date ?? new Date().toISOString().slice(0, 10),
-          amountCents: line.amountCents,
-          label: line.label ?? 'Virement',
-          source,
-          linkedReimbursementIds: linkedIds,
-        };
-        setBankTransfers((prev) => [transfer, ...prev]);
-      }
-    },
-    [cpamReimbursements, mutualReimbursements],
-  );
-
   /** Lignes sœurs (même réf CPAM) rattachables au même soin. */
   const collectLinkableSiblingIds = useCallback(
     (target: ExtractedLine, allLines: ExtractedLine[]): string[] => {
@@ -938,9 +692,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         const idSet = new Set<string>([lineId, ...siblingIds]);
         const targets = prev.filter((line) => idSet.has(line.id));
         queueMicrotask(() => {
-          for (const item of targets) {
-            applyProofSideEffects(item, careExpenseId);
-          }
+          runProofSideEffects(targets, careExpenseId);
         });
         return prev.map((line) =>
           idSet.has(line.id)
@@ -953,7 +705,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         );
       });
     },
-    [applyProofSideEffects, collectLinkableSiblingIds],
+    [collectLinkableSiblingIds, runProofSideEffects],
   );
 
   const linkLinesToCare = useCallback(
@@ -975,9 +727,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         }
         const targets = prev.filter((line) => idSet.has(line.id));
         queueMicrotask(() => {
-          for (const target of targets) {
-            applyProofSideEffects(target, careExpenseId);
-          }
+          runProofSideEffects(targets, careExpenseId);
         });
         return prev.map((line) =>
           idSet.has(line.id)
@@ -990,7 +740,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         );
       });
     },
-    [applyProofSideEffects, collectLinkableSiblingIds],
+    [collectLinkableSiblingIds, runProofSideEffects],
   );
 
   const createCareFromLine = useCallback(
@@ -1052,7 +802,15 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         status,
         notes,
       };
-      setCareExpenses((prev) => [care, ...prev]);
+      setCareExpenses((prev) => {
+        const withCare = [care, ...prev];
+        // Ref à jour avant le microtask des side-effects (évite d’écraser le soin).
+        sideEffectStateRef.current = {
+          ...sideEffectStateRef.current,
+          careExpenses: withCare,
+        };
+        return withCare;
+      });
 
       setLines((prev) =>
         prev.map((item) =>
@@ -1066,18 +824,16 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         ),
       );
       queueMicrotask(() => {
-        for (const target of targets) {
-          applyProofSideEffects(target, careId);
-        }
+        runProofSideEffects(targets, careId);
       });
 
       return careId;
     },
     [
       activeBeneficiaryId,
-      applyProofSideEffects,
       beneficiaries,
       collectLinkableSiblingIds,
+      runProofSideEffects,
     ],
   );
 

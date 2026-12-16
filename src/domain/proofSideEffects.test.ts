@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import {
+  applyProofSideEffects,
+  applyProofSideEffectsForLines,
+  type ProofSideEffectState,
+} from './proofSideEffects';
+import type { ExtractedLine } from '../types/preuve';
+import type { CareExpense } from '../types/remboursement';
+
+function care(partial: Partial<CareExpense> & { id: string }): CareExpense {
+  return {
+    label: 'Consultation',
+    practitioner: 'Dr Test',
+    careDate: '2024-01-10',
+    amountPaidCents: 0,
+    status: 'cpam_annonce',
+    beneficiaryId: 'ben-1',
+    ...partial,
+  };
+}
+
+function line(
+  partial: Partial<ExtractedLine> & {
+    id: string;
+    proofType: ExtractedLine['proofType'];
+  },
+): ExtractedLine {
+  return {
+    batchId: 'batch-1',
+    confidence: 0.9,
+    ocrSource: 'manual',
+    validationStatus: 'classee',
+    ...partial,
+  };
+}
+
+function emptyState(cares: CareExpense[] = []): ProofSideEffectState {
+  return {
+    careExpenses: cares,
+    cpamReimbursements: [],
+    mutualReimbursements: [],
+    bankTransfers: [],
+  };
+}
+
+const createId = (prefix: string) => `${prefix}-fixed`;
+
+describe('applyProofSideEffects', () => {
+  it('propage montant + libellé depuis un paiement de soin (sans reculer le statut)', () => {
+    const state = emptyState([
+      care({ id: 'care-1', amountPaidCents: 0, status: 'cpam_annonce' }),
+    ]);
+    const next = applyProofSideEffects({
+      line: line({
+        id: 'l1',
+        proofType: 'paiement_soin',
+        amountCents: 2500,
+        label: 'Médecin',
+        reference: 'ABC',
+      }),
+      careExpenseId: 'care-1',
+      state,
+      createId,
+    });
+    assert.equal(next.careExpenses[0].amountPaidCents, 2500);
+    // Timeline : paye < cpam_annonce — on ne recule pas.
+    assert.equal(next.careExpenses[0].status, 'cpam_annonce');
+    assert.equal(next.careExpenses[0].label, 'Médecin');
+    assert.match(next.careExpenses[0].notes ?? '', /Réf ABC/);
+  });
+
+  it('ne marque pas Payé si paiement sans montant', () => {
+    const state = emptyState([
+      care({ id: 'care-1', amountPaidCents: 0, status: 'cpam_annonce' }),
+    ]);
+    const next = applyProofSideEffects({
+      line: line({
+        id: 'l1',
+        proofType: 'paiement_soin',
+        amountCents: 0,
+      }),
+      careExpenseId: 'care-1',
+      state,
+      createId,
+    });
+    assert.equal(next.careExpenses[0].status, 'cpam_annonce');
+    assert.equal(next.careExpenses[0].amountPaidCents, 0);
+  });
+
+  it('crée un remboursement CPAM attendu', () => {
+    const state = emptyState([care({ id: 'care-1' })]);
+    const next = applyProofSideEffects({
+      line: line({
+        id: 'l1',
+        proofType: 'releve_cpam',
+        amountCents: 1200,
+        date: '2024-02-01',
+        reference: 'REF1',
+      }),
+      careExpenseId: 'care-1',
+      state,
+      createId,
+    });
+    assert.equal(next.cpamReimbursements.length, 1);
+    assert.equal(next.cpamReimbursements[0].amountCents, 1200);
+    assert.equal(next.cpamReimbursements[0].status, 'attendu');
+    assert.equal(next.cpamReimbursements[0].reference, 'REF1');
+    assert.equal(next.careExpenses[0].status, 'cpam_annonce');
+  });
+
+  it('crée un virement et marque CPAM reçu si libellé CPAM', () => {
+    const state: ProofSideEffectState = {
+      careExpenses: [care({ id: 'care-1', status: 'cpam_annonce' })],
+      cpamReimbursements: [
+        {
+          id: 'cpam-1',
+          careExpenseId: 'care-1',
+          amountCents: 1000,
+          status: 'attendu',
+        },
+      ],
+      mutualReimbursements: [],
+      bankTransfers: [],
+    };
+    const next = applyProofSideEffects({
+      line: line({
+        id: 'l1',
+        proofType: 'virement_banque',
+        amountCents: 1000,
+        label: 'VIR CPAM',
+        date: '2024-03-01',
+      }),
+      careExpenseId: 'care-1',
+      state,
+      createId,
+    });
+    assert.equal(next.bankTransfers.length, 1);
+    assert.equal(next.bankTransfers[0].source, 'cpam');
+    assert.deepEqual(next.bankTransfers[0].linkedReimbursementIds, ['cpam-1']);
+    assert.equal(next.cpamReimbursements[0].status, 'recu');
+    assert.equal(next.careExpenses[0].status, 'cpam_vire');
+  });
+
+  it('enchaîne plusieurs lignes sœurs sans écraser le montant', () => {
+    const state = emptyState([
+      care({ id: 'care-1', amountPaidCents: 0, status: 'cpam_annonce' }),
+    ]);
+    const next = applyProofSideEffectsForLines({
+      lines: [
+        line({
+          id: 'l1',
+          proofType: 'paiement_soin',
+          amountCents: 3000,
+          label: 'Pharmacie',
+        }),
+        line({
+          id: 'l2',
+          proofType: 'releve_cpam',
+          amountCents: 1500,
+          reference: 'R1',
+        }),
+      ],
+      careExpenseId: 'care-1',
+      state,
+      createId,
+    });
+    assert.equal(next.careExpenses[0].amountPaidCents, 3000);
+    assert.equal(next.careExpenses[0].status, 'cpam_annonce');
+    assert.equal(next.cpamReimbursements.length, 1);
+    assert.equal(next.cpamReimbursements[0].amountCents, 1500);
+  });
+});
