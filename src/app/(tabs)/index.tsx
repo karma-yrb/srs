@@ -98,6 +98,7 @@ export default function DashboardScreen() {
           title="Preuves à classer"
           meta={`${linesToClassify.length} ligne(s) OCR validée(s) sans soin`}
           badge="Action"
+          onPress={() => router.push('/preuves')}
         />
       ) : null}
 
