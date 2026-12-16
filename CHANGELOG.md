@@ -8,6 +8,14 @@ et le projet suit le [Semantic Versioning](https://semver.org/lang/fr/).
 La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `src/version.ts`.
 
+## [0.14.0] — 2026-12-16
+
+sections File à classer et Preuves enregistrées repliables.
+
+### Fonctionnalités
+
+- preuves: sections File à classer et Preuves enregistrées repliables
+
 ## [0.13.4] — 2026-12-16
 
 propager le montant payé du paiement_soin et détail Synthèse.
@@ -279,3 +287,4 @@ déploiement GitHub Pages.
 [0.13.2]: https://github.com/karma-yrb/srs/releases/tag/v0.13.2
 [0.13.3]: https://github.com/karma-yrb/srs/releases/tag/v0.13.3
 [0.13.4]: https://github.com/karma-yrb/srs/releases/tag/v0.13.4
+[0.14.0]: https://github.com/karma-yrb/srs/releases/tag/v0.14.0
