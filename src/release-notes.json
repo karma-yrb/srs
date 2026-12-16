@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.18.1",
+    "date": "2026-12-16",
+    "summary": "Tests anti-régression : affichage montants et filtre Consultation/Pharmacie.",
+    "sections": [
+      {
+        "heading": "Tests",
+        "items": [
+          "careAmountDisplay (anti-0 €)",
+          "filtre careCategory consultation/pharmacie"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.18.0",
     "date": "2026-12-16",
     "summary": "Fonctionnalités : carte Preuves à classer cliquable vers Preuves · helper confirmDelete · createId UUID · prefs Collapsible hors snapshot.",
@@ -175,19 +189,6 @@
         "heading": "UI",
         "items": [
           "masquer la bannière lot si plus aucune ligne à valider"
-        ]
-      }
-    ]
-  },
-  {
-    "version": "0.13.0",
-    "date": "2026-12-16",
-    "summary": "lier tickets/honoraires aux groupes réf avec score flou et lot.",
-    "sections": [
-      {
-        "heading": "Fonctionnalités",
-        "items": [
-          "cpam: lier tickets/honoraires aux groupes réf avec score flou et lot"
         ]
       }
     ]

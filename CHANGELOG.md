@@ -9,6 +9,15 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.18.1] — 2026-12-16
+
+Tests anti-régression : affichage montants et filtre Consultation/Pharmacie.
+
+### Tests
+
+- careAmountDisplay (anti-0 €)
+- filtre careCategory consultation/pharmacie
+
 ## [0.18.0] — 2026-12-16
 
 Fonctionnalités : carte Preuves à classer cliquable vers Preuves · helper confirmDelete · createId UUID · prefs Collapsible hors snapshot.
@@ -370,3 +379,4 @@ déploiement GitHub Pages.
 [0.17.0]: https://github.com/karma-yrb/srs/releases/tag/v0.17.0
 [0.17.1]: https://github.com/karma-yrb/srs/releases/tag/v0.17.1
 [0.18.0]: https://github.com/karma-yrb/srs/releases/tag/v0.18.0
+[0.18.1]: https://github.com/karma-yrb/srs/releases/tag/v0.18.1
