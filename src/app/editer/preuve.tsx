@@ -119,13 +119,13 @@ export default function EditerPreuveScreen() {
         label="Réf liquidation CPAM"
         value={reference}
         onChangeText={setReference}
-        placeholder="0010-2536410005252"
+        placeholder="Saisir la réf CPAM"
       />
       <FieldEditor
         label="Code nature (PH7, G, CS…)"
         value={natureCode}
         onChangeText={setNatureCode}
-        placeholder="PH7"
+        placeholder="ex. PH7"
       />
 
       <Text style={styles.section}>Lien soin</Text>

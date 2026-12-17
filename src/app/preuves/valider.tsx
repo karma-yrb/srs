@@ -347,6 +347,14 @@ export default function ValiderOcrScreen() {
         />
       ) : null}
 
+      {!reference.trim() ? (
+        <NoticeBanner
+          tone="info"
+          title="Réf liquidation CPAM non extraite"
+          message="Sur un relevé assuré Ameli, la ligne « réf 0010 … » identifie la liquidation. Elle regroupe pharmacie/honoraires (même opération) et sert au rapprochement ticket ↔ relevé CPAM. Optionnelle ici : saisissez-la si vous la voyez sur la preuve, sinon laissez vide."
+        />
+      ) : null}
+
       <FieldEditor
         label={DATE_FIELD_LABEL}
         value={date}
@@ -365,7 +373,7 @@ export default function ValiderOcrScreen() {
         label="Réf liquidation CPAM (rapprochement)"
         value={reference}
         onChangeText={setReference}
-        placeholder="ex. 0010-2536410005252"
+        placeholder="Saisir la réf CPAM"
       />
       {currentLine.natureCode ? (
         <Text style={styles.natureHint}>
