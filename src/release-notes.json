@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.18.5",
+    "date": "2026-12-17",
+    "summary": "committer release-notes.json au bump pour l’UI Notes.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "release: committer release-notes.json au bump pour l’UI Notes"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.18.4",
     "date": "2026-12-17",
     "summary": "neutraliser le faux placeholder de réf CPAM.",
@@ -176,19 +189,6 @@
         "heading": "Fonctionnalités",
         "items": [
           "preuves: sections File à classer et Preuves enregistrées repliables"
-        ]
-      }
-    ]
-  },
-  {
-    "version": "0.13.4",
-    "date": "2026-12-16",
-    "summary": "propager le montant payé du paiement_soin et détail Synthèse.",
-    "sections": [
-      {
-        "heading": "Correctifs",
-        "items": [
-          "soins: propager le montant payé du paiement_soin et détail Synthèse"
         ]
       }
     ]
