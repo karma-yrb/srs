@@ -109,6 +109,9 @@ function careHasLinkedTransfer(
 /**
  * Présence des étapes déjà couvertes sur un soin (preuves liées, entités
  * remboursement / virement, ou statut quand les entités manquent encore).
+ *
+ * Une preuve déjà rattachée compte même sans montant (anti multi-paiements /
+ * multi-virements croisés).
  */
 export function careJourneyPresence(
   care: CareExpense,
@@ -122,6 +125,7 @@ export function careJourneyPresence(
 
   const depense =
     care.amountPaidCents > 0 ||
+    linked.some((line) => line.proofType === 'paiement_soin') ||
     linked.some((line) => paymentAmountCents(line) != null);
 
   const cpam =
@@ -148,7 +152,9 @@ export function careJourneyPresence(
 }
 
 /**
- * Suggestions « rattacher » : uniquement des étapes complémentaires.
+ * Suggestions « rattacher » : uniquement des étapes complémentaires, et
+ * jamais un soin déjà pourvu de la même étape (1 paiement / 1 CPAM /
+ * 1 mutuelle / 1 virement max — pas d’asso croisées multi).
  * - Depuis une dépense → CPAM / mutuelle / virement (jamais d’autres dépenses).
  * - Depuis CPAM / mutuelle / virement → privilégier la dépense de référence
  *   (et les soins auxquels cette étape manque encore).
@@ -161,17 +167,18 @@ export function isComplementaryCareSuggestion(
   const step = proofTypeToJourneyStep(line.proofType);
   const presence = careJourneyPresence(care, context);
 
-  // Jamais le même type d’étape déjà présent sur le soin.
+  // Déjà lié pour cette étape → ne plus proposer (acte↔CPAM, etc.).
   if (presence[step]) {
     return false;
   }
 
   if (step === 'depense') {
-    // Uniquement des soins déjà avancés côté CPAM / mutuelle / virement.
+    // Uniquement des soins déjà avancés côté CPAM / mutuelle / virement,
+    // et sans paiement déjà rattaché.
     return presence.cpam || presence.mutuelle || presence.virement;
   }
 
-  // CPAM / mutuelle / virement : étape manquante (dépense prioritaire au score).
+  // CPAM / mutuelle / virement : étape manquante seulement.
   return true;
 }
 

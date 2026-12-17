@@ -290,6 +290,146 @@ describe('careJourneyPresence / isComplementaryCareSuggestion', () => {
   });
 });
 
+describe('anti multi-paiements / multi-virements', () => {
+  it('ne propose plus un soin déjà lié acte ↔ CPAM pour un autre paiement', () => {
+    const payment = line({
+      id: 'p-new',
+      date: '2026-04-27',
+      amountCents: 3000,
+      label: 'Consultation généraliste',
+    });
+    const cares = [
+      care({
+        id: 'paired',
+        label: 'Consultation généraliste',
+        amountPaidCents: 3000,
+        status: 'cpam_annonce',
+        category: 'generaliste',
+      }),
+    ];
+    const linkedLines = [
+      line({
+        id: 'p-old',
+        careExpenseId: 'paired',
+        date: '2026-04-27',
+        amountCents: 3000,
+        label: 'Consultation généraliste',
+        validationStatus: 'classee',
+      }),
+      line({
+        id: 'cpam-old',
+        proofType: 'releve_cpam',
+        careExpenseId: 'paired',
+        date: '2026-04-28',
+        amountCents: 1670,
+        label: 'Consultation généraliste',
+        natureCode: 'G',
+        validationStatus: 'classee',
+      }),
+    ];
+    const cpam = [
+      {
+        id: 'cpam-1',
+        careExpenseId: 'paired',
+        amountCents: 1670,
+        status: 'attendu' as const,
+      },
+    ];
+    const suggestions = suggestCareMatchesDetailed(
+      payment,
+      cares,
+      cpam,
+      linkedLines,
+    );
+    assert.equal(suggestions.length, 0);
+  });
+
+  it('ne propose plus un soin qui a déjà un virement', () => {
+    const transfer = line({
+      id: 'vir-new',
+      proofType: 'virement_banque',
+      date: '2026-05-01',
+      amountCents: 1670,
+      label: 'Virement CPAM',
+    });
+    const cares = [
+      care({
+        id: 'with-transfer',
+        label: 'Consultation généraliste',
+        amountPaidCents: 3000,
+        status: 'cpam_vire',
+        category: 'generaliste',
+      }),
+    ];
+    const linkedLines = [
+      line({
+        id: 'vir-old',
+        proofType: 'virement_banque',
+        careExpenseId: 'with-transfer',
+        date: '2026-04-30',
+        amountCents: 1670,
+        label: 'Virement CPAM',
+        validationStatus: 'classee',
+      }),
+    ];
+    const suggestions = suggestCareMatchesDetailed(
+      transfer,
+      cares,
+      [],
+      linkedLines,
+    );
+    assert.equal(suggestions.length, 0);
+  });
+
+  it('compte un paiement lié même sans montant (anti multi)', () => {
+    const payment = line({
+      id: 'p-new',
+      date: '2026-04-27',
+      amountCents: 3000,
+      label: 'Consultation généraliste',
+    });
+    const cares = [
+      care({
+        id: 'has-linked-payment',
+        label: 'Consultation généraliste',
+        amountPaidCents: 0,
+        status: 'cpam_annonce',
+        category: 'generaliste',
+      }),
+    ];
+    const linkedLines = [
+      line({
+        id: 'p-old',
+        careExpenseId: 'has-linked-payment',
+        date: '2026-04-27',
+        amountCents: undefined,
+        label: 'Consultation généraliste',
+        validationStatus: 'classee',
+      }),
+    ];
+    const cpam = [
+      {
+        id: 'cpam-1',
+        careExpenseId: 'has-linked-payment',
+        amountCents: 1670,
+        status: 'attendu' as const,
+      },
+    ];
+    assert.equal(
+      careJourneyPresence(cares[0], { allLines: linkedLines, cpamReimbursements: cpam })
+        .depense,
+      true,
+    );
+    const suggestions = suggestCareMatchesDetailed(
+      payment,
+      cares,
+      cpam,
+      linkedLines,
+    );
+    assert.equal(suggestions.length, 0);
+  });
+});
+
 describe('matching catégories / tags', () => {
   it('exclut généraliste/remplaçant pour un CPAM spécialiste + psy', () => {
     const cpamLine = line({
