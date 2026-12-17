@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.23.0",
+    "date": "2026-12-17",
+    "summary": "Valider crée directement le soin pour un paiement.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "import: Valider crée directement le soin pour un paiement"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.22.0",
     "date": "2026-12-17",
     "summary": "menu 1/2/3, import Consultation/Pharmacie et raccourcis Ajouter.",
