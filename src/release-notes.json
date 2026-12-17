@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.25.0",
+    "date": "2026-12-17",
+    "summary": "interrupteur étape parcours plus lisible.",
+    "sections": [
+      {
+        "heading": "UI",
+        "items": [
+          "interrupteur étape parcours plus lisible"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.24.0",
     "date": "2026-12-17",
     "summary": "corriger persistance catégories/tags + UX validation/édition.",
