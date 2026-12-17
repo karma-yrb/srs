@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.18.3] — 2026-12-17
+
+ne plus afficher 16,70 comme faux montant prérempli.
+
+### Correctifs
+
+- validation: ne plus afficher 16,70 comme faux montant prérempli
+
 ## [0.18.2] — 2026-12-17
 
 ne plus réintroduire les deletes groupés via pull conflit.
@@ -389,3 +397,4 @@ déploiement GitHub Pages.
 [0.18.0]: https://github.com/karma-yrb/srs/releases/tag/v0.18.0
 [0.18.1]: https://github.com/karma-yrb/srs/releases/tag/v0.18.1
 [0.18.2]: https://github.com/karma-yrb/srs/releases/tag/v0.18.2
+[0.18.3]: https://github.com/karma-yrb/srs/releases/tag/v0.18.3
