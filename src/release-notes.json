@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.20.2",
+    "date": "2026-12-17",
+    "summary": "exclure le footer de liens CHANGELOG des notes UI.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "notes: exclure le footer de liens CHANGELOG des notes UI"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.20.1",
     "date": "2026-12-17",
     "summary": "aide sous chaque action Valider + icône (i) → modal.",
