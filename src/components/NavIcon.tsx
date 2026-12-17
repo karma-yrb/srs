@@ -10,10 +10,14 @@ export type NavIconName =
   | 'banque'
   | 'preuves';
 
-const ICON_MAP: Record<
-  NavIconName,
-  { glyph: React.ComponentProps<typeof Ionicons>['name']; tint: string; soft: string }
-> = {
+export type NavIconTheme = {
+  glyph: React.ComponentProps<typeof Ionicons>['name'];
+  tint: string;
+  soft: string;
+};
+
+/** Thème icône / illumination pastel (partagé menu + interrupteur parcours). */
+export const NAV_ICON_THEME: Record<NavIconName, NavIconTheme> = {
   synthese: {
     glyph: 'pie-chart',
     tint: colors.iconSynthese,
@@ -41,14 +45,23 @@ const ICON_MAP: Record<
   },
 };
 
+const ICON_MAP = NAV_ICON_THEME;
+
 type NavIconProps = {
   name: NavIconName;
   focused?: boolean;
   size?: 'tab' | 'side';
+  /** Fond de pastille forcé (ex. blanc sur fond soft parent). */
+  badgeBackground?: string;
 };
 
 /** Icône de nav colorée (pastel) — plus vivante qu’un gris plat. */
-export function NavIcon({ name, focused = false, size = 'tab' }: NavIconProps) {
+export function NavIcon({
+  name,
+  focused = false,
+  size = 'tab',
+  badgeBackground,
+}: NavIconProps) {
   const config = ICON_MAP[name];
   const iconSize = size === 'side' ? 18 : 20;
   const box = size === 'side' ? 30 : 28;
@@ -61,7 +74,9 @@ export function NavIcon({ name, focused = false, size = 'tab' }: NavIconProps) {
           width: box,
           height: box,
           borderRadius: size === 'side' ? 9 : 8,
-          backgroundColor: focused ? config.soft : `${config.soft}99`,
+          backgroundColor:
+            badgeBackground ??
+            (focused ? config.soft : `${config.soft}99`),
         },
       ]}
     >

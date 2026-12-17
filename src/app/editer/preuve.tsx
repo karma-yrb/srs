@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { ChoiceChips } from '@/components/ChoiceChips';
 import { EditFormActions } from '@/components/EditFormActions';
 import { ExclusiveSwitch } from '@/components/ExclusiveSwitch';
+import { NAV_ICON_THEME, type NavIconName } from '@/components/NavIcon';
 import { FieldEditor } from '@/components/FieldEditor';
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
@@ -33,25 +34,30 @@ import {
 } from '@/utils/date';
 import { centsToEuroLabel, centsToInput, euroInputToCents } from '@/utils/money';
 
+function parcoursTheme(name: NavIconName) {
+  const theme = NAV_ICON_THEME[name];
+  return { tint: theme.tint, soft: theme.soft, icon: name };
+}
+
 const PARCOURS_OPTIONS = PROOF_TYPES.map((type) => {
   if (type === 'paiement_soin') {
     return {
       value: type,
       label: '1 · Dépenses',
-      tint: colors.fillSoins,
+      ...parcoursTheme('soins'),
     };
   }
   if (type === 'releve_cpam' || type === 'releve_mutuelle') {
     return {
       value: type,
       label: type === 'releve_cpam' ? '2 · CPAM' : '2 · Mutuelle',
-      tint: colors.fillRemboursements,
+      ...parcoursTheme('remboursements'),
     };
   }
   return {
     value: type,
     label: '3 · Virements',
-    tint: colors.fillBanque,
+    ...parcoursTheme('banque'),
   };
 });
 

@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { ExclusiveSwitch } from '@/components/ExclusiveSwitch';
+import { NAV_ICON_THEME, type NavIconName } from '@/components/NavIcon';
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
@@ -32,33 +33,44 @@ import {
   type ProofType,
 } from '@/types/preuve';
 
-/** Libellés courts + fonds pleins alignés menu 1 / 2 / 3. */
+/** Libellés courts + icônes / illumination identiques au menu. */
 const PARCOURS_OPTIONS: {
   value: ProofType;
   label: string;
+  icon: NavIconName;
   tint: string;
+  soft: string;
 }[] = [
   {
     value: 'paiement_soin',
     label: '1 · Dépenses',
-    tint: colors.fillSoins,
+    icon: 'soins',
+    ...pickTheme('soins'),
   },
   {
     value: 'releve_cpam',
     label: '2 · CPAM',
-    tint: colors.fillRemboursements,
+    icon: 'remboursements',
+    ...pickTheme('remboursements'),
   },
   {
     value: 'releve_mutuelle',
     label: '2 · Mutuelle',
-    tint: colors.fillRemboursements,
+    icon: 'remboursements',
+    ...pickTheme('remboursements'),
   },
   {
     value: 'virement_banque',
     label: '3 · Virements',
-    tint: colors.fillBanque,
+    icon: 'banque',
+    ...pickTheme('banque'),
   },
 ];
+
+function pickTheme(name: NavIconName) {
+  const theme = NAV_ICON_THEME[name];
+  return { tint: theme.tint, soft: theme.soft };
+}
 
 const isWeb = Platform.OS === 'web';
 

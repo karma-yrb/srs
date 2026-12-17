@@ -1,14 +1,17 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { NavIcon, type NavIconName } from '@/components/NavIcon';
+import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { colors } from '@/theme/colors';
 
 export type ExclusiveSwitchOption<T extends string> = {
   value: T;
   label: string;
-  /** Couleur pleine quand sélectionné (alignée menu parcours). */
+  /** Couleur d’illumination (icône + texte sélectionnés). */
   tint?: string;
-  /** Conservé pour compat appelants ; sélection = tint plein. */
+  /** Fond pastel sélectionné — même style que le menu. */
   soft?: string;
+  /** Icône menu (soins / remboursements / banque…). */
+  icon?: NavIconName;
 };
 
 type ExclusiveSwitchProps<T extends string> = {
@@ -18,30 +21,10 @@ type ExclusiveSwitchProps<T extends string> = {
   onChange: (value: T) => void;
 };
 
-/** Luminance relative sRGB (0–1) pour choisir texte clair/foncé. */
-function relativeLuminance(hex: string): number {
-  const raw = hex.replace('#', '');
-  if (raw.length !== 6) {
-    return 0;
-  }
-  const channel = (i: number) => {
-    const c = Number.parseInt(raw.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
-}
-
-function contrastInk(tint: string): { text: string; badgeBg: string } {
-  // Seuil ~0.45 : ambre clair → encre foncée ; teintes menu → blanc.
-  if (relativeLuminance(tint) > 0.45) {
-    return { text: colors.text, badgeBg: colors.surface };
-  }
-  return { text: '#FFFFFF', badgeBg: '#FFFFFF' };
-}
-
 /**
  * Interrupteur exclusif — un seul choix actif.
- * État sélectionné : pastille pleine teintée + check (très lisible).
+ * Illumination pastel + icônes comme le menu ; 1 ligne desktop, stack mobile
+ * dès qu’il y a plus de 2 options.
  */
 export function ExclusiveSwitch<T extends string>({
   label,
@@ -49,16 +32,20 @@ export function ExclusiveSwitch<T extends string>({
   value,
   onChange,
 }: ExclusiveSwitchProps<T>) {
-  const preferSingleRow = options.length <= 4;
+  const { isWide } = useLayoutMode();
+  const stackVertical = !isWide && options.length > 2;
 
   return (
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
-      <View style={styles.track} accessibilityRole="radiogroup">
+      <View
+        style={[styles.track, stackVertical && styles.trackStack]}
+        accessibilityRole="radiogroup"
+      >
         {options.map((option) => {
           const selected = option.value === value;
           const tint = option.tint ?? colors.accent;
-          const ink = contrastInk(tint);
+          const soft = option.soft ?? colors.accentSoft;
           return (
             <Pressable
               key={option.value}
@@ -67,39 +54,31 @@ export function ExclusiveSwitch<T extends string>({
               onPress={() => onChange(option.value)}
               style={({ pressed }) => [
                 styles.option,
-                preferSingleRow && styles.optionCompact,
+                stackVertical ? styles.optionStack : styles.optionRow,
                 selected
                   ? {
-                      backgroundColor: tint,
+                      backgroundColor: soft,
                       borderColor: tint,
-                      shadowColor: tint,
-                      shadowOpacity: 0.3,
-                      shadowRadius: 5,
-                      shadowOffset: { width: 0, height: 2 },
-                      elevation: 3,
-                      opacity: pressed ? 0.92 : 1,
                     }
-                  : [
-                      styles.optionIdle,
-                      pressed && styles.optionPressed,
-                    ],
+                  : styles.optionIdle,
+                pressed && !selected && styles.optionPressed,
+                pressed && selected && { opacity: 0.92 },
               ]}
             >
-              {selected ? (
-                <View
-                  style={[styles.checkBadge, { backgroundColor: ink.badgeBg }]}
-                >
-                  <Ionicons name="checkmark" size={12} color={tint} />
-                </View>
-              ) : (
-                <View style={styles.idleDot} />
-              )}
+              {option.icon ? (
+                <NavIcon
+                  name={option.icon}
+                  focused={selected}
+                  size="side"
+                  // Pastille blanche sur fond soft = même « halo » lisible que le menu.
+                  badgeBackground={selected ? colors.surface : undefined}
+                />
+              ) : null}
               <Text
                 style={[
                   styles.optionLabel,
-                  selected
-                    ? { color: ink.text, fontWeight: '800' }
-                    : styles.optionLabelIdle,
+                  stackVertical && styles.optionLabelStack,
+                  selected ? styles.optionLabelSelected : styles.optionLabelIdle,
                 ]}
                 numberOfLines={1}
               >
@@ -124,31 +103,39 @@ const styles = StyleSheet.create({
   },
   track: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    backgroundColor: '#E8EFED',
+    flexWrap: 'nowrap',
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 14,
     padding: 4,
     gap: 4,
   },
+  trackStack: {
+    flexDirection: 'column',
+    flexWrap: 'nowrap',
+  },
   option: {
-    flexGrow: 1,
-    flexBasis: '40%',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 11,
+    gap: 8,
+    paddingVertical: 10,
     paddingHorizontal: 10,
     borderRadius: 10,
-    borderWidth: 1.5,
+    borderWidth: 2,
     minHeight: 44,
   },
-  /** 2–4 choix : tenter une rangée type interrupteur. */
-  optionCompact: {
+  optionRow: {
+    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
     flexBasis: 0,
-    minWidth: 108,
+    justifyContent: 'center',
+    minWidth: 0,
+  },
+  optionStack: {
+    width: '100%',
+    justifyContent: 'flex-start',
   },
   optionIdle: {
     backgroundColor: 'transparent',
@@ -157,22 +144,18 @@ const styles = StyleSheet.create({
   optionPressed: {
     backgroundColor: 'rgba(15, 107, 92, 0.08)',
   },
-  checkBadge: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  idleDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#C5D2CE',
-  },
   optionLabel: {
     fontSize: 13,
     textAlign: 'center',
+  },
+  optionLabelStack: {
+    textAlign: 'left',
+    flex: 1,
+  },
+  optionLabelSelected: {
+    // Texte foncé (comme libellés menu) ; la couleur vient de l’icône + soft.
+    color: colors.text,
+    fontWeight: '700',
   },
   optionLabelIdle: {
     color: colors.textMuted,

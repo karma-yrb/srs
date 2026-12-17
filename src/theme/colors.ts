@@ -22,11 +22,4 @@ export const colors = {
   iconRemboursements: '#7B6CF6',
   iconBanque: '#E09F3E',
   iconPreuves: '#E76F51',
-  /**
-   * Fonds pleins (interrupteur parcours) — plus soutenus que les icônes
-   * pour un contraste lisible avec texte blanc.
-   */
-  fillSoins: '#2F6AD9',
-  fillRemboursements: '#5B4FD4',
-  fillBanque: '#9A6700',
 };
