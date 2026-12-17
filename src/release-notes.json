@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.21.1",
+    "date": "2026-12-17",
+    "summary": "contraste du filtre tags sélectionné sur Synthèse/Soins.",
+    "sections": [
+      {
+        "heading": "UI",
+        "items": [
+          "contraste du filtre tags sélectionné sur Synthèse/Soins"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.21.0",
     "date": "2026-12-17",
     "summary": "catégories obligatoires + tags libres (Design B hybride).",
