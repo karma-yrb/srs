@@ -37,6 +37,15 @@ describe('extractCpamPourPrenom', () => {
       undefined,
     );
   });
+
+  it('ignore franchise différée « PHARMACIE pour … né(e) le »', () => {
+    assert.equal(
+      extractCpamPourPrenom(
+        '24/09/2026 PHARMACIE pour ALPHA né(e) le 01/01/90 (2614464117) -1,00',
+      ),
+      undefined,
+    );
+  });
 });
 
 describe('matchesCpamPourPrenom', () => {

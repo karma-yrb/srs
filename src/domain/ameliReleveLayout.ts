@@ -1,6 +1,6 @@
 /**
  * Mise en page relevé ameli multi-pages :
- * - ne garder que le corps sous « Voici le détail des versements… » ;
+ * - ne garder que le corps sous « Voici le détail des versements… » (chaque page) ;
  * - ignorer en-têtes / pieds (page, logo, assuré, NIR, démarches, adresses) ;
  * - conserver un flux continu pour qu’un acte page N + « réglé le » page N+1
  *   reste le même bloc logique.
@@ -46,6 +46,11 @@ export function isAmeliPageChromeLine(line: string): boolean {
   if (DATE_FR_RE.test(t) && /\([A-Z0-9+]/i.test(t)) {
     return false;
   }
+  // Totaux de virement assuré (« le 04/11/2026 : 9,00 euro(s) ») — pas chrome,
+  // mais pas un acte : le parseur les ignore séparément.
+  if (/^le\s+\d{2}\/\d{2}\/\d{4}\s*:/i.test(t)) {
+    return false;
+  }
 
   if (/^page\s*\d+/i.test(t) || /\bn[°o]?\s*page\b/i.test(t)) {
     return true;
@@ -53,16 +58,29 @@ export function isAmeliPageChromeLine(line: string): boolean {
   if (/^\d{1,3}\s*\/\s*\d{1,3}$/.test(t)) {
     return true;
   }
-  if (/\bnir\b|\bn[°o]\s*(?:d['’]?\s*)?inscription|\bn[°o]\s*(?:de\s+)?s[eé]curit/i.test(t)) {
+  if (
+    /\bnir\b|\bn[°o]\s*(?:d['’]?\s*)?inscription|\bn[°o]\s*(?:de\s+)?s[eé]curit|assur[eé]\s+social/i.test(
+      t,
+    )
+  ) {
     return true;
   }
-  if (/pour\s+toute\s+d[eé]marche/i.test(t)) {
+  if (/pour\s+toutes?\s+vos\s+d[eé]marches|pour\s+toute\s+d[eé]marche/i.test(t)) {
     return true;
   }
-  if (/ameli\.fr|www\.ameli/i.test(t)) {
+  if (/ameli\.fr|www\.ameli|application\s+ameli/i.test(t)) {
     return true;
   }
-  if (/assurance\s+maladie/i.test(t)) {
+  if (/caisse\s+d['’]?assurance\s+maladie|assurance\s+maladie/i.test(t)) {
+    return true;
+  }
+  if (/voici\s+le\s+d[eé]tail\s+des\s+versements/i.test(t)) {
+    return true;
+  }
+  if (/le\s+remboursement\s+des\s+sommes|organisme\s+compl[eé]mentaire/i.test(t)) {
+    return true;
+  }
+  if (/ces\s+informations\s+ont\s+[eé]t[eé]\s+directement\s+transmises/i.test(t)) {
     return true;
   }
   if (/relev[eé]\s+de\s+prestations/i.test(t)) {
@@ -120,22 +138,25 @@ function stripPageEdges(page: string): string {
 
 /**
  * Prépare un relevé ameli (éventuellement multi-pages séparées par `\f`) :
- * corps sous « Voici le détail des versements… », chrome retiré, flux continu.
+ * corps sous « Voici le détail des versements… » (re-coupé par page),
+ * chrome retiré, flux continu.
  */
 export function prepareAmeliReleveText(text: string): string {
-  let raw = text.replace(/\r\n/g, '\n');
+  const raw = text.replace(/\r\n/g, '\n');
   if (!raw.trim()) {
     return '';
   }
 
-  const detail = DETAIL_VERSEMENTS_RE.exec(raw);
-  if (detail) {
-    raw = raw.slice(detail.index + detail[0].length);
-  }
-
   const pages = raw.split(/\f+/);
   return pages
-    .map((page) => stripPageEdges(page))
+    .map((page) => {
+      let body = page;
+      const detail = DETAIL_VERSEMENTS_RE.exec(body);
+      if (detail) {
+        body = body.slice(detail.index + detail[0].length);
+      }
+      return stripPageEdges(body);
+    })
     .filter((page) => page.length > 0)
     .join('\n')
     .trim();

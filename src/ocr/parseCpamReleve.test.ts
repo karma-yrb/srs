@@ -153,6 +153,104 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
     assert.ok(rows.some((row) => row.natureCode === 'FRT'));
     assert.equal(rows.length, 3);
   });
+
+  it('fixture Ameli nov 2026 : remboursements ALPHA, exclut réglé le / BETA / MAU / APC', () => {
+    const text = readFileSync(
+      join(fixtureDir, 'releve-cpam-ameli-novembre-2026.txt'),
+      'utf8',
+    );
+    assert.equal(looksLikeCpamReleve(text), true);
+
+    const alpha = parseCpamReleveText(text, undefined, {
+      activeFirstName: 'Alpha',
+    });
+
+    // Vos remboursements : téléséance + séance.
+    const teleséance = alpha.find((row) => row.natureCode === 'PSS');
+    assert.ok(teleséance);
+    assert.equal(teleséance?.amountCents, 3000);
+    assert.equal(teleséance?.reference, '0034-2630355019902');
+    const seance = alpha.find((row) => row.natureCode === 'APS');
+    assert.ok(seance);
+    assert.equal(seance?.amountCents, 3000);
+
+    // Franchises différées (négatives), pas les totaux « le JJ/MM : X euro(s) ».
+    assert.ok(
+      alpha.some(
+        (row) =>
+          row.natureCode === 'FRT' &&
+          row.amountCents === -1200 &&
+          row.date === '2026-11-01',
+      ),
+    );
+    assert.equal(
+      alpha.some((row) => row.amountCents === 900 || row.amountCents === 2700),
+      false,
+      'totaux de virement assuré exclus',
+    );
+
+    // Blocs réglé le hors pharmacie exclus (APC / PFT / biologie / AMI / MAU).
+    assert.equal(
+      alpha.some((row) => row.natureCode === 'APC'),
+      false,
+      'APC + réglé le exclu',
+    );
+    assert.equal(
+      alpha.some((row) => row.natureCode === 'MAU'),
+      false,
+      'MAU page 5 + réglé le exclu',
+    );
+    assert.equal(
+      alpha.some((row) => row.natureCode === 'B' || row.natureCode === 'AMI'),
+      false,
+    );
+    assert.equal(
+      alpha.some((row) => (row.amountCents ?? 0) === 4200),
+      false,
+    );
+    assert.equal(
+      alpha.some((row) => (row.amountCents ?? 0) === 81),
+      false,
+      '0,81 € MAU absent',
+    );
+
+    // Pharmacie ALPHA conservée (quantités HD7 / FRT, UPH).
+    assert.ok(alpha.some((row) => row.natureCode === 'PH7'));
+    assert.ok(
+      alpha.some((row) => row.natureCode === 'HD7' && row.amountCents === 729),
+      '11 HD7 → 7,29 €',
+    );
+    assert.ok(
+      alpha.some((row) => row.natureCode === 'FRT' && row.amountCents === -1100),
+      '11 FRT → -11,00 €',
+    );
+    assert.ok(alpha.some((row) => row.natureCode === 'UPH'));
+
+    // Pas de lignes BETA.
+    assert.equal(
+      alpha.some((row) => row.natureCode === 'PHN' || row.natureCode === 'PAN'),
+      false,
+    );
+
+    const beta = parseCpamReleveText(text, undefined, {
+      activeFirstName: 'Beta',
+    });
+    assert.ok(beta.some((row) => row.natureCode === 'PHN'));
+    assert.ok(beta.some((row) => row.natureCode === 'PAN'));
+    assert.ok(
+      beta.some((row) => row.natureCode === 'HD7' && row.amountCents === 133),
+      '2 HD7 → 1,33 €',
+    );
+    assert.equal(
+      beta.some((row) => row.natureCode === 'PSS' || row.natureCode === 'APS'),
+      false,
+    );
+    assert.equal(
+      beta.some((row) => row.natureCode === 'AMI'),
+      false,
+      'AMI BETA + réglé le infirmier exclu',
+    );
+  });
 });
 
 describe('shouldDropCpamBlockClosedByTiersPayant', () => {

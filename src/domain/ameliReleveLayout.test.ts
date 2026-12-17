@@ -10,6 +10,13 @@ describe('isAmeliPageChromeLine', () => {
     assert.equal(isAmeliPageChromeLine('Page 2/2'), true);
     assert.equal(isAmeliPageChromeLine('1/2'), true);
     assert.equal(isAmeliPageChromeLine('NIR 1 80 09 22 123 456 78'), true);
+    assert.equal(isAmeliPageChromeLine('assuré social ASSURE ALPHA'), true);
+    assert.equal(
+      isAmeliPageChromeLine(
+        "Voici le détail des versements vous concernant pour la période du 01/11/2026 au 30/11/2026 .",
+      ),
+      true,
+    );
     assert.equal(
       isAmeliPageChromeLine('Pour toute démarche, connectez-vous sur ameli.fr'),
       true,

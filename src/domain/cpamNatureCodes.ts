@@ -43,6 +43,8 @@ export const CPAM_NATURE_CODES: Record<string, CpamNatureCodeInfo> = {
   FRT: { code: 'FRT', family: 'retenue', label: 'Franchise à retenir' },
   FRR: { code: 'FRR', family: 'retenue', label: 'Franchise retenue' },
   PFH: { code: 'PFH', family: 'retenue', label: 'Participation forfaitaire' },
+  /** Ameli « participation forfaitaire à retenir » — alias métier de PFH. */
+  PFT: { code: 'PFT', family: 'retenue', label: 'Participation forfaitaire à retenir' },
   PFR: { code: 'PFR', family: 'retenue', label: 'Participation forfaitaire retenue' },
   G: { code: 'G', family: 'consultation', label: 'Généraliste' },
   C: { code: 'C', family: 'consultation', label: 'Consultation' },
@@ -51,14 +53,20 @@ export const CPAM_NATURE_CODES: Record<string, CpamNatureCodeInfo> = {
   ADI: { code: 'ADI', family: 'acte_technique', label: 'Imagerie' },
   /** Majoration acte unique (souvent suivie d’un « réglé le … au destinataire »). */
   MAU: { code: 'MAU', family: 'acte_technique', label: 'Majoration acte unique' },
+  PSS: { code: 'PSS', family: 'acte_technique', label: 'Téléséance' },
+  APS: { code: 'APS', family: 'acte_technique', label: 'Séance' },
+  UPH: { code: 'UPH', family: 'pharmacie', label: 'Urgence pharmacie' },
+  PAN: { code: 'PAN', family: 'pharmacie', label: 'Pansements' },
+  AMI: { code: 'AMI', family: 'acte_technique', label: 'Soins infirmiers' },
+  B: { code: 'B', family: 'acte_technique', label: 'Acte biologie' },
 };
 
 /** Franchise médicale — souvent liée à une délivrance pharmacie. */
 const PHARMACY_RETENUE_CODES = new Set(['FRT', 'FRR']);
 /** Participation forfaitaire — souvent liée à une consultation. */
-const CONSULTATION_RETENUE_CODES = new Set(['PFH', 'PFR']);
+const CONSULTATION_RETENUE_CODES = new Set(['PFH', 'PFR', 'PFT']);
 
-/** Normalise un code nature (PH7+PC → PH7). */
+/** Normalise un code nature (PH7+PC → PH7 ; PFT → PFT). */
 export function normalizeNatureCode(raw: string | undefined | null): string | undefined {
   if (!raw) {
     return undefined;

@@ -13,11 +13,12 @@ export function normalizeNamePart(value: string): string {
 
 /**
  * En-tête de section relevé ameli : `pour PRÉNOM né(e) le JJ/MM/AAAA`.
- * (Ne matche pas « pour information ».)
+ * Ancré en début de ligne — ne matche pas « PHARMACIE pour ALPHA né(e) le … »
+ * (franchises différées) ni « pour information ».
  */
 /** `né(e) le` / `né le` / `née le` (OCR sans accent possible). */
 const CPAM_POUR_RE =
-  /\bpour\s+([A-Za-zÀ-ÖØ-öø-ÿ'’-]+)\s+n[eé](?:\(e\)|e)?\s+le\b/i;
+  /^pour\s+([A-Za-zÀ-ÖØ-öø-ÿ'’-]+)\s+n[eé](?:\(e\)|e)?\s+le\b/i;
 
 /** Extrait le prénom d’une ligne « pour … né(e) le … », sinon undefined. */
 export function extractCpamPourPrenom(line: string): string | undefined {

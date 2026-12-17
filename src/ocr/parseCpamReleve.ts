@@ -43,36 +43,54 @@ export type ParseCpamReleveOptions = {
   activeFirstName?: string;
 };
 
+/**
+ * Codes nature Ameli. Quantité optionnelle avant (`2 HD7`, `11 FRT`) et
+ * coefficient optionnel après (`AMI 1.5`, `B 136.0`) — gérés hors de cette alt.
+ */
 const CODE_ALT =
-  'PH[1247N]|PG7|PMR|HD[1247]|HG[1247]|HDR|HDA|HDE|HC|FRT|FRR|PFH|PFR|APC|ADI|CS|G|C|[A-Z0-9]{2,4}(?:\\+PC)?';
+  'PH[1247N]|PG7|PMR|HD[1247]|HG[1247]|HDR|HDA|HDE|HC|FRT|FRR|PFH|PFR|PFT|APC|ADI|CS|MAU|PSS|APS|UPH|PAN|AMI|G|C|B|[A-Z0-9]{2,4}(?:\\+PC)?';
+
+/** `( 2 HD7 )` / `( AMI 1.5 )` / `( B 136.0 )` / `( PSS )`. */
+const CODE_IN_PARENS = `\\(\\s*(?:\\d{1,3}\\s+)?(?<code>${CODE_ALT})(?:\\s+\\d+(?:[.,]\\d+)?)?\\s*\\)`;
 
 const REF_RE = /\br[eé]f\s+(\d{4})\s+(\d{10,})\b/i;
 const COLUMN_HEADER_RE =
   /nature\s+des\s+prestations|montant\s+vers[eé]|montant\s+pay[eé]|base\s+du\s+rembours/i;
-const BENEF_RE = /\bpour\s+\S+\s+n[eé](?:\(e\)|e)?\s+le\b/i;
+const BENEF_RE = /^pour\s+\S+\s+n[eé](?:\(e\)|e)?\s+le\b/i;
 const PERIOD_RE = /p[eé]riode\s+du\b/i;
 const ADDRESS_RE =
   /^\s*(?:m\.|mme|mlle|monsieur|madame)\b|\b\d{5}\s+[A-ZÀ-Ü]/i;
 const REGIME_RE = /^\s*(maladie|maternité|maternite|accident|invalidit)/i;
+/** Totaux « le JJ/MM/AAAA : X euro(s) » (virements assuré, pas un acte). */
+const VIREMENT_TOTAL_RE =
+  /^le\s+(\d{2})\/(\d{2})\/(\d{4})\s*:\s*-?\d+[.,]\d{2}\s*euro/i;
+/**
+ * Franchise / participation différée sous « vos remboursements de soins » :
+ * `24/09/2026 PHARMACIE pour ALPHA né(e) le 01/01/90 (2614464117) -1,00`
+ */
+const DEFERRED_FRANCHISE_RE =
+  /^(?<date>\d{2}\/\d{2}\/\d{4})?\s*(?<kind>PHARMACIE|C\.\s*SPECIFIQUE)\s+pour\s+\S+\s+n[eé](?:\(e\)|e)?\s+le\b[^]*?\((?<opid>\d{6,})\)\s*(?<verse>-?\d+[.,]\d{2})\s*$/i;
 
 const DATE_FR_RE = /\b(\d{2})\/(\d{2})\/(\d{4})\b/;
 const AMOUNT_TOKEN_RE = /-?\d{1,3}(?:[\s\u00a0]\d{3})*[.,]\d{2}/g;
 
 const ACTE_LINE_RE = new RegExp(
-  `^(?<date>\\d{2}\\/\\d{2}\\/\\d{4})\\s+(?<label>.+?)\\s*\\(\\s*(?<code>${CODE_ALT})\\s*\\)\\s+(?<paye>\\d+[.,]\\d{2})\\s+(?<base>\\d+[.,]\\d{2})\\s+(?<taux>\\d+)\\s*%?\\s+(?<verse>-?\\d+[.,]\\d{2})\\s*$`,
+  `^(?<date>\\d{2}\\/\\d{2}\\/\\d{4})\\s+(?<label>.+?)\\s*${CODE_IN_PARENS}\\s+(?<paye>\\d+[.,]\\d{2})\\s+(?<base>\\d+[.,]\\d{2})\\s+(?<taux>\\d+)\\s*%?\\s+(?<verse>-?\\d+[.,]\\d{2})\\s*$`,
   'i',
 );
 
-const RETENUE_LINE_RE =
-  /^(?:franchise\s+[aà]\s+retenir|participation\s+forfaitaire(?:\s+retenue)?)\s*(?:\([^)]*\))?\s*\(\s*(?<code>FRT|FRR|PFH|PFR)\s*\)\s*(?:\([^)]*\))?\s*(?<verse>-?\d+[.,]\d{2})\s*$/i;
+const RETENUE_LINE_RE = new RegExp(
+  `^(?:franchise\\s+[aà]\\s+retenir|participation\\s+forfaitaire(?:\\s+[aà]\\s+retenir|\\s+retenue)?)\\s*(?:\\([^)]{0,4}\\))?\\s*${CODE_IN_PARENS}\\s*(?:\\([^)]{0,4}\\))?\\s*(?<verse>-?\\d+[.,]\\d{2})\\s*$`,
+  'i',
+);
 
 const ACTE_LOOSE_RE = new RegExp(
-  `^(?<date>\\d{2}\\/\\d{2}\\/\\d{4})\\s+(?<rest>.+?)\\(\\s*(?<code>${CODE_ALT})\\s*\\)\\s*(?<tail>.*)$`,
+  `^(?<date>\\d{2}\\/\\d{2}\\/\\d{4})\\s+(?<rest>.+?)${CODE_IN_PARENS}\\s*(?<tail>.*)$`,
   'i',
 );
 
 const CODE_WRAP_RE = new RegExp(
-  `\\(\\s*[\\n\\r]?\\s*(${CODE_ALT})\\s*[\\n\\r]?\\s*\\)`,
+  `\\(\\s*(?:\\d{1,3}\\s+)?(${CODE_ALT})(?:\\s+\\d+(?:[.,]\\d+)?)?\\s*\\)`,
   'gi',
 );
 
@@ -118,6 +136,8 @@ function retenueLabel(code: string): string {
       return 'franchise retenue (FRR)';
     case 'PFH':
       return 'participation forfaitaire (PFH)';
+    case 'PFT':
+      return 'participation forfaitaire à retenir (PFT)';
     case 'PFR':
       return 'participation forfaitaire retenue (PFR)';
     default:
@@ -156,8 +176,11 @@ export function normalizeCpamText(text: string): string {
   // Coller "(" / code / ")" éventuellement séparés par espaces ou retours ligne.
   out = out.replace(CODE_WRAP_RE, (_m, code: string) => `(${canonCode(code)})`);
 
-  // Exposants / notes OCR collés après FRT : (FRT)(1) → (FRT)
-  out = out.replace(/\(FRT\)\s*\([^)]{0,4}\)/gi, '(FRT)');
+  // Exposants / notes OCR collés après FRT / PFT : (FRT)(1) → (FRT)
+  out = out.replace(
+    /(\((?:(?:\d{1,3}\s+)?(?:FRT|FRR|PFH|PFR|PFT))\))\s*\([^)]{0,4}\)/gi,
+    '$1',
+  );
 
   out = out.replace(/(\d)\s*%/g, '$1 %');
   out = out.replace(/[ \t]+\n/g, '\n');
@@ -193,6 +216,7 @@ function cleanNatureLabel(nature: string, code: string): string {
 function isSkippableMetaLine(line: string): boolean {
   if (!line.trim()) return true;
   if (isCpamTiersPayantLine(line)) return true;
+  if (VIREMENT_TOTAL_RE.test(line)) return true;
   if (isAmeliPageChromeLine(line)) return true;
   if (COLUMN_HEADER_RE.test(line)) return true;
   if (BENEF_RE.test(line)) return true;
@@ -205,7 +229,21 @@ function isSkippableMetaLine(line: string): boolean {
   ) {
     return true;
   }
-  if (/assurance\s+maladie|pour\s+information|t[eé]l[eé]transmis/i.test(line)) {
+  if (
+    /assurance\s+maladie|pour\s+information|t[eé]l[eé]transmis|vos\s+remboursements\s+de\s+soins|^a\s+noter\s*:/i.test(
+      line,
+    )
+  ) {
+    return true;
+  }
+  if (
+    /participations\s+forfaitaires,\s+les\s+franchises|pr[eé]lev[eé]es\s+de\s+mani[eè]re\s+diff[eé]r[eé]e|n['’]avez\s+pas\s+r[eé]gl[eé]\s+directement/i.test(
+      line,
+    )
+  ) {
+    return true;
+  }
+  if (/^\(\d+\)\s*les\s+participations\s+forfaitaires/i.test(line)) {
     return true;
   }
   return false;
@@ -265,11 +303,52 @@ function parseActeLoose(
   });
 }
 
+function parseDeferredFranchise(
+  line: string,
+  currentRef: string | undefined,
+  lastActeDate: string | undefined,
+): CpamParsedRow | null {
+  const match = line.match(DEFERRED_FRANCHISE_RE);
+  if (!match?.groups?.verse) {
+    return null;
+  }
+  const paidOut = parseEuroToCents(match.groups.verse);
+  if (paidOut == null) {
+    return null;
+  }
+  let date = lastActeDate;
+  if (match.groups.date) {
+    date = toIsoDate(
+      match.groups.date.slice(0, 2),
+      match.groups.date.slice(3, 5),
+      match.groups.date.slice(6, 10),
+    );
+  }
+  const kind = (match.groups.kind ?? 'PHARMACIE').toUpperCase();
+  const natureCode = /SPECIFIQUE/i.test(kind) ? 'PFT' : 'FRT';
+  return rowWithCode({
+    date,
+    label:
+      natureCode === 'PFT'
+        ? 'participation forfaitaire différée (PFT)'
+        : 'franchise différée pharmacie (FRT)',
+    amountCents: paidOut,
+    reference: currentRef,
+    natureCode,
+    confidence: date ? 0.88 : 0.7,
+  });
+}
+
 function parseLine(
   line: string,
   currentRef: string | undefined,
   lastActeDate: string | undefined,
 ): CpamParsedRow | null {
+  const deferred = parseDeferredFranchise(line, currentRef, lastActeDate);
+  if (deferred) {
+    return deferred;
+  }
+
   const retenue = line.match(RETENUE_LINE_RE);
   if (retenue?.groups?.verse) {
     const paidOut = parseEuroToCents(retenue.groups.verse);
@@ -313,10 +392,11 @@ function parseLine(
     return parseActeLoose(line, currentRef);
   }
 
-  // Retenue sans regex stricte
+  // Retenue sans regex stricte (PFT Ameli, wraps OCR).
   if (
-    (/franchise/i.test(line) && /\(\s*FRT\s*\)/i.test(line)) ||
-    (/participation\s+forfaitaire/i.test(line) && /\(\s*PFH\s*\)/i.test(line))
+    (/franchise/i.test(line) && /\(\s*(?:\d{1,3}\s+)?FRT\s*\)/i.test(line)) ||
+    (/participation\s+forfaitaire/i.test(line) &&
+      /\(\s*(?:\d{1,3}\s+)?(?:PFH|PFT|PFR)\s*\)/i.test(line))
   ) {
     const amounts = extractAmounts(line);
     const paidOut =
@@ -325,7 +405,13 @@ function parseLine(
     if (paidOut == null) {
       return null;
     }
-    const natureCode = /\(\s*PFH\s*\)/i.test(line) ? 'PFH' : 'FRT';
+    const natureCode = /\(\s*(?:\d{1,3}\s+)?PFT\s*\)/i.test(line)
+      ? 'PFT'
+      : /\(\s*(?:\d{1,3}\s+)?PFH\s*\)/i.test(line)
+        ? 'PFH'
+        : /\(\s*(?:\d{1,3}\s+)?PFR\s*\)/i.test(line)
+          ? 'PFR'
+          : 'FRT';
     return rowWithCode({
       date: lastActeDate,
       label: retenueLabel(natureCode),
@@ -369,11 +455,17 @@ export function parseCpamReleveText(
     .filter(Boolean);
 
   // Fusionne wraps OCR du type "HONOR. DISPENS. (" + "HD7 ) 1,02 …"
+  // et retenues « franchise à retenir ( FRT ) » + « (1) » + « -1,00 ».
   const lines: string[] = [];
   const codeContinueRe = new RegExp(
-    `^\\s*(?:${CODE_ALT})\\s*\\)`,
+    `^\\s*(?:\\d{1,3}\\s+)?(?:${CODE_ALT})(?:\\s+\\d+(?:[.,]\\d+)?)?\\s*\\)`,
     'i',
   );
+  const retenueOpenRe =
+    /^(?:franchise\s+[aà]\s+retenir|participation\s+forfaitaire)/i;
+  const retenueHasAmount = (s: string) =>
+    /-?\d+[.,]\d{2}\s*$/.test(s) || extractAmounts(s).length > 0;
+
   for (const line of rawLines) {
     const prev = lines[lines.length - 1];
     if (
@@ -390,6 +482,31 @@ export function parseCpamReleveText(
       !REF_RE.test(line) &&
       !isCpamTiersPayantLine(line) &&
       codeContinueRe.test(line)
+    ) {
+      lines[lines.length - 1] = `${prev} ${line}`.replace(/\s+/g, ' ');
+      continue;
+    }
+    // Note (1) seule ou montant seul après une retenue sans verse.
+    if (
+      prev &&
+      retenueOpenRe.test(prev) &&
+      !retenueHasAmount(prev) &&
+      !DATE_FR_RE.test(line) &&
+      !REF_RE.test(line) &&
+      !isCpamTiersPayantLine(line) &&
+      !extractCpamPourPrenom(line)
+    ) {
+      lines[lines.length - 1] = `${prev} ${line}`.replace(/\s+/g, ' ');
+      continue;
+    }
+    // Ligne date seule + acte multi-lignes (rare) : « 03/11/2026 » puis libellé.
+    if (
+      prev &&
+      /^\d{2}\/\d{2}\/\d{4}$/.test(prev) &&
+      !DATE_FR_RE.test(line) &&
+      !REF_RE.test(line) &&
+      !isCpamTiersPayantLine(line) &&
+      !extractCpamPourPrenom(line)
     ) {
       lines[lines.length - 1] = `${prev} ${line}`.replace(/\s+/g, ' ');
       continue;
@@ -473,13 +590,9 @@ export function parseCpamReleveText(
     if (!parsed) {
       continue;
     }
-    if (
-      parsed.natureCode !== 'FRT' &&
-      parsed.natureCode !== 'FRR' &&
-      parsed.natureCode !== 'PFH' &&
-      parsed.natureCode !== 'PFR' &&
-      parsed.date
-    ) {
+    // Toute ligne datée (acte ou franchise différée) sert de report de date
+    // pour les wraps suivants (FRT sans date, PHARMACIE pour … sans date).
+    if (parsed.date) {
       lastActeDate = parsed.date;
     }
     rows.push(parsed);

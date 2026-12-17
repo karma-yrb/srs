@@ -68,7 +68,8 @@ Pour `releve_cpam`, un parseur dédié (`src/ocr/parseCpamReleve.ts`) lit le tab
 - codes **PH7 / HD7 / HDR / FRT** (FRT négatif, date héritée de la ligne précédente) ;
 - lignes **réglé le …** : jamais une ligne à valider ; sous un acte **hors pharmacie** (ex. MAJO ACTE UNIQUE / MAU), le **bloc entier** est exclu ; sous un groupe pharmacie, les actes restent ;
 - sections **`pour [prénom] né(e) le …`** : ne garder que le bloc du **bénéficiaire actif** ; les autres « pour » sont ignorés ;
-- **multi-pages** : ne garder que le corps sous « Voici le détail des versements… » ; en-têtes/pieds (n° page, logo, assuré, NIR, « Pour toute démarche », adresses) ignorés ; un acte page N + « réglé le » page N+1 reste le même bloc ;
+- **multi-pages** : ne garder que le corps sous « Voici le détail des versements… » (re-coupé à chaque page) ; en-têtes/pieds (n° page, logo, assuré social, NIR, « Pour toute démarche », adresses) ignorés ; un acte page N + « réglé le » page N+1 reste le même bloc ;
+- **codes Ameli** : quantité / coefficient dans les parenthèses (`2 HD7`, `AMI 1.5`, `B 136.0`) ; `PFT` = participation forfaitaire à retenir ; franchises différées `PHARMACIE pour … né(e) le` sous « vos remboursements » ; totaux `le JJ/MM/AAAA : X euro(s)` exclus ;
 - PII (nom, adresse, date de naissance) **ignorées** ;
 - filtre manuel **Pharmacie** = uniquement PH7 / HD7 / HDR / FRT ; **Consultation** = les autres actes.
 
