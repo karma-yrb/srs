@@ -38,6 +38,11 @@ const AMOUNT_HEADERS = [
   'paye',
   'payé',
   'remboursement',
+  'debit',
+  'débit',
+  'credit',
+  'crédit',
+  'valeur',
 ];
 const LABEL_HEADERS = [
   'intitule',
@@ -113,24 +118,54 @@ function findColumnIndex(
   return undefined;
 }
 
+/**
+ * Montant cellule → centimes **positifs**.
+ * Sur un relevé bancaire les paiements sont souvent négatifs (débit) :
+ * on conserve la valeur absolue. 0 / vide → undefined.
+ */
 function amountFromCell(raw: string): number | undefined {
   if (!raw) {
     return undefined;
   }
-  const fromHeuristic = extractAmountCents(raw.includes(',') || raw.includes('.') ? `${raw} €` : raw);
+  let text = raw.trim();
+  // Format comptable Excel « (25,50) » = négatif.
+  const paren = text.match(/^\((.+)\)$/);
+  if (paren) {
+    text = `-${paren[1].trim()}`;
+  }
+
+  const forHeuristic =
+    text.includes(',') || text.includes('.') || /€|EUR/i.test(text)
+      ? /€|EUR/i.test(text)
+        ? text
+        : `${text} €`
+      : text;
+  const fromHeuristic = extractAmountCents(forHeuristic);
   if (fromHeuristic != null) {
+    // extractAmountCents ignore déjà le signe ; montant utile = positif.
     return fromHeuristic;
   }
-  const normalized = raw.replace(/\s/g, '').replace(',', '.');
+
+  const normalized = text
+    .replace(/\u00a0/g, '')
+    .replace(/\s/g, '')
+    .replace(/€/gi, '')
+    .replace(/EUR/gi, '')
+    .replace(',', '.');
   const asNumber = Number(normalized);
-  if (!Number.isFinite(asNumber) || asNumber <= 0) {
+  if (!Number.isFinite(asNumber) || asNumber === 0) {
     return undefined;
   }
-  // Entier sans décimale → euros entiers
-  if (Number.isInteger(asNumber) && !raw.includes(',') && !raw.includes('.')) {
-    return Math.round(asNumber * 100);
+  const abs = Math.abs(asNumber);
+  // Entier sans décimale → euros entiers (ex. -30 → 3000 centimes).
+  if (
+    Number.isInteger(asNumber) &&
+    !text.includes(',') &&
+    !text.includes('.')
+  ) {
+    return Math.round(abs * 100);
   }
-  return Math.round(asNumber * 100);
+  return Math.round(abs * 100);
 }
 
 function dateFromCell(raw: string): string | undefined {
