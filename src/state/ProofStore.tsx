@@ -335,9 +335,11 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     setBankTransfers(healed.bankTransfers);
     setBatches(healed.batches);
     setLines(healed.lines);
-    queueMicrotask(() => {
+    // Après paint/effects : un microtask se vide avant useEffect et
+    // re-déclenchait un push du snapshot tout juste hydraté.
+    setTimeout(() => {
       skipRemotePushRef.current = false;
-    });
+    }, 0);
   }, []);
 
   const currentSnapshot = useCallback(

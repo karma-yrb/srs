@@ -128,7 +128,8 @@ export default function PreuvesScreen() {
     singular: string,
     plural: string,
   ) {
-    const count = selection.selectedCount;
+    const ids = [...selection.selectedIds];
+    const count = ids.length;
     if (count === 0) {
       return;
     }
@@ -141,7 +142,7 @@ export default function PreuvesScreen() {
       if (!ok) {
         return;
       }
-      deleteLines(selection.selectedIds);
+      deleteLines(ids);
       selection.exit();
     });
   }

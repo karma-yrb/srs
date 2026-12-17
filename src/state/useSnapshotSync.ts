@@ -9,7 +9,7 @@ import {
   saveLocalSnapshot,
   type AppSnapshot,
 } from '@/lib/snapshot';
-import { isRemoteNewerThanKnown } from '@/lib/snapshotConflict';
+import { decideSnapshotPush } from '@/lib/snapshotConflict';
 import {
   hydrateSnapshotOnLogin,
   loadRemoteSnapshot,
@@ -75,6 +75,19 @@ export function useSnapshotSync(params: {
   const remoteTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** Dernier `updated_at` remote vu (hydrate / push OK). */
   const knownRemoteUpdatedAtRef = useRef<string | null>(null);
+  /** Mutations locales pas encore confirmées par un push/pull réussi. */
+  const localDirtyRef = useRef(false);
+  /** Incrémenté à chaque mutation ; le push ne clear dirty que si inchangé. */
+  const dirtyGenerationRef = useRef(0);
+  /** Toujours lire le snapshot le plus récent au moment du save (anti stale closure). */
+  const currentSnapshotRef = useRef(currentSnapshot);
+  /** File d’attente : un seul push à la fois, rejoue s’il y a eu mutation pendant. */
+  const pushInFlightRef = useRef(false);
+  const pushQueuedRef = useRef(false);
+
+  useEffect(() => {
+    currentSnapshotRef.current = currentSnapshot;
+  }, [currentSnapshot]);
 
   // Persistance locale complète (debounce léger)
   useEffect(() => {
@@ -95,6 +108,7 @@ export function useSnapshotSync(params: {
       applySnapshot(remote);
       saveLocalSnapshot(remote);
       knownRemoteUpdatedAtRef.current = remote.updatedAt;
+      localDirtyRef.current = false;
       setCloudSync('conflict');
       setSyncError(CONFLICT_MESSAGE);
       return true;
@@ -102,10 +116,11 @@ export function useSnapshotSync(params: {
     [applySnapshot],
   );
 
-  const pushSnapshotNow = useCallback(async () => {
+  const runPushOnce = useCallback(async (): Promise<boolean> => {
     if (!auth.configured || auth.status !== 'authenticated' || !auth.user) {
       return false;
     }
+    const generationAtStart = dirtyGenerationRef.current;
     try {
       setCloudSync('saving');
       setSyncError(null);
@@ -113,20 +128,35 @@ export function useSnapshotSync(params: {
       const userId = auth.user.id;
 
       const meta = await loadRemoteSnapshotMeta(client, userId);
-      if (
-        meta &&
-        isRemoteNewerThanKnown(meta.updatedAt, knownRemoteUpdatedAtRef.current)
-      ) {
+      const decision = decideSnapshotPush({
+        remoteUpdatedAt: meta?.updatedAt ?? null,
+        knownRemoteUpdatedAt: knownRemoteUpdatedAtRef.current,
+        localDirty: localDirtyRef.current,
+      });
+
+      if (decision === 'pull_conflict') {
+        // Une mutation locale pendant le meta-check : ne pas écraser le delete.
+        if (dirtyGenerationRef.current !== generationAtStart || localDirtyRef.current) {
+          pushQueuedRef.current = true;
+          setCloudSync('idle');
+          return false;
+        }
         await pullRemoteAndSignalConflict(client, userId);
         return false;
       }
 
-      const saved = await saveRemoteSnapshot(
-        client,
-        userId,
-        currentSnapshot(),
-      );
+      // Toujours le snapshot courant au moment du save (pas la closure du debounce).
+      const snapshot = currentSnapshotRef.current();
+      const saved = await saveRemoteSnapshot(client, userId, snapshot);
       knownRemoteUpdatedAtRef.current = saved.updatedAt;
+      saveLocalSnapshot(snapshot);
+      if (dirtyGenerationRef.current === generationAtStart) {
+        localDirtyRef.current = false;
+      } else {
+        // Delete / edit pendant l’upsert → resync avec le snapshot frais.
+        pushQueuedRef.current = true;
+      }
+      // force_push : LWW local-first silencieux (évite de réintroduire un delete).
       setCloudSync('idle');
       return true;
     } catch (err) {
@@ -140,15 +170,34 @@ export function useSnapshotSync(params: {
     auth.configured,
     auth.status,
     auth.user,
-    currentSnapshot,
     pullRemoteAndSignalConflict,
   ]);
+
+  const pushSnapshotNow = useCallback(async () => {
+    if (pushInFlightRef.current) {
+      pushQueuedRef.current = true;
+      return false;
+    }
+    pushInFlightRef.current = true;
+    let ok = false;
+    try {
+      do {
+        pushQueuedRef.current = false;
+        ok = await runPushOnce();
+        // Mutation pendant le push → rejouer avec le snapshot frais.
+      } while (pushQueuedRef.current);
+    } finally {
+      pushInFlightRef.current = false;
+    }
+    return ok;
+  }, [runPushOnce]);
 
   // Hydratation cloud au login (remote prioritaire)
   useEffect(() => {
     if (!auth.configured || auth.status !== 'authenticated' || !auth.user) {
       hydratedUserRef.current = null;
       knownRemoteUpdatedAtRef.current = null;
+      localDirtyRef.current = false;
       return;
     }
     if (hydratedUserRef.current === auth.user.id) {
@@ -163,7 +212,7 @@ export function useSnapshotSync(params: {
       setSyncError(null);
       try {
         const client = getSupabaseClient();
-        const local = loadLocalSnapshot() ?? currentSnapshot();
+        const local = loadLocalSnapshot() ?? currentSnapshotRef.current();
         const result = await hydrateSnapshotOnLogin({
           client,
           userId,
@@ -176,6 +225,7 @@ export function useSnapshotSync(params: {
         applySnapshot(result.snapshot);
         saveLocalSnapshot(result.snapshot);
         knownRemoteUpdatedAtRef.current = result.snapshot.updatedAt;
+        localDirtyRef.current = false;
         hydratedUserRef.current = userId;
         setCloudSync('idle');
       } catch (err) {
@@ -192,8 +242,7 @@ export function useSnapshotSync(params: {
     return () => {
       cancelled = true;
     };
-    // currentSnapshot volontairement omis : hydratation une fois par user
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // currentSnapshot via ref : hydratation une fois par user
   }, [auth.configured, auth.status, auth.user, applySnapshot, createDefaultSnapshot]);
 
   // Push cloud debouncé après mutations locales
@@ -207,6 +256,9 @@ export function useSnapshotSync(params: {
     ) {
       return;
     }
+
+    localDirtyRef.current = true;
+    dirtyGenerationRef.current += 1;
 
     if (remoteTimerRef.current) {
       clearTimeout(remoteTimerRef.current);
