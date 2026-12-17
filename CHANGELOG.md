@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.20.1] — 2026-12-17
+
+aide sous chaque action Valider + icône (i) → modal.
+
+### UI
+
+- aide sous chaque action Valider + icône (i) → modal
+
 ## [0.20.0] — 2026-12-17
 
 Annuler l’import abandonne tout le lot.
@@ -456,3 +464,4 @@ déploiement GitHub Pages.
 [0.19.0]: https://github.com/karma-yrb/srs/releases/tag/v0.19.0
 [0.19.1]: https://github.com/karma-yrb/srs/releases/tag/v0.19.1
 [0.20.0]: https://github.com/karma-yrb/srs/releases/tag/v0.20.0
+[0.20.1]: https://github.com/karma-yrb/srs/releases/tag/v0.20.1
