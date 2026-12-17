@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.28.0",
+    "date": "2026-12-17",
+    "summary": "modèle Excel téléchargeable + import strict.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "mutuelle: modèle Excel téléchargeable + import strict"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.27.2",
     "date": "2026-12-17",
     "summary": "fixture Ameli nov 2026 réelle + parseur (codes qty/PFT, chrome, franchises différées).",
