@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.26.0] — 2026-12-17
+
+étapes parcours alignées menu, layout responsive.
+
+### UI
+
+- étapes parcours alignées menu, layout responsive
+
 ## [0.25.0] — 2026-12-17
 
 interrupteur étape parcours plus lisible.
@@ -528,3 +536,4 @@ déploiement GitHub Pages.
 [0.23.0]: https://github.com/karma-yrb/srs/releases/tag/v0.23.0
 [0.24.0]: https://github.com/karma-yrb/srs/releases/tag/v0.24.0
 [0.25.0]: https://github.com/karma-yrb/srs/releases/tag/v0.25.0
+[0.26.0]: https://github.com/karma-yrb/srs/releases/tag/v0.26.0

@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.26.0",
+    "date": "2026-12-17",
+    "summary": "étapes parcours alignées menu, layout responsive.",
+    "sections": [
+      {
+        "heading": "UI",
+        "items": [
+          "étapes parcours alignées menu, layout responsive"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.25.0",
     "date": "2026-12-17",
     "summary": "interrupteur étape parcours plus lisible.",
