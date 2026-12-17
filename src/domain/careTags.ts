@@ -4,6 +4,7 @@
  */
 
 import { specialtyIdsFromLabel } from '@/domain/careLabelMatch';
+import { normalizeCareExpenseCategory } from '@/domain/careExpenseCategory';
 import {
   isPharmacyNatureCode,
   lookupNatureCode,
@@ -192,7 +193,8 @@ export function careMatchesFilters(
   const categories = filters.categories ?? [];
   const tagIds = filters.tagIds ?? [];
   if (categories.length > 0) {
-    const cat = (care.category ?? 'autre') as CareExpenseCategory;
+    // Normalise libellés / accents (« Spécialiste ») → id stable.
+    const cat = normalizeCareExpenseCategory(care.category);
     if (!categories.includes(cat)) {
       return false;
     }

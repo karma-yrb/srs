@@ -82,6 +82,14 @@ describe('filterTagVocabulary / careMatchesFilters', () => {
       careMatchesFilters(care, { categories: ['specialiste'] }),
       true,
     );
+    // Libellé UI / accent ne doit pas faire échouer le filtre.
+    assert.equal(
+      careMatchesFilters(
+        { category: 'Spécialiste', tags: ['t1'] },
+        { categories: ['specialiste'], tagIds: ['t1'] },
+      ),
+      true,
+    );
     assert.equal(careMatchesFilters(care, { categories: ['pharmacie'] }), false);
     assert.equal(careMatchesFilters(care, { tagIds: ['t1'] }), true);
     assert.equal(careMatchesFilters(care, { tagIds: ['t2'] }), false);

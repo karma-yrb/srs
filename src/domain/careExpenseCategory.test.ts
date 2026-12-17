@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  backfillCareCategories,
   normalizeCareExpenseCategory,
   suggestCareExpenseCategory,
 } from '@/domain/careExpenseCategory';
+import type { ExtractedLine } from '@/types/preuve';
+import type { CareExpense } from '@/types/remboursement';
 
 describe('normalizeCareExpenseCategory', () => {
   it('accepte les valeurs connues et retombe sur autre', () => {
@@ -11,6 +14,13 @@ describe('normalizeCareExpenseCategory', () => {
     assert.equal(normalizeCareExpenseCategory('imagerie'), 'imagerie');
     assert.equal(normalizeCareExpenseCategory('inconnu'), 'autre');
     assert.equal(normalizeCareExpenseCategory(undefined), 'autre');
+  });
+
+  it('accepte libellés UI accentués (Spécialiste, Généraliste, Analyses)', () => {
+    assert.equal(normalizeCareExpenseCategory('Spécialiste'), 'specialiste');
+    assert.equal(normalizeCareExpenseCategory('spécialiste'), 'specialiste');
+    assert.equal(normalizeCareExpenseCategory('Généraliste'), 'generaliste');
+    assert.equal(normalizeCareExpenseCategory('Analyses'), 'analyse');
   });
 });
 
@@ -49,6 +59,10 @@ describe('suggestCareExpenseCategory', () => {
       suggestCareExpenseCategory({ label: 'Consultation ORL' }),
       'specialiste',
     );
+    assert.equal(
+      suggestCareExpenseCategory({ label: 'Consultation spécialiste' }),
+      'specialiste',
+    );
   });
 
   it('ne force pas consultation d’import sans autre signal', () => {
@@ -56,5 +70,69 @@ describe('suggestCareExpenseCategory', () => {
       suggestCareExpenseCategory({ importCategory: 'consultation' }),
       undefined,
     );
+  });
+});
+
+describe('backfillCareCategories', () => {
+  function care(
+    partial: Partial<CareExpense> & { id: string },
+  ): CareExpense {
+    return {
+      label: 'Soin',
+      careDate: '2026-01-10',
+      amountPaidCents: 1000,
+      status: 'paye',
+      beneficiaryId: 'ben-1',
+      ...partial,
+    };
+  }
+
+  function line(
+    partial: Partial<ExtractedLine> & { id: string; careExpenseId: string },
+  ): ExtractedLine {
+    return {
+      batchId: 'b1',
+      proofType: 'paiement_soin',
+      confidence: 0.9,
+      ocrSource: 'excel',
+      validationStatus: 'classee',
+      ...partial,
+    };
+  }
+
+  it('remplit specialiste depuis une preuve liée ORL sans écraser generaliste', () => {
+    const result = backfillCareCategories({
+      cares: [
+        care({ id: 'c1', category: 'autre', label: 'Consultation' }),
+        care({ id: 'c2', category: 'generaliste', label: 'MG' }),
+      ],
+      lines: [
+        line({
+          id: 'l1',
+          careExpenseId: 'c1',
+          label: 'Consultation ORL',
+        }),
+      ],
+    });
+    assert.equal(result.changed, true);
+    assert.equal(result.cares[0]?.category, 'specialiste');
+    assert.equal(result.cares[1]?.category, 'generaliste');
+  });
+
+  it('utilise un tag Spécialiste si aucun signal intitulé', () => {
+    const result = backfillCareCategories({
+      cares: [
+        care({
+          id: 'c1',
+          category: undefined,
+          label: 'Acte',
+          tags: ['t-spec'],
+        }),
+      ],
+      lines: [],
+      resolveTagLabels: (ids) =>
+        ids[0] === 't-spec' ? ['Spécialiste'] : [],
+    });
+    assert.equal(result.cares[0]?.category, 'specialiste');
   });
 });

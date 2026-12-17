@@ -223,11 +223,17 @@ export default function ValiderOcrScreen() {
     };
 
     const runValidation = () => {
+      // Capture synchrone : évite toute course avec un re-render / vocabulaire tags.
+      const categoryAtSave = category;
+      const tagIdsAtSave = [...tagIds];
+      const tagLabelsAtSave = [...selectedTagLabels];
+
       if (mode === 'create_care') {
         // Paiement : Valider crée directement le soin (catégorie + tags inclus).
         confirmValidationAndCreateCare(currentLine.id, patch, {
-          category,
-          tagLabels: selectedTagLabels,
+          category: categoryAtSave,
+          tagIds: tagIdsAtSave,
+          tagLabels: tagLabelsAtSave,
         });
         continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
         return;
@@ -240,8 +246,11 @@ export default function ValiderOcrScreen() {
           pathname: '/preuves/lier',
           params: {
             lineId: currentLine.id,
-            category,
-            tags: selectedTagLabels.join('|'),
+            // Nom dédié : évite collisions / pertes de param `category` sur le web.
+            careCategory: categoryAtSave,
+            category: categoryAtSave,
+            tags: tagLabelsAtSave.join('|'),
+            tagIds: tagIdsAtSave.join('|'),
           },
         });
         return;

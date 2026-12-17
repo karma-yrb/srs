@@ -9,7 +9,13 @@ import {
 } from '@/domain/cpamNatureCodes';
 import { specialtyIdsFromLabel } from '@/domain/careLabelMatch';
 import type { CareImportCategory } from '@/domain/careCategory';
-import type { CareExpenseCategory } from '@/types/remboursement';
+import type { ExtractedLine } from '@/types/preuve';
+import type {
+  CareExpense,
+  CareExpenseCategory,
+  EntityId,
+} from '@/types/remboursement';
+import { normalizeSearchText } from '@/utils/text';
 
 export type { CareExpenseCategory };
 
@@ -25,6 +31,17 @@ export const CARE_EXPENSE_CATEGORY_OPTIONS: {
   { value: 'autre', label: 'Autre' },
 ];
 
+/** Alias FR / libellés → id stable (évite « spécialiste » → autre silencieux). */
+const CATEGORY_ALIASES: Record<string, CareExpenseCategory> = {
+  pharmacie: 'pharmacie',
+  generaliste: 'generaliste',
+  specialiste: 'specialiste',
+  analyse: 'analyse',
+  analyses: 'analyse',
+  imagerie: 'imagerie',
+  autre: 'autre',
+};
+
 export function careExpenseCategoryLabel(
   category: CareExpenseCategory | undefined | null,
 ): string {
@@ -37,11 +54,19 @@ export function careExpenseCategoryLabel(
 export function normalizeCareExpenseCategory(
   value: unknown,
 ): CareExpenseCategory {
-  if (
-    typeof value === 'string' &&
-    CARE_EXPENSE_CATEGORY_OPTIONS.some((option) => option.value === value)
-  ) {
-    return value as CareExpenseCategory;
+  if (typeof value !== 'string' || !value.trim()) {
+    return 'autre';
+  }
+  const key = normalizeSearchText(value, 'spaces');
+  if (CATEGORY_ALIASES[key]) {
+    return CATEGORY_ALIASES[key];
+  }
+  // Libellés UI (« Spécialiste », « Généraliste », …).
+  const fromLabel = CARE_EXPENSE_CATEGORY_OPTIONS.find(
+    (option) => normalizeSearchText(option.label, 'spaces') === key,
+  );
+  if (fromLabel) {
+    return fromLabel.value;
   }
   return 'autre';
 }
@@ -50,6 +75,9 @@ const ANALYSE_RE =
   /\b(analyse|analyses|biologie|labo|laboratoire|bilan\s+sanguin|pr[eé]l[eè]vement)\b/i;
 const IMAGERIE_RE =
   /\b(radio(?:logie)?|\birm\b|scanner|imagerie|échographie|echographie|radiographie)\b/i;
+const SPECIALISTE_RE = /\bsp[eé]cialistes?\b/i;
+const GENERALISTE_RE =
+  /\b(g[eé]n[eé]ralistes?|m[eé]decin[\s-]?traitant|\bmg\b)\b/i;
 
 /**
  * Suggestion soft de catégorie depuis nature CPAM, intitulé, et/ou
@@ -86,6 +114,13 @@ export function suggestCareExpenseCategory(input: {
   if (ANALYSE_RE.test(text)) {
     return 'analyse';
   }
+  // Mot générique « spécialiste » (souvent saisi à la main, hors codes CS/APC).
+  if (SPECIALISTE_RE.test(text)) {
+    return 'specialiste';
+  }
+  if (GENERALISTE_RE.test(text)) {
+    return 'generaliste';
+  }
 
   const specs = specialtyIdsFromLabel(text);
   if (specs.includes('pharmacie')) {
@@ -120,4 +155,98 @@ export function suggestCareExpenseCategory(input: {
   }
 
   return undefined;
+}
+
+/** Mappe un libellé de tag connu vers une catégorie fermée. */
+export function categoryFromTagLabel(
+  label: string | null | undefined,
+): CareExpenseCategory | undefined {
+  if (!label?.trim()) {
+    return undefined;
+  }
+  const normalized = normalizeCareExpenseCategory(label);
+  return normalized === 'autre' ? undefined : normalized;
+}
+
+/**
+ * Répare les soins sans catégorie utile (`undefined` / `autre`) à partir :
+ * - de l’intitulé du soin,
+ * - des preuves liées (nature + intitulé),
+ * - des tags connus (ex. tag « Spécialiste »).
+ *
+ * Ne modifie jamais une catégorie déjà explicite (généraliste, etc.).
+ */
+export function backfillCareCategories(input: {
+  cares: CareExpense[];
+  lines: ExtractedLine[];
+  /** Résout ids de tags → libellés (optionnel). */
+  resolveTagLabels?: (tagIds: EntityId[]) => string[];
+}): { cares: CareExpense[]; changed: boolean } {
+  const linesByCare = new Map<string, ExtractedLine[]>();
+  for (const line of input.lines) {
+    if (!line.careExpenseId) {
+      continue;
+    }
+    const bucket = linesByCare.get(line.careExpenseId) ?? [];
+    bucket.push(line);
+    linesByCare.set(line.careExpenseId, bucket);
+  }
+
+  let changed = false;
+  const cares = input.cares.map((care) => {
+    const current = normalizeCareExpenseCategory(care.category);
+    if (current !== 'autre') {
+      if (care.category === current) {
+        return care;
+      }
+      changed = true;
+      return { ...care, category: current };
+    }
+
+    const linked = linesByCare.get(care.id) ?? [];
+    // Paiements d’abord (signal métier plus fort pour Dépenses engagées).
+    const ordered = [
+      ...linked.filter((line) => line.proofType === 'paiement_soin'),
+      ...linked.filter((line) => line.proofType !== 'paiement_soin'),
+    ];
+
+    let suggested = suggestCareExpenseCategory({
+      label: care.label,
+    });
+    if (!suggested) {
+      for (const line of ordered) {
+        suggested = suggestCareExpenseCategory({
+          natureCode: line.natureCode,
+          label: line.label,
+        });
+        if (suggested) {
+          break;
+        }
+      }
+    }
+    if (!suggested && care.tags?.length && input.resolveTagLabels) {
+      for (const tagLabel of input.resolveTagLabels(care.tags)) {
+        suggested = categoryFromTagLabel(tagLabel);
+        if (suggested) {
+          break;
+        }
+      }
+    }
+
+    if (!suggested || suggested === 'autre') {
+      if (care.category === 'autre' || care.category == null) {
+        return care.category === 'autre'
+          ? care
+          : { ...care, category: 'autre' as const };
+      }
+      // Catégorie invalide / accentuée → normaliser en autre.
+      changed = true;
+      return { ...care, category: 'autre' as const };
+    }
+
+    changed = true;
+    return { ...care, category: suggested as CareExpenseCategory };
+  });
+
+  return { cares, changed };
 }

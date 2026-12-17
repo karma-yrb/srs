@@ -1,14 +1,23 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/theme/colors';
 
+export type ExclusiveSwitchOption<T extends string> = {
+  value: T;
+  label: string;
+  /** Couleur du texte / bord quand sélectionné (ex. couleurs menu parcours). */
+  tint?: string;
+  /** Fond soft quand sélectionné. */
+  soft?: string;
+};
+
 type ExclusiveSwitchProps<T extends string> = {
   label: string;
-  options: { value: T; label: string }[];
+  options: ExclusiveSwitchOption<T>[];
   value: T;
   onChange: (value: T) => void;
 };
 
-/** Interrupteur exclusif à deux (ou peu) options — un seul choix actif. */
+/** Interrupteur exclusif — un seul choix actif, style switch clair. */
 export function ExclusiveSwitch<T extends string>({
   label,
   options,
@@ -21,18 +30,27 @@ export function ExclusiveSwitch<T extends string>({
       <View style={styles.track} accessibilityRole="radiogroup">
         {options.map((option) => {
           const selected = option.value === value;
+          const tint = option.tint ?? colors.accent;
+          const soft = option.soft ?? colors.accentSoft;
           return (
             <Pressable
               key={option.value}
               accessibilityRole="radio"
               accessibilityState={{ selected }}
               onPress={() => onChange(option.value)}
-              style={[styles.option, selected && styles.optionSelected]}
+              style={[
+                styles.option,
+                selected && {
+                  backgroundColor: soft,
+                  borderWidth: 1,
+                  borderColor: tint,
+                },
+              ]}
             >
               <Text
                 style={[
                   styles.optionLabel,
-                  selected && styles.optionLabelSelected,
+                  selected && { color: tint, fontWeight: '700' },
                 ]}
               >
                 {option.label}
@@ -56,6 +74,7 @@ const styles = StyleSheet.create({
   },
   track: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
@@ -64,25 +83,18 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   option: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '40%',
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
     paddingHorizontal: 8,
     borderRadius: 9,
   },
-  optionSelected: {
-    backgroundColor: colors.accentSoft,
-    borderWidth: 1,
-    borderColor: colors.accent,
-  },
   optionLabel: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: colors.textMuted,
-  },
-  optionLabelSelected: {
-    color: colors.accent,
-    fontWeight: '700',
+    textAlign: 'center',
   },
 });

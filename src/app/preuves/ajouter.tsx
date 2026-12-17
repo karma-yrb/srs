@@ -29,9 +29,41 @@ import {
 import { colors } from '@/theme/colors';
 import {
   PROOF_TYPE_LABELS,
-  PROOF_TYPES,
   type ProofType,
 } from '@/types/preuve';
+
+/** Libellés courts + couleurs alignées sur le menu 1 / 2 / 3. */
+const PARCOURS_OPTIONS: {
+  value: ProofType;
+  label: string;
+  tint: string;
+  soft: string;
+}[] = [
+  {
+    value: 'paiement_soin',
+    label: '1 · Dépenses',
+    tint: colors.iconSoins,
+    soft: '#E3EDFF',
+  },
+  {
+    value: 'releve_cpam',
+    label: '2 · CPAM',
+    tint: colors.iconRemboursements,
+    soft: '#EAE6FF',
+  },
+  {
+    value: 'releve_mutuelle',
+    label: '2 · Mutuelle',
+    tint: colors.iconRemboursements,
+    soft: '#EAE6FF',
+  },
+  {
+    value: 'virement_banque',
+    label: '3 · Virements',
+    tint: colors.iconBanque,
+    soft: '#FFF1D6',
+  },
+];
 
 const isWeb = Platform.OS === 'web';
 
@@ -61,7 +93,7 @@ const CARE_HELP = {
 
 function parseProofTypeParam(raw: string | string[] | undefined): ProofType {
   const value = Array.isArray(raw) ? raw[0] : raw;
-  if (value && (PROOF_TYPES as string[]).includes(value)) {
+  if (value && PARCOURS_OPTIONS.some((option) => option.value === value)) {
     return value as ProofType;
   }
   return 'releve_cpam';
@@ -209,28 +241,13 @@ export default function AjouterPreuveScreen() {
         message={careHelp.message}
       />
 
-      <Text style={styles.section}>Étape du parcours</Text>
-      <View style={styles.typeGrid}>
-        {PROOF_TYPES.map((type) => {
-          const selected = type === proofType;
-          return (
-            <Pressable
-              key={type}
-              onPress={() => setProofType(type)}
-              style={[styles.typeChip, selected && styles.typeChipSelected]}
-            >
-              <Text
-                style={[
-                  styles.typeChipText,
-                  selected && styles.typeChipTextSelected,
-                ]}
-              >
-                {PROOF_TYPE_LABELS[type]}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <ExclusiveSwitch
+        label="Étape du parcours"
+        options={PARCOURS_OPTIONS}
+        value={proofType}
+        onChange={setProofType}
+      />
+      <Text style={styles.parcoursHint}>{PROOF_TYPE_LABELS[proofType]}</Text>
 
       <View style={styles.actionsRow}>
         <View style={styles.actionFlex}>
@@ -327,35 +344,11 @@ export default function AjouterPreuveScreen() {
 }
 
 const styles = StyleSheet.create({
-  section: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  typeGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  typeChip: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  typeChipSelected: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accentSoft,
-  },
-  typeChipText: {
-    fontSize: 13,
+  parcoursHint: {
+    marginTop: -4,
+    fontSize: 12,
+    lineHeight: 17,
     color: colors.textMuted,
-    fontWeight: '600',
-  },
-  typeChipTextSelected: {
-    color: colors.accent,
   },
   actionsRow: {
     flexDirection: 'row',

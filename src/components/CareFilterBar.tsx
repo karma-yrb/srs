@@ -28,9 +28,20 @@ export function CareFilterBar({
   onTagIdsChange,
   vocabulary,
 }: CareFilterBarProps) {
-  const frequentTags = [...vocabulary]
-    .sort((a, b) => b.usageCount - a.usageCount || a.label.localeCompare(b.label, 'fr'))
-    .slice(0, 8);
+  // Tags sélectionnés toujours visibles + fréquents (évite de « perdre »
+  // un tag perso comme « Remplaçant » hors du top 8).
+  const frequentTags = (() => {
+    const sorted = [...vocabulary].sort(
+      (a, b) =>
+        b.usageCount - a.usageCount || a.label.localeCompare(b.label, 'fr'),
+    );
+    const selected = sorted.filter((entry) => tagIds.includes(entry.id));
+    const selectedSet = new Set(selected.map((entry) => entry.id));
+    const rest = sorted
+      .filter((entry) => !selectedSet.has(entry.id))
+      .slice(0, 16);
+    return [...selected, ...rest];
+  })();
 
   const hasFilter = categories.length > 0 || tagIds.length > 0;
 

@@ -33,9 +33,14 @@ import {
 import {
   bumpTagUsage,
   findOrCreateTag,
+  resolveTagLabels,
   type TagEntry,
 } from '@/domain/careTags';
-import { normalizeCareExpenseCategory } from '@/domain/careExpenseCategory';
+import {
+  backfillCareCategories,
+  normalizeCareExpenseCategory,
+} from '@/domain/careExpenseCategory';
+import { resolveCareCategoryAndTags } from '@/domain/createCareMeta';
 import { reconcileCareExpense } from '@/domain/resteACharge';
 import {
   applyProofSideEffectsForLines,
@@ -97,16 +102,26 @@ function healSnapshotAmounts(snapshot: AppSnapshot): AppSnapshot {
     snapshot.careExpenses,
     snapshot.lines,
   );
-  const healed = backfillCareExpensesFromPayments(
+  const healedAmounts = backfillCareExpensesFromPayments(
     snapshot.careExpenses,
     relinked.lines,
   );
-  if (!healed.changed && !relinked.changed) {
+  const vocabulary = snapshot.tagVocabulary ?? [];
+  const healedCategories = backfillCareCategories({
+    cares: healedAmounts.cares,
+    lines: relinked.lines,
+    resolveTagLabels: (tagIds) => resolveTagLabels(vocabulary, tagIds),
+  });
+  if (
+    !healedAmounts.changed &&
+    !relinked.changed &&
+    !healedCategories.changed
+  ) {
     return snapshot;
   }
   return {
     ...snapshot,
-    careExpenses: healed.cares,
+    careExpenses: healedCategories.cares,
     lines: relinked.lines,
   };
 }
@@ -170,7 +185,12 @@ export type CareExpensePatch = Partial<
 
 export type CreateCareFromLineOptions = {
   includeSiblingRefs?: boolean;
-  category?: CareExpenseCategory;
+  category?: CareExpenseCategory | string;
+  /**
+   * Ids de tags déjà présents dans le vocabulaire (préférés : pas de course
+   * avec le re-render après ensureTag).
+   */
+  tagIds?: string[];
   /** Libellés de tags (créés dans le vocabulaire si absents). */
   tagLabels?: string[];
 };
@@ -911,10 +931,14 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       // Jamais « Payé » si montant ≤ 0.
       const status = initialCareStatusFromLines(targets, amountPaidCents);
 
-      const category = normalizeCareExpenseCategory(
-        options?.category ?? 'autre',
-      );
-      const tagIds = resolveTagLabelsToIds(options?.tagLabels ?? []);
+      const resolvedMeta = resolveCareCategoryAndTags({
+        category: options?.category,
+        tagIds: options?.tagIds,
+        tagLabels: options?.tagLabels,
+        resolveLabelsToIds: resolveTagLabelsToIds,
+      });
+      const category = resolvedMeta.category;
+      const tagIds = resolvedMeta.tagIds;
       if (tagIds.length > 0) {
         const bumped = bumpTagUsage(tagVocabularyRef.current, tagIds);
         setTagVocabulary(bumped);
@@ -936,18 +960,16 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         category,
         tags: tagIds.length > 0 ? tagIds : undefined,
       };
-      setCareExpenses((prev) => {
-        const withCare = [care, ...prev];
-        // Ref à jour avant le microtask des side-effects (évite d’écraser le soin).
-        sideEffectStateRef.current = {
-          ...sideEffectStateRef.current,
-          careExpenses: withCare,
-        };
-        return withCare;
-      });
 
-      // Partir du snapshot ref (peut déjà contenir un patch de validation),
-      // pas de React state encore stale — sinon on perd date/montant corrigés.
+      // Ref synchrones AVANT tout setState — les updaters React ne s’exécutent
+      // qu’au flush ; un 2ᵉ setCareExpenses basé sur une ref stale écrasait
+      // le soin (catégorie / tags perdus, parfois tout le create).
+      const withCare = [
+        care,
+        ...sideEffectStateRef.current.careExpenses.filter(
+          (item) => item.id !== careId,
+        ),
+      ];
       const linkedLines = currentLines.map((item) =>
         idsToLink.has(item.id)
           ? {
@@ -958,9 +980,23 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
           : item,
       );
       linesRef.current = linkedLines;
+      sideEffectStateRef.current = {
+        ...sideEffectStateRef.current,
+        careExpenses: withCare,
+      };
+
+      const afterEffects = applyProofSideEffectsForLines({
+        lines: targets,
+        careExpenseId: careId,
+        state: sideEffectStateRef.current,
+        createId,
+      });
+      sideEffectStateRef.current = afterEffects;
+      setCareExpenses(afterEffects.careExpenses);
+      setCpamReimbursements(afterEffects.cpamReimbursements);
+      setMutualReimbursements(afterEffects.mutualReimbursements);
+      setBankTransfers(afterEffects.bankTransfers);
       setLines(linkedLines);
-      // Side-effects immédiatement après les setState (même événement, batchés).
-      runProofSideEffects(targets, careId);
 
       return careId;
     },
@@ -969,7 +1005,6 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       beneficiaries,
       collectLinkableSiblingIds,
       resolveTagLabelsToIds,
-      runProofSideEffects,
     ],
   );
 

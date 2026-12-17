@@ -1,13 +1,22 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { CareAmountLabel } from '@/components/CareAmountLabel';
+import { StyleSheet, Text, View } from 'react-native';
 import { ChoiceChips } from '@/components/ChoiceChips';
 import { EditFormActions } from '@/components/EditFormActions';
+import { ExclusiveSwitch } from '@/components/ExclusiveSwitch';
 import { FieldEditor } from '@/components/FieldEditor';
+import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { TagPicker } from '@/components/TagPicker';
+import {
+  CARE_EXPENSE_CATEGORY_OPTIONS,
+  normalizeCareExpenseCategory,
+  suggestCareExpenseCategory,
+} from '@/domain/careExpenseCategory';
+import { suggestTagLabelsFromLine } from '@/domain/careTags';
 import { careStatusLabel } from '@/domain/careStatus';
+import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import {
@@ -15,24 +24,51 @@ import {
   PROOF_TYPES,
   type ProofType,
 } from '@/types/preuve';
-import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
+import type { CareExpenseCategory } from '@/types/remboursement';
 import {
   DATE_FIELD_LABEL,
   formatDisplayDate,
   toInputDate,
   toStorageDate,
 } from '@/utils/date';
-import { centsToInput, euroInputToCents } from '@/utils/money';
+import { centsToEuroLabel, centsToInput, euroInputToCents } from '@/utils/money';
+
+const PARCOURS_OPTIONS = PROOF_TYPES.map((type) => {
+  if (type === 'paiement_soin') {
+    return {
+      value: type,
+      label: '1 · Dépenses',
+      tint: colors.iconSoins,
+      soft: '#E3EDFF',
+    };
+  }
+  if (type === 'releve_cpam' || type === 'releve_mutuelle') {
+    return {
+      value: type,
+      label: type === 'releve_cpam' ? '2 · CPAM' : '2 · Mutuelle',
+      tint: colors.iconRemboursements,
+      soft: '#EAE6FF',
+    };
+  }
+  return {
+    value: type,
+    label: '3 · Virements',
+    tint: colors.iconBanque,
+    soft: '#FFF1D6',
+  };
+});
 
 export default function EditerPreuveScreen() {
   const { lineId } = useLocalSearchParams<{ lineId: string }>();
   const {
     lines,
     careExpenses,
-    cpamReimbursements,
-    mutualReimbursements,
+    tagVocabulary,
     updateLine,
+    updateCareExpense,
+    unlinkLineFromCare,
     deleteLine,
+    ensureTag,
   } = useProofStore();
   const confirm = useConfirm();
 
@@ -40,6 +76,12 @@ export default function EditerPreuveScreen() {
     () => lines.find((item) => item.id === lineId),
     [lineId, lines],
   );
+  const linkedCare = useMemo(() => {
+    if (!line?.careExpenseId) {
+      return undefined;
+    }
+    return careExpenses.find((care) => care.id === line.careExpenseId);
+  }, [careExpenses, line]);
 
   const [proofType, setProofType] = useState<ProofType>(
     line?.proofType ?? 'paiement_soin',
@@ -49,7 +91,26 @@ export default function EditerPreuveScreen() {
   const [label, setLabel] = useState(line?.label ?? '');
   const [reference, setReference] = useState(line?.reference ?? '');
   const [natureCode, setNatureCode] = useState(line?.natureCode ?? '');
-  const [careExpenseId, setCareExpenseId] = useState(line?.careExpenseId);
+  const [category, setCategory] = useState<CareExpenseCategory>(
+    normalizeCareExpenseCategory(
+      linkedCare?.category ??
+        suggestCareExpenseCategory({
+          natureCode: line?.natureCode,
+          label: line?.label,
+        }) ??
+        'autre',
+    ),
+  );
+  const [tagIds, setTagIds] = useState<string[]>(linkedCare?.tags ?? []);
+
+  const softTagSuggestions = useMemo(
+    () =>
+      suggestTagLabelsFromLine({
+        natureCode: natureCode || line?.natureCode,
+        label: label || line?.label,
+      }),
+    [label, line?.label, line?.natureCode, natureCode],
+  );
 
   if (!line) {
     return (
@@ -70,8 +131,13 @@ export default function EditerPreuveScreen() {
       label: label || undefined,
       reference: reference.trim() || undefined,
       natureCode: natureCode.trim().toUpperCase() || undefined,
-      careExpenseId,
     });
+    if (linkedCare) {
+      updateCareExpense(linkedCare.id, {
+        category,
+        tags: tagIds,
+      });
+    }
     router.back();
   }
 
@@ -87,19 +153,45 @@ export default function EditerPreuveScreen() {
     });
   }
 
+  function askUnlink() {
+    void confirm({
+      title: 'Retirer le lien soin ?',
+      message:
+        'La preuve repasse « à classer ». Le soin lui-même n’est pas supprimé.',
+      tone: 'edit',
+      confirmLabel: 'Retirer le lien',
+    }).then((ok) => {
+      if (ok) {
+        unlinkLineFromCare(line!.id);
+      }
+    });
+  }
+
+  const amountCents = euroInputToCents(amount);
+
   return (
     <Screen
       title="Modifier la preuve"
-      subtitle="Corrigez date, montant, libellé, type et lien soin."
+      subtitle="Corrigez cette preuve — date, montant, intitulé, et catégorie / tags du soin lié."
     >
-      <ChoiceChips
+      <View style={styles.focusCard}>
+        <Text style={styles.focusEyebrow}>Preuve en cours</Text>
+        <Text style={styles.focusTitle}>
+          {label.trim() || line.label || 'Sans intitulé'}
+        </Text>
+        <Text style={styles.focusMeta}>
+          {PROOF_TYPE_LABELS[proofType]}
+          {' · '}
+          {formatDisplayDate(toStorageDate(date) || line.date)}
+          {amountCents != null ? ` · ${centsToEuroLabel(amountCents)}` : ''}
+        </Text>
+      </View>
+
+      <ExclusiveSwitch
         label="Étape du parcours"
+        options={PARCOURS_OPTIONS}
         value={proofType}
         onChange={setProofType}
-        options={PROOF_TYPES.map((type) => ({
-          value: type,
-          label: PROOF_TYPE_LABELS[type],
-        }))}
       />
 
       <FieldEditor
@@ -113,97 +205,155 @@ export default function EditerPreuveScreen() {
         value={amount}
         onChangeText={setAmount}
         keyboardType="decimal-pad"
+        placeholder="Saisir le montant"
       />
-      <FieldEditor label="Libellé" value={label} onChangeText={setLabel} />
       <FieldEditor
-        label="Réf liquidation CPAM"
+        label="Intitulé"
+        value={label}
+        onChangeText={setLabel}
+        placeholder="Ex. Consultation ORL"
+      />
+      <FieldEditor
+        label="Réf liquidation CPAM (optionnel)"
         value={reference}
         onChangeText={setReference}
         placeholder="Saisir la réf CPAM"
       />
       <FieldEditor
-        label="Code nature (PH7, G, CS…)"
+        label="Code nature (optionnel)"
         value={natureCode}
         onChangeText={setNatureCode}
-        placeholder="ex. PH7"
+        placeholder="ex. PH7, G, CS"
       />
 
-      <Text style={styles.section}>Lien soin</Text>
-      <Pressable
-        style={[styles.careRow, !careExpenseId && styles.careRowSelected]}
-        onPress={() => setCareExpenseId(undefined)}
-      >
-        <Text style={styles.careTitle}>Aucun (remettre à classer)</Text>
-      </Pressable>
-      {careExpenses.map((care) => {
-        const selected = careExpenseId === care.id;
-        return (
-          <Pressable
-            key={care.id}
-            style={[styles.careRow, selected && styles.careRowSelected]}
-            onPress={() => setCareExpenseId(care.id)}
-          >
-            <View style={styles.careMain}>
-              <Text style={styles.careTitle}>{care.label}</Text>
-              <Text style={styles.careMeta}>
-                {formatDisplayDate(care.careDate)} ·{' '}
-                {careStatusLabel(care.status)}
-              </Text>
+      {linkedCare ? (
+        <>
+          <View style={styles.linkCard}>
+            <Text style={styles.linkLabel}>Soin lié</Text>
+            <Text style={styles.linkTitle}>{linkedCare.label}</Text>
+            <Text style={styles.linkMeta}>
+              {formatDisplayDate(linkedCare.careDate)} ·{' '}
+              {careStatusLabel(linkedCare.status)}
+            </Text>
+            <View style={styles.linkActions}>
+              <PrimaryButton
+                label="Changer le rattachement"
+                variant="secondary"
+                onPress={() =>
+                  router.push({
+                    pathname: '/preuves/lier',
+                    params: {
+                      lineId: line.id,
+                      careCategory: category,
+                      category,
+                      tagIds: tagIds.join('|'),
+                    },
+                  })
+                }
+              />
+              <PrimaryButton
+                label="Retirer le lien"
+                variant="danger"
+                onPress={askUnlink}
+              />
             </View>
-            <CareAmountLabel
-              care={care}
-              cpam={cpamReimbursements.find(
-                (item) => item.careExpenseId === care.id,
-              )}
-              mutual={mutualReimbursements.find(
-                (item) => item.careExpenseId === care.id,
-              )}
-            />
-          </Pressable>
-        );
-      })}
+          </View>
+
+          <ChoiceChips
+            label="Catégorie du soin"
+            value={category}
+            onChange={setCategory}
+            options={CARE_EXPENSE_CATEGORY_OPTIONS}
+          />
+          <TagPicker
+            vocabulary={tagVocabulary}
+            selectedIds={tagIds}
+            onChange={setTagIds}
+            onEnsureTag={ensureTag}
+            softSuggestions={softTagSuggestions}
+          />
+        </>
+      ) : (
+        <>
+          <NoticeBanner
+            tone="info"
+            title="Aucun soin lié"
+            message="Catégorie et tags s’éditent sur le soin. Rattachez cette preuve pour les gérer ici."
+          />
+          <PrimaryButton
+            label="Rattacher à un soin"
+            variant="secondary"
+            onPress={() =>
+              router.push({
+                pathname: '/preuves/lier',
+                params: { lineId: line.id },
+              })
+            }
+          />
+        </>
+      )}
 
       <EditFormActions
         onSave={save}
         onCancel={() => router.back()}
         onDelete={remove}
+        saveMessage={
+          linkedCare
+            ? 'La preuve et la catégorie / tags du soin lié seront enregistrés.'
+            : 'Les champs de la preuve seront enregistrés.'
+        }
       />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  section: {
-    marginTop: 4,
-    fontSize: 13,
+  focusCard: {
+    backgroundColor: colors.accentSoft,
+    borderRadius: 14,
+    padding: 14,
+    gap: 4,
+  },
+  focusEyebrow: {
+    fontSize: 12,
     fontWeight: '600',
+    color: colors.accent,
+    textTransform: 'uppercase',
+  },
+  focusTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  focusMeta: {
+    fontSize: 13,
     color: colors.textMuted,
   },
-  careRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+  linkCard: {
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 14,
     padding: 14,
+    gap: 6,
   },
-  careRowSelected: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accentSoft,
-  },
-  careMain: {
-    flex: 1,
-    gap: 3,
-  },
-  careTitle: {
-    fontSize: 15,
+  linkLabel: {
+    fontSize: 12,
     fontWeight: '600',
+    color: colors.textMuted,
+  },
+  linkTitle: {
+    fontSize: 15,
+    fontWeight: '700',
     color: colors.text,
   },
-  careMeta: {
+  linkMeta: {
     fontSize: 12,
     color: colors.textMuted,
+    marginBottom: 4,
+  },
+  linkActions: {
+    gap: 8,
+    marginTop: 4,
   },
 });

@@ -30,6 +30,7 @@ import {
   linkableSiblingIds,
   nextRouteAfterLink,
 } from '@/domain/linkBatchNavigation';
+import { firstSearchParam } from '@/domain/createCareMeta';
 import { suggestCareMatchesDetailed } from '@/domain/matchCare';
 import {
   batchValidationProgress,
@@ -42,29 +43,26 @@ import type { CareExpenseCategory } from '@/types/remboursement';
 import { formatDisplayDate } from '@/utils/date';
 import { centsToEuroLabel } from '@/utils/money';
 
-function parseTagsParam(raw: string | string[] | undefined): string[] {
-  if (Array.isArray(raw)) {
-    return raw.flatMap((item) => parseTagsParam(item));
-  }
-  if (!raw?.trim()) {
+function parsePipeParam(raw: string | string[] | undefined): string[] {
+  const value = firstSearchParam(raw);
+  if (!value) {
     return [];
   }
-  return raw
+  return value
     .split('|')
     .map((item) => item.trim())
     .filter(Boolean);
 }
 
 export default function LierPreuveScreen() {
-  const {
-    lineId,
-    category: categoryParam,
-    tags: tagsParam,
-  } = useLocalSearchParams<{
+  const params = useLocalSearchParams<{
     lineId: string;
-    category?: string;
+    category?: string | string[];
+    careCategory?: string | string[];
     tags?: string | string[];
+    tagIds?: string | string[];
   }>();
+  const { lineId } = params;
   const {
     lines,
     activeCareExpenses,
@@ -74,6 +72,7 @@ export default function LierPreuveScreen() {
     linkLineToCare,
     linkLinesToCare,
     createCareFromLine,
+    updateCareExpense,
     ensureTag,
   } = useProofStore();
 
@@ -82,9 +81,13 @@ export default function LierPreuveScreen() {
     [lineId, lines],
   );
 
-  const paramTagLabels = useMemo(() => parseTagsParam(tagsParam), [tagsParam]);
+  const paramTagLabels = useMemo(() => parsePipeParam(params.tags), [params.tags]);
+  const paramTagIds = useMemo(() => parsePipeParam(params.tagIds), [params.tagIds]);
+  const categoryFromParams = firstSearchParam(
+    params.careCategory ?? params.category,
+  );
   const initialCategory = normalizeCareExpenseCategory(
-    (typeof categoryParam === 'string' ? categoryParam : undefined) ??
+    categoryFromParams ??
       suggestCareExpenseCategory({
         natureCode: line?.natureCode,
         label: line?.label,
@@ -93,9 +96,9 @@ export default function LierPreuveScreen() {
   );
   const [category, setCategory] =
     useState<CareExpenseCategory>(initialCategory);
-  // Tags déjà créés à la validation → lookup vocabulaire (pas d’effet).
+  // Prefere tagIds de route (stables) ; complète via libellés si besoin.
   const [tagIds, setTagIds] = useState(() => {
-    const ids: string[] = [];
+    const ids: string[] = [...paramTagIds];
     for (const label of paramTagLabels) {
       const found = findTagByLabel(tagVocabulary, label);
       if (found && !ids.includes(found.id)) {
@@ -115,15 +118,34 @@ export default function LierPreuveScreen() {
 
   function createOptions(includeSiblingRefs?: boolean) {
     const fromSelection = resolveTagLabels(tagVocabulary, tagIds);
-    // Params non encore dans le vocabulaire (cas rare) : les passer en libellés.
     const missing = paramTagLabels.filter(
       (label) => !findTagByLabel(tagVocabulary, label),
     );
     return {
       includeSiblingRefs,
       category,
+      tagIds,
       tagLabels: [...fromSelection, ...missing],
     };
+  }
+
+  function applyCategoryIfNeeded(careId: string) {
+    const care = activeCareExpenses.find((item) => item.id === careId);
+    if (!care) {
+      return;
+    }
+    const current = normalizeCareExpenseCategory(care.category);
+    if (current === 'autre' && category !== 'autre') {
+      updateCareExpense(careId, {
+        category,
+        tags: tagIds.length > 0 ? tagIds : care.tags,
+      });
+    } else if (tagIds.length > 0) {
+      const merged = [...new Set([...(care.tags ?? []), ...tagIds])];
+      if (merged.length !== (care.tags?.length ?? 0)) {
+        updateCareExpense(careId, { tags: merged });
+      }
+    }
   }
 
   const suggestions = useMemo(
@@ -195,6 +217,7 @@ export default function LierPreuveScreen() {
 
   function linkOne(careId: string) {
     linkLineToCare(line!.id, careId);
+    applyCategoryIfNeeded(careId);
     finishAfterIds([line!.id]);
   }
 
@@ -205,6 +228,7 @@ export default function LierPreuveScreen() {
     } else {
       linkLineToCare(line!.id, careId);
     }
+    applyCategoryIfNeeded(careId);
     finishAfterIds(ids);
   }
 
