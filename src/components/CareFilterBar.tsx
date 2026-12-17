@@ -140,10 +140,12 @@ const styles = StyleSheet.create({
   },
   tagChip: {
     borderColor: colors.editBorder,
+    backgroundColor: colors.surface,
   },
   tagSelected: {
     borderColor: colors.edit,
     backgroundColor: colors.editSoft,
+    borderWidth: 2,
   },
   chipLabel: {
     fontSize: 12,
@@ -154,9 +156,10 @@ const styles = StyleSheet.create({
     color: colors.accent,
   },
   tagLabel: {
-    color: colors.edit,
+    color: colors.textMuted,
   },
   tagLabelSelected: {
     color: colors.edit,
+    fontWeight: '700',
   },
 });
