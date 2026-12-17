@@ -191,8 +191,8 @@ export default function ValiderOcrScreen() {
 
     void confirm({
       title: goToLink
-        ? 'Valider puis lier à un soin ?'
-        : 'Valider sans lier (à classer) ?',
+        ? 'Valider et rattacher à un soin ?'
+        : 'Valider sans rattacher ?',
       message: goToLink
         ? 'Enregistre date, montant et intitulé (le texte source est effacé), puis ouvre l’écran pour rattacher cette ligne à un soin existant ou en créer un.'
         : hasMoreInBatch
@@ -229,12 +229,12 @@ export default function ValiderOcrScreen() {
   /** Retire la ligne du flux sans la conserver comme opération / preuve. */
   function askDiscardLine() {
     void confirm({
-      title: 'Écarter cette ligne ?',
+      title: 'Ignorer cette ligne ?',
       message: hasMoreInBatch
         ? 'La ligne sera retirée du lot sans être enregistrée comme opération. Aucune preuve ni soin ne sera créé. La validation enchaînera sur la ligne suivante du lot.'
         : 'La ligne sera retirée du flux sans être enregistrée comme opération. Aucune preuve ni soin ne sera créé. Retour à Preuves ensuite.',
       tone: 'danger',
-      confirmLabel: 'Écarter',
+      confirmLabel: 'Ignorer',
       cancelLabel: 'Annuler',
     }).then((ok) => {
       if (!ok) {
@@ -360,25 +360,30 @@ export default function ValiderOcrScreen() {
       <PrimaryButton
         label={
           hasDuplicate
-            ? 'Conserver puis lier à un soin'
-            : 'Valider puis lier à un soin'
+            ? 'Conserver et rattacher à un soin'
+            : 'Valider et rattacher à un soin'
         }
         onPress={() => saveAndContinue(true)}
       />
       <PrimaryButton
         label={
           hasDuplicate
-            ? 'Conserver sans lier (à classer)'
-            : 'Valider sans lier (à classer)'
+            ? 'Conserver sans rattacher'
+            : 'Valider sans rattacher'
         }
         variant="secondary"
         onPress={() => saveAndContinue(false)}
       />
       <PrimaryButton
-        label="Écarter"
+        label="Ignorer cette ligne"
         variant="danger"
         onPress={askDiscardLine}
       />
+      <Text style={styles.actionsHelp}>
+        {hasDuplicate
+          ? 'Rattacher ouvre le lien soin · Sans rattacher classe la ligne · Ignorer retire la ligne du lot.'
+          : 'Rattacher ouvre le lien soin · Sans rattacher classe la ligne · Ignorer retire la ligne sans l’enregistrer.'}
+      </Text>
     </Screen>
   );
 }
@@ -422,5 +427,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: colors.text,
+  },
+  actionsHelp: {
+    marginTop: -2,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.textMuted,
   },
 });
