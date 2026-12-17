@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.21.0",
+    "date": "2026-12-17",
+    "summary": "catégories obligatoires + tags libres (Design B hybride).",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "soins: catégories obligatoires + tags libres (Design B hybride)"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.20.2",
     "date": "2026-12-17",
     "summary": "exclure le footer de liens CHANGELOG des notes UI.",
