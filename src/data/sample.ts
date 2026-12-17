@@ -1,3 +1,4 @@
+import type { TagEntry } from '@/domain/careTags';
 import type {
   BankTransfer,
   CareBeneficiary,
@@ -21,6 +22,7 @@ export const sampleCareExpenses: CareExpense[] = [
     careDate: '2026-12-02',
     amountPaidCents: 3000,
     status: 'mutuelle_vire',
+    category: 'generaliste',
   },
   {
     id: 'care-2',
@@ -30,6 +32,8 @@ export const sampleCareExpenses: CareExpense[] = [
     careDate: '2026-11-18',
     amountPaidCents: 6500,
     status: 'mutuelle_annonce',
+    category: 'specialiste',
+    tags: ['tag-ophtalmo'],
   },
   {
     id: 'care-3',
@@ -38,6 +42,7 @@ export const sampleCareExpenses: CareExpense[] = [
     careDate: '2025-12-27',
     amountPaidCents: 1840,
     status: 'cpam_annonce',
+    category: 'pharmacie',
   },
   {
     // Payé non renseigné : l’UI doit afficher le versé CPAM, pas « 0,00 € ».
@@ -48,6 +53,23 @@ export const sampleCareExpenses: CareExpense[] = [
     careDate: '2026-12-10',
     amountPaidCents: 0,
     status: 'cpam_annonce',
+    category: 'specialiste',
+    tags: ['tag-orl'],
+  },
+];
+
+export const sampleTagVocabulary: TagEntry[] = [
+  {
+    id: 'tag-ophtalmo',
+    label: 'Ophtalmo',
+    usageCount: 1,
+    createdAt: '2026-11-18T10:00:00.000Z',
+  },
+  {
+    id: 'tag-orl',
+    label: 'ORL',
+    usageCount: 1,
+    createdAt: '2026-12-10T10:00:00.000Z',
   },
 ];
 

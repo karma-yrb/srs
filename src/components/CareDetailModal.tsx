@@ -1,4 +1,5 @@
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { CarePills } from '@/components/CarePills';
 import { EntityActions } from '@/components/EntityActions';
 import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import { careStatusLabel } from '@/domain/careStatus';
@@ -10,6 +11,7 @@ import { formatDisplayDate } from '@/utils/date';
 type CareDetailModalProps = {
   visible: boolean;
   item: CareReconciliation | null;
+  tagLabels?: string[];
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
@@ -81,6 +83,7 @@ function presenceRows(item: CareReconciliation): PresenceRow[] {
 export function CareDetailModal({
   visible,
   item,
+  tagLabels = [],
   onClose,
   onEdit,
   onDelete,
@@ -115,6 +118,11 @@ export function CareDetailModal({
             </Text>
             <EntityActions onEdit={onEdit} onDelete={onDelete} />
           </View>
+          <CarePills
+            category={item.careExpense.category}
+            tagLabels={tagLabels}
+            showAutre
+          />
           <Text style={styles.meta}>
             {formatDisplayDate(item.careExpense.careDate)}
             {item.careExpense.practitioner

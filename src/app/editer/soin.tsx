@@ -5,11 +5,18 @@ import { EditFormActions } from '@/components/EditFormActions';
 import { FieldEditor } from '@/components/FieldEditor';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { TagPicker } from '@/components/TagPicker';
 import { beneficiaryDisplayName } from '@/domain/beneficiary';
+import {
+  CARE_EXPENSE_CATEGORY_OPTIONS,
+  normalizeCareExpenseCategory,
+  suggestCareExpenseCategory,
+} from '@/domain/careExpenseCategory';
 import { careStatusLabel } from '@/domain/careStatus';
+import { suggestTagLabelsFromLine } from '@/domain/careTags';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
-import type { CareStatus } from '@/types/remboursement';
+import type { CareExpenseCategory, CareStatus } from '@/types/remboursement';
 import {
   DATE_FIELD_LABEL,
   toInputDate,
@@ -32,7 +39,9 @@ export default function EditerSoinScreen() {
     careExpenses,
     beneficiaries,
     activeBeneficiaryId,
+    tagVocabulary,
     updateCareExpense,
+    ensureTag,
     deleteCareExpense,
   } = useProofStore();
   const confirm = useConfirm();
@@ -50,6 +59,18 @@ export default function EditerSoinScreen() {
   const [status, setStatus] = useState<CareStatus>(care?.status ?? 'paye');
   const [beneficiaryId, setBeneficiaryId] = useState(
     care?.beneficiaryId ?? activeBeneficiaryId ?? beneficiaries[0]?.id ?? 'ben-1',
+  );
+  const [category, setCategory] = useState<CareExpenseCategory>(
+    normalizeCareExpenseCategory(
+      care?.category ??
+        suggestCareExpenseCategory({ label: care?.label }) ??
+        'autre',
+    ),
+  );
+  const [tagIds, setTagIds] = useState<string[]>(care?.tags ?? []);
+  const softTagSuggestions = useMemo(
+    () => suggestTagLabelsFromLine({ label }),
+    [label],
   );
 
   if (!care) {
@@ -74,6 +95,8 @@ export default function EditerSoinScreen() {
       notes: notes || undefined,
       status,
       beneficiaryId,
+      category,
+      tags: tagIds,
     });
     router.back();
   }
@@ -96,6 +119,19 @@ export default function EditerSoinScreen() {
       subtitle="Corrigez les champs du soin. La suppression nettoie les liens."
     >
       <FieldEditor label="Libellé" value={label} onChangeText={setLabel} />
+      <ChoiceChips
+        label="Catégorie"
+        value={category}
+        onChange={setCategory}
+        options={CARE_EXPENSE_CATEGORY_OPTIONS}
+      />
+      <TagPicker
+        vocabulary={tagVocabulary}
+        selectedIds={tagIds}
+        onChange={setTagIds}
+        onEnsureTag={ensureTag}
+        softSuggestions={softTagSuggestions}
+      />
       <FieldEditor
         label={DATE_FIELD_LABEL}
         value={careDate}

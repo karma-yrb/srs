@@ -1,3 +1,4 @@
+import type { TagEntry } from '@/domain/careTags';
 import type { ExtractedLine, ProofBatch } from '@/types/preuve';
 import type {
   BankTransfer,
@@ -25,6 +26,8 @@ export type AppSnapshot = {
   bankTransfers: BankTransfer[];
   batches: ProofBatch[];
   lines: ExtractedLine[];
+  /** Dictionnaire de tags foyer (optionnel → anciens snapshots OK). */
+  tagVocabulary?: TagEntry[];
   updatedAt: string;
 };
 
@@ -42,6 +45,7 @@ export function buildSnapshot(input: {
   bankTransfers: BankTransfer[];
   batches: ProofBatch[];
   lines: ExtractedLine[];
+  tagVocabulary?: TagEntry[];
 }): AppSnapshot {
   return {
     schemaVersion: SNAPSHOT_SCHEMA_VERSION,
@@ -53,6 +57,7 @@ export function buildSnapshot(input: {
     bankTransfers: input.bankTransfers,
     batches: input.batches,
     lines: input.lines.map(minimizeLine),
+    tagVocabulary: input.tagVocabulary ?? [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -96,6 +101,9 @@ export function loadLocalSnapshot(): AppSnapshot | null {
   if (isAppSnapshot(stored)) {
     return {
       ...stored,
+      tagVocabulary: Array.isArray(stored.tagVocabulary)
+        ? stored.tagVocabulary
+        : [],
       lines: stored.lines.map(minimizeLine),
       updatedAt: stored.updatedAt ?? new Date().toISOString(),
     };

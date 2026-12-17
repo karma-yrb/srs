@@ -114,10 +114,12 @@ export function createDefaultSnapshotFromSamples(samples: {
   cpamReimbursements: AppSnapshot['cpamReimbursements'];
   mutualReimbursements: AppSnapshot['mutualReimbursements'];
   bankTransfers: AppSnapshot['bankTransfers'];
+  tagVocabulary?: AppSnapshot['tagVocabulary'];
 }): AppSnapshot {
   return buildSnapshot({
     ...samples,
     batches: [],
     lines: [],
+    tagVocabulary: samples.tagVocabulary ?? [],
   });
 }

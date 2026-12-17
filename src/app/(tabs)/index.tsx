@@ -3,41 +3,66 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { CareDetailModal } from '@/components/CareDetailModal';
+import { CareFilterBar } from '@/components/CareFilterBar';
+import { CarePills } from '@/components/CarePills';
 import { InfoCard } from '@/components/InfoCard';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Screen } from '@/components/Screen';
 import { careAmountDisplay } from '@/domain/careAmountDisplay';
+import { careMatchesFilters, resolveTagLabels } from '@/domain/careTags';
 import { careStatusLabel } from '@/domain/careStatus';
 import { centsToEuroLabel } from '@/utils/money';
 import { useListSelection } from '@/hooks/useListSelection';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
-import type { CareReconciliation } from '@/types/remboursement';
+import type {
+  CareExpenseCategory,
+  CareReconciliation,
+} from '@/types/remboursement';
 import { formatDisplayDate } from '@/utils/date';
 
 export default function DashboardScreen() {
-  const { reconciliations, linesToClassify, deleteCareExpense, deleteCareExpenses } =
-    useProofStore();
+  const {
+    reconciliations,
+    linesToClassify,
+    tagVocabulary,
+    deleteCareExpense,
+    deleteCareExpenses,
+  } = useProofStore();
   const confirm = useConfirm();
   const [detail, setDetail] = useState<CareReconciliation | null>(null);
+  const [filterCategories, setFilterCategories] = useState<
+    CareExpenseCategory[]
+  >([]);
+  const [filterTagIds, setFilterTagIds] = useState<string[]>([]);
+  const filteredReconciliations = useMemo(
+    () =>
+      reconciliations.filter((item) =>
+        careMatchesFilters(item.careExpense, {
+          categories: filterCategories,
+          tagIds: filterTagIds,
+        }),
+      ),
+    [filterCategories, filterTagIds, reconciliations],
+  );
   const careIds = useMemo(
-    () => reconciliations.map((item) => item.careExpense.id),
-    [reconciliations],
+    () => filteredReconciliations.map((item) => item.careExpense.id),
+    [filteredReconciliations],
   );
   const selection = useListSelection(careIds);
 
-  const remainingTotal = reconciliations.reduce((sum, item) => {
+  const remainingTotal = filteredReconciliations.reduce((sum, item) => {
     // Sans montant payé, le reste à charge n’est pas calculable (0 € trompeur).
     if (item.careExpense.amountPaidCents <= 0) {
       return sum;
     }
     return sum + item.remainingChargeCents;
   }, 0);
-  const awaitingMutual = reconciliations.filter(
+  const awaitingMutual = filteredReconciliations.filter(
     (item) => item.mutual?.status === 'attendu',
   ).length;
-  const awaitingCpam = reconciliations.filter(
+  const awaitingCpam = filteredReconciliations.filter(
     (item) => item.cpam?.status === 'attendu',
   ).length;
 
@@ -102,8 +127,16 @@ export default function DashboardScreen() {
         />
       ) : null}
 
+      <CareFilterBar
+        categories={filterCategories}
+        onCategoriesChange={setFilterCategories}
+        tagIds={filterTagIds}
+        onTagIdsChange={setFilterTagIds}
+        vocabulary={tagVocabulary}
+      />
+
       <ListToolbar
-        total={reconciliations.length}
+        total={filteredReconciliations.length}
         itemLabel="soin(s)"
         selectionActive={selection.active}
         selectedCount={selection.selectedCount}
@@ -115,7 +148,7 @@ export default function DashboardScreen() {
         onDeleteSelected={askDeleteSelected}
       />
 
-      {reconciliations.map((item) => {
+      {filteredReconciliations.map((item) => {
         const statusParts = [
           careStatusLabel(item.careExpense.status),
           item.cpam ? `CPAM ${item.cpam.status}` : 'CPAM absent',
@@ -150,13 +183,24 @@ export default function DashboardScreen() {
                 ? undefined
                 : () => setDetail(item)
             }
-          />
+          >
+            <CarePills
+              category={item.careExpense.category}
+              tagLabels={resolveTagLabels(tagVocabulary, item.careExpense.tags)}
+              showAutre
+            />
+          </InfoCard>
         );
       })}
 
       <CareDetailModal
         visible={detail != null}
         item={detail}
+        tagLabels={
+          detail
+            ? resolveTagLabels(tagVocabulary, detail.careExpense.tags)
+            : []
+        }
         onClose={() => setDetail(null)}
         onEdit={() => {
           if (!detail) {

@@ -50,6 +50,7 @@ export function useSnapshotSync(params: {
     bankTransfers: unknown;
     batches: unknown;
     lines: unknown;
+    tagVocabulary: unknown;
   };
 }): {
   syncStatus: SyncStatus;
@@ -286,6 +287,7 @@ export function useSnapshotSync(params: {
     mutationDeps.bankTransfers,
     mutationDeps.batches,
     mutationDeps.lines,
+    mutationDeps.tagVocabulary,
   ]);
 
   return {

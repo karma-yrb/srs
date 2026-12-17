@@ -14,6 +14,7 @@ import {
   sampleCareExpenses,
   sampleCpamReimbursements,
   sampleMutualReimbursements,
+  sampleTagVocabulary,
 } from '@/data/sample';
 import {
   backfillAmountPaidFromPayments,
@@ -29,6 +30,12 @@ import {
   findSiblingLinesByReference,
   groupLinesByReference,
 } from '@/domain/cpamMatching';
+import {
+  bumpTagUsage,
+  findOrCreateTag,
+  type TagEntry,
+} from '@/domain/careTags';
+import { normalizeCareExpenseCategory } from '@/domain/careExpenseCategory';
 import { reconcileCareExpense } from '@/domain/resteACharge';
 import {
   applyProofSideEffectsForLines,
@@ -56,6 +63,7 @@ import type {
   BankTransfer,
   CareBeneficiary,
   CareExpense,
+  CareExpenseCategory,
   CareReconciliation,
   CpamReimbursement,
   MutualReimbursement,
@@ -79,6 +87,7 @@ function createSampleSnapshot(): AppSnapshot {
     cpamReimbursements: sampleCpamReimbursements,
     mutualReimbursements: sampleMutualReimbursements,
     bankTransfers: sampleBankTransfers,
+    tagVocabulary: sampleTagVocabulary,
   });
 }
 
@@ -153,8 +162,17 @@ export type CareExpensePatch = Partial<
     | 'status'
     | 'notes'
     | 'beneficiaryId'
+    | 'category'
+    | 'tags'
   >
 >;
+
+export type CreateCareFromLineOptions = {
+  includeSiblingRefs?: boolean;
+  category?: CareExpenseCategory;
+  /** Libellés de tags (créés dans le vocabulaire si absents). */
+  tagLabels?: string[];
+};
 
 export type CpamPatch = Partial<
   Pick<
@@ -223,6 +241,8 @@ type ProofStoreValue = {
   registeredLines: ExtractedLine[];
   /** Soins du bénéficiaire actif. */
   activeCareExpenses: CareExpense[];
+  /** Dictionnaire de tags foyer (incrémental). */
+  tagVocabulary: TagEntry[];
   createBatchWithLines: (input: {
     proofType: ProofType;
     drafts: DraftLineInput[];
@@ -255,9 +275,11 @@ type ProofStoreValue = {
    */
   createCareFromLine: (
     lineId: string,
-    options?: { includeSiblingRefs?: boolean },
+    options?: CreateCareFromLineOptions,
   ) => string;
   updateCareExpense: (careId: string, patch: CareExpensePatch) => void;
+  /** Crée un tag dans le vocabulaire (ou renvoie l’existant). */
+  ensureTag: (label: string) => TagEntry;
   deleteCareExpense: (careId: string) => void;
   /** Suppression en lot de soins (+ remboursements liés). */
   deleteCareExpenses: (careIds: string[]) => void;
@@ -307,6 +329,10 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   const [bankTransfers, setBankTransfers] = useState(initial.bankTransfers);
   const [batches, setBatches] = useState<ProofBatch[]>(initial.batches);
   const [lines, setLines] = useState<ExtractedLine[]>(initial.lines);
+  const [tagVocabulary, setTagVocabulary] = useState<TagEntry[]>(
+    initial.tagVocabulary ?? [],
+  );
+  const tagVocabularyRef = useRef(tagVocabulary);
   const skipRemotePushRef = useRef(false);
   const linesRef = useRef(lines);
   const sideEffectStateRef = useRef<ProofSideEffectState>({
@@ -319,6 +345,10 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     linesRef.current = lines;
   }, [lines]);
+
+  useEffect(() => {
+    tagVocabularyRef.current = tagVocabulary;
+  }, [tagVocabulary]);
 
   useEffect(() => {
     sideEffectStateRef.current = {
@@ -340,6 +370,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     setBankTransfers(healed.bankTransfers);
     setBatches(healed.batches);
     setLines(healed.lines);
+    setTagVocabulary(healed.tagVocabulary ?? []);
     // Après paint/effects : un microtask se vide avant useEffect et
     // re-déclenchait un push du snapshot tout juste hydraté.
     setTimeout(() => {
@@ -358,6 +389,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         bankTransfers,
         batches,
         lines,
+        tagVocabulary,
       }),
     [
       activeBeneficiaryId,
@@ -368,6 +400,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       cpamReimbursements,
       lines,
       mutualReimbursements,
+      tagVocabulary,
     ],
   );
 
@@ -386,8 +419,40 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       bankTransfers,
       batches,
       lines,
+      tagVocabulary,
     },
   });
+
+  const ensureTag = useCallback((label: string): TagEntry => {
+    const result = findOrCreateTag(tagVocabularyRef.current, label, () =>
+      createId('tag'),
+    );
+    if (result.created) {
+      setTagVocabulary(result.vocabulary);
+      tagVocabularyRef.current = result.vocabulary;
+    }
+    return result.entry;
+  }, []);
+
+  const resolveTagLabelsToIds = useCallback(
+    (labels: string[]): string[] => {
+      const ids: string[] = [];
+      let vocab = tagVocabularyRef.current;
+      for (const raw of labels) {
+        const result = findOrCreateTag(vocab, raw, () => createId('tag'));
+        vocab = result.vocabulary;
+        if (!ids.includes(result.entry.id)) {
+          ids.push(result.entry.id);
+        }
+      }
+      if (vocab !== tagVocabularyRef.current) {
+        setTagVocabulary(vocab);
+        tagVocabularyRef.current = vocab;
+      }
+      return ids;
+    },
+    [],
+  );
 
   const runProofSideEffects = useCallback(
     (effectLines: ExtractedLine[], careExpenseId: string) => {
@@ -819,7 +884,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const createCareFromLine = useCallback(
-    (lineId: string, options?: { includeSiblingRefs?: boolean }) => {
+    (lineId: string, options?: CreateCareFromLineOptions) => {
       // Toujours rattacher les sœurs de réf quand une réf est présente
       // (paiement avec réf CPAM → relevés CPAM du même groupe).
       const includeSiblings = options?.includeSiblingRefs !== false;
@@ -864,6 +929,16 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       // Jamais « Payé » si montant ≤ 0.
       const status = initialCareStatusFromLines(targets, amountPaidCents);
 
+      const category = normalizeCareExpenseCategory(
+        options?.category ?? 'autre',
+      );
+      const tagIds = resolveTagLabelsToIds(options?.tagLabels ?? []);
+      if (tagIds.length > 0) {
+        const bumped = bumpTagUsage(tagVocabularyRef.current, tagIds);
+        setTagVocabulary(bumped);
+        tagVocabularyRef.current = bumped;
+      }
+
       const care: CareExpense = {
         id: careId,
         beneficiaryId:
@@ -876,6 +951,8 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         amountPaidCents,
         status,
         notes,
+        category,
+        tags: tagIds.length > 0 ? tagIds : undefined,
       };
       setCareExpenses((prev) => {
         const withCare = [care, ...prev];
@@ -907,18 +984,27 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       activeBeneficiaryId,
       beneficiaries,
       collectLinkableSiblingIds,
+      resolveTagLabelsToIds,
       runProofSideEffects,
     ],
   );
 
   const updateCareExpense = useCallback(
     (careId: string, patch: CareExpensePatch) => {
+      if (patch.tags && patch.tags.length > 0) {
+        const bumped = bumpTagUsage(tagVocabularyRef.current, patch.tags);
+        setTagVocabulary(bumped);
+        tagVocabularyRef.current = bumped;
+      }
       setCareExpenses((prev) =>
         prev.map((care) => {
           if (care.id !== careId) {
             return care;
           }
           const merged = { ...care, ...patch };
+          if (patch.category != null) {
+            merged.category = normalizeCareExpenseCategory(patch.category);
+          }
           const amount =
             typeof merged.amountPaidCents === 'number' &&
             Number.isFinite(merged.amountPaidCents)
@@ -926,8 +1012,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
               : 0;
           // Interdit : statut Payé avec montant manquant / à 0.
           if (merged.status === 'paye' && amount <= 0) {
-            merged.status = 'cpam_annonce';
-            merged.amountPaidCents = amount;
+            merged.status = 'cpam_annonce';            merged.amountPaidCents = amount;
           } else {
             merged.amountPaidCents = amount;
           }
@@ -1170,6 +1255,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       linesToClassify,
       registeredLines,
       activeCareExpenses,
+      tagVocabulary,
       createBatchWithLines,
       updateLine,
       deleteLine,
@@ -1182,6 +1268,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       unlinkLineFromCare,
       createCareFromLine,
       updateCareExpense,
+      ensureTag,
       deleteCareExpense,
       deleteCareExpenses,
       updateCpamReimbursement,
@@ -1223,6 +1310,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       deleteLines,
       deleteMutualReimbursement,
       deleteMutualReimbursements,
+      ensureTag,
       ignoreLine,
       lines,
       linesToClassify,
@@ -1235,6 +1323,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       setActiveBeneficiaryId,
       syncError,
       syncStatus,
+      tagVocabulary,
       unlinkLineFromCare,
       updateBankTransfer,
       updateBeneficiary,

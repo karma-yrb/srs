@@ -1,10 +1,24 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { CareAmountLabel } from '@/components/CareAmountLabel';
+import { CarePills } from '@/components/CarePills';
+import { ChoiceChips } from '@/components/ChoiceChips';
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { TagPicker } from '@/components/TagPicker';
+import {
+  CARE_EXPENSE_CATEGORY_OPTIONS,
+  careExpenseCategoryLabel,
+  normalizeCareExpenseCategory,
+  suggestCareExpenseCategory,
+} from '@/domain/careExpenseCategory';
+import {
+  findTagByLabel,
+  resolveTagLabels,
+  suggestTagLabelsFromLine,
+} from '@/domain/careTags';
 import {
   findSiblingLinesByReference,
   formatReferenceMeta,
@@ -24,25 +38,93 @@ import {
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS } from '@/types/preuve';
+import type { CareExpenseCategory } from '@/types/remboursement';
 import { formatDisplayDate } from '@/utils/date';
 import { centsToEuroLabel } from '@/utils/money';
 
+function parseTagsParam(raw: string | string[] | undefined): string[] {
+  if (Array.isArray(raw)) {
+    return raw.flatMap((item) => parseTagsParam(item));
+  }
+  if (!raw?.trim()) {
+    return [];
+  }
+  return raw
+    .split('|')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 export default function LierPreuveScreen() {
-  const { lineId } = useLocalSearchParams<{ lineId: string }>();
+  const {
+    lineId,
+    category: categoryParam,
+    tags: tagsParam,
+  } = useLocalSearchParams<{
+    lineId: string;
+    category?: string;
+    tags?: string | string[];
+  }>();
   const {
     lines,
     activeCareExpenses,
     cpamReimbursements,
     mutualReimbursements,
+    tagVocabulary,
     linkLineToCare,
     linkLinesToCare,
     createCareFromLine,
+    ensureTag,
   } = useProofStore();
 
   const line = useMemo(
     () => lines.find((item) => item.id === lineId),
     [lineId, lines],
   );
+
+  const paramTagLabels = useMemo(() => parseTagsParam(tagsParam), [tagsParam]);
+  const initialCategory = normalizeCareExpenseCategory(
+    (typeof categoryParam === 'string' ? categoryParam : undefined) ??
+      suggestCareExpenseCategory({
+        natureCode: line?.natureCode,
+        label: line?.label,
+      }) ??
+      'autre',
+  );
+  const [category, setCategory] =
+    useState<CareExpenseCategory>(initialCategory);
+  // Tags déjà créés à la validation → lookup vocabulaire (pas d’effet).
+  const [tagIds, setTagIds] = useState(() => {
+    const ids: string[] = [];
+    for (const label of paramTagLabels) {
+      const found = findTagByLabel(tagVocabulary, label);
+      if (found && !ids.includes(found.id)) {
+        ids.push(found.id);
+      }
+    }
+    return ids;
+  });
+  const softTagSuggestions = useMemo(
+    () =>
+      suggestTagLabelsFromLine({
+        natureCode: line?.natureCode,
+        label: line?.label,
+      }),
+    [line?.label, line?.natureCode],
+  );
+
+  function createOptions(includeSiblingRefs?: boolean) {
+    const fromSelection = resolveTagLabels(tagVocabulary, tagIds);
+    // Params non encore dans le vocabulaire (cas rare) : les passer en libellés.
+    const missing = paramTagLabels.filter(
+      (label) => !findTagByLabel(tagVocabulary, label),
+    );
+    return {
+      includeSiblingRefs,
+      category,
+      tagLabels: [...fromSelection, ...missing],
+    };
+  }
 
   const suggestions = useMemo(
     () =>
@@ -209,6 +291,25 @@ export default function LierPreuveScreen() {
         />
       ) : null}
 
+      <Text style={styles.section}>Nouveau soin</Text>
+      <ChoiceChips
+        label="Catégorie"
+        value={category}
+        onChange={setCategory}
+        options={CARE_EXPENSE_CATEGORY_OPTIONS}
+      />
+      <TagPicker
+        vocabulary={tagVocabulary}
+        selectedIds={tagIds}
+        onChange={setTagIds}
+        onEnsureTag={ensureTag}
+        softSuggestions={softTagSuggestions}
+      />
+      <Text style={styles.createHint}>
+        Catégorie « {careExpenseCategoryLabel(category)} » appliquée à la
+        création uniquement (pas au rattachement d’un soin existant).
+      </Text>
+
       <Text style={styles.section}>Suggestions</Text>
       {suggestions.length === 0 ? (
         <Text style={styles.empty}>
@@ -226,6 +327,10 @@ export default function LierPreuveScreen() {
             >
               <View style={styles.careMain}>
                 <Text style={styles.careTitle}>{item.care.label}</Text>
+                <CarePills
+                  category={item.care.category}
+                  tagLabels={resolveTagLabels(tagVocabulary, item.care.tags)}
+                />
                 <Text style={styles.careMeta}>
                   {formatDisplayDate(item.care.careDate)}
                   {item.care.practitioner
@@ -269,6 +374,10 @@ export default function LierPreuveScreen() {
         >
           <View style={styles.careMain}>
             <Text style={styles.careTitle}>{care.label}</Text>
+            <CarePills
+              category={care.category}
+              tagLabels={resolveTagLabels(tagVocabulary, care.tags)}
+            />
             <Text style={styles.careMeta}>
               {formatDisplayDate(care.careDate)}
               {care.practitioner ? ` · ${care.practitioner}` : ''} ·{' '}
@@ -289,7 +398,7 @@ export default function LierPreuveScreen() {
         <PrimaryButton
           label={`Créer un soin et rattacher l’opération (${batchLineIds.length} lignes)`}
           onPress={() => {
-            createCareFromLine(line.id, { includeSiblingRefs: true });
+            createCareFromLine(line.id, createOptions(true));
             finishAfterIds(batchLineIds);
           }}
         />
@@ -297,7 +406,7 @@ export default function LierPreuveScreen() {
         <PrimaryButton
           label="Créer un soin depuis cette ligne"
           onPress={() => {
-            createCareFromLine(line.id);
+            createCareFromLine(line.id, createOptions());
             finishAfterIds([line.id]);
           }}
         />
@@ -307,7 +416,7 @@ export default function LierPreuveScreen() {
           label="Créer un soin depuis cette ligne seule"
           variant="secondary"
           onPress={() => {
-            createCareFromLine(line.id);
+            createCareFromLine(line.id, createOptions(false));
             finishAfterIds([line.id]);
           }}
         />
@@ -348,6 +457,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: colors.text,
+  },
+  createHint: {
+    fontSize: 12,
+    color: colors.textMuted,
+    lineHeight: 17,
   },
   empty: {
     fontSize: 13,

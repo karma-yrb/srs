@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
+import { CareFilterBar } from '@/components/CareFilterBar';
+import { CarePills } from '@/components/CarePills';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { ListToolbar } from '@/components/ListToolbar';
@@ -9,11 +11,13 @@ import { Screen } from '@/components/Screen';
 import { beneficiaryDisplayName } from '@/domain/beneficiary';
 import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import { backfillAmountPaidFromPayments } from '@/domain/carePaidFromProof';
+import { careMatchesFilters, resolveTagLabels } from '@/domain/careTags';
 import { careStatusLabel } from '@/domain/careStatus';
 import { useListSelection } from '@/hooks/useListSelection';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
+import type { CareExpenseCategory } from '@/types/remboursement';
 import { formatDisplayDate } from '@/utils/date';
 
 export default function SoinsScreen() {
@@ -23,13 +27,28 @@ export default function SoinsScreen() {
     lines,
     cpamReimbursements,
     mutualReimbursements,
+    tagVocabulary,
     deleteCareExpense,
     deleteCareExpenses,
   } = useProofStore();
   const confirm = useConfirm();
+  const [filterCategories, setFilterCategories] = useState<
+    CareExpenseCategory[]
+  >([]);
+  const [filterTagIds, setFilterTagIds] = useState<string[]>([]);
+  const filteredCares = useMemo(
+    () =>
+      activeCareExpenses.filter((care) =>
+        careMatchesFilters(care, {
+          categories: filterCategories,
+          tagIds: filterTagIds,
+        }),
+      ),
+    [activeCareExpenses, filterCategories, filterTagIds],
+  );
   const careIds = useMemo(
-    () => activeCareExpenses.map((care) => care.id),
-    [activeCareExpenses],
+    () => filteredCares.map((care) => care.id),
+    [filteredCares],
   );
   const selection = useListSelection(careIds);
 
@@ -66,8 +85,15 @@ export default function SoinsScreen() {
       subtitle="Consultations et frais du bénéficiaire actif."
     >
       <ActiveBeneficiaryPicker />
+      <CareFilterBar
+        categories={filterCategories}
+        onCategoriesChange={setFilterCategories}
+        tagIds={filterTagIds}
+        onTagIdsChange={setFilterTagIds}
+        vocabulary={tagVocabulary}
+      />
       <ListToolbar
-        total={activeCareExpenses.length}
+        total={filteredCares.length}
         itemLabel="soin(s)"
         selectionActive={selection.active}
         selectedCount={selection.selectedCount}
@@ -78,10 +104,14 @@ export default function SoinsScreen() {
         onClearSelection={selection.clear}
         onDeleteSelected={askDeleteSelected}
       />
-      {activeCareExpenses.length === 0 ? (
-        <Text style={styles.empty}>Aucun soin pour ce bénéficiaire.</Text>
+      {filteredCares.length === 0 ? (
+        <Text style={styles.empty}>
+          {activeCareExpenses.length === 0
+            ? 'Aucun soin pour ce bénéficiaire.'
+            : 'Aucun soin pour ce filtre.'}
+        </Text>
       ) : null}
-      {activeCareExpenses.map((rawCare) => {
+      {filteredCares.map((rawCare) => {
         const care = backfillAmountPaidFromPayments(rawCare, lines);
         const beneficiary = beneficiaries.find(
           (item) => item.id === care.beneficiaryId,
@@ -114,7 +144,13 @@ export default function SoinsScreen() {
                 onDelete={() => askDelete(care.id, care.label)}
               />
             }
-          />
+          >
+            <CarePills
+              category={care.category}
+              tagLabels={resolveTagLabels(tagVocabulary, care.tags)}
+              showAutre
+            />
+          </InfoCard>
         );
       })}
     </Screen>

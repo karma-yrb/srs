@@ -20,6 +20,15 @@ export type CareStatus =
   | 'mutuelle_vire'
   | 'clos';
 
+/** Catégorie fermée d’un soin (Design B hybride). */
+export type CareExpenseCategory =
+  | 'pharmacie'
+  | 'generaliste'
+  | 'specialiste'
+  | 'analyse'
+  | 'imagerie'
+  | 'autre';
+
 /** Dépense de santé engagée (consultation, pharmacie, etc.). */
 export type CareExpense = {
   id: EntityId;
@@ -30,6 +39,12 @@ export type CareExpense = {
   amountPaidCents: number;
   status: CareStatus;
   notes?: string;
+  /**
+   * Catégorie fermée (Design B). Absente sur anciens snapshots → traiter comme `autre`.
+   */
+  category?: CareExpenseCategory;
+  /** Ids de tags du dictionnaire foyer (`tagVocabulary`). */
+  tags?: EntityId[];
 };
 
 export type ReimbursementStatus = 'attendu' | 'recu' | 'partiel' | 'absent';

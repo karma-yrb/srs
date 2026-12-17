@@ -2,11 +2,19 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionWithHelp } from '@/components/ActionWithHelp';
+import { ChoiceChips } from '@/components/ChoiceChips';
 import { FieldEditor } from '@/components/FieldEditor';
 import { InfoModal } from '@/components/InfoModal';
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { TagPicker } from '@/components/TagPicker';
+import {
+  CARE_EXPENSE_CATEGORY_OPTIONS,
+  normalizeCareExpenseCategory,
+  suggestCareExpenseCategory,
+} from '@/domain/careExpenseCategory';
+import { suggestTagLabelsFromLine } from '@/domain/careTags';
 import { formatReferenceMeta } from '@/domain/cpamMatching';
 import {
   describeDuplicateMatch,
@@ -21,6 +29,7 @@ import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS, type ExtractedLine } from '@/types/preuve';
+import type { CareExpenseCategory } from '@/types/remboursement';
 import {
   DATE_FIELD_LABEL,
   formatDisplayDate,
@@ -59,10 +68,12 @@ export default function ValiderOcrScreen() {
     lines,
     batches,
     activeBeneficiaryId,
+    tagVocabulary,
     confirmLineValidation,
     ignoreLine,
     deleteLine,
     cancelImportBatch,
+    ensureTag,
   } = useProofStore();
   const confirm = useConfirm();
   const line = useMemo(
@@ -96,10 +107,19 @@ export default function ValiderOcrScreen() {
     [line, lines],
   );
 
+  const initialCategory = normalizeCareExpenseCategory(
+    suggestCareExpenseCategory({
+      natureCode: line?.natureCode,
+      label: line?.label,
+    }) ?? 'autre',
+  );
   const [date, setDate] = useState(toInputDate(line?.date));
   const [amount, setAmount] = useState(centsToInput(line?.amountCents));
   const [label, setLabel] = useState(line?.label ?? '');
   const [reference, setReference] = useState(line?.reference ?? '');
+  const [category, setCategory] =
+    useState<CareExpenseCategory>(initialCategory);
+  const [tagIds, setTagIds] = useState<string[]>([]);
   const [formLineId, setFormLineId] = useState(lineId);
   const [actionHelp, setActionHelp] = useState<{
     title: string;
@@ -114,7 +134,32 @@ export default function ValiderOcrScreen() {
     setAmount(centsToInput(nextLine?.amountCents));
     setLabel(nextLine?.label ?? '');
     setReference(nextLine?.reference ?? '');
+    setCategory(
+      normalizeCareExpenseCategory(
+        suggestCareExpenseCategory({
+          natureCode: nextLine?.natureCode,
+          label: nextLine?.label,
+        }) ?? 'autre',
+      ),
+    );
+    setTagIds([]);
   }
+
+  const softTagSuggestions = useMemo(
+    () =>
+      suggestTagLabelsFromLine({
+        natureCode: line?.natureCode,
+        label: label || line?.label,
+      }),
+    [label, line?.label, line?.natureCode],
+  );
+
+  const selectedTagLabels = useMemo(() => {
+    const byId = new Map(tagVocabulary.map((entry) => [entry.id, entry.label]));
+    return tagIds
+      .map((id) => byId.get(id))
+      .filter((item): item is string => Boolean(item));
+  }, [tagIds, tagVocabulary]);
 
   const amountCents = euroInputToCents(amount);
   const duplicates = useMemo(() => {
@@ -174,7 +219,11 @@ export default function ValiderOcrScreen() {
       if (goToLink) {
         router.replace({
           pathname: '/preuves/lier',
-          params: { lineId: currentLine.id },
+          params: {
+            lineId: currentLine.id,
+            category,
+            tags: selectedTagLabels.join('|'),
+          },
         });
         return;
       }
@@ -361,6 +410,19 @@ export default function ValiderOcrScreen() {
         placeholder="Saisir le montant"
       />
       <FieldEditor label="Intitulé" value={label} onChangeText={setLabel} />
+      <ChoiceChips
+        label="Catégorie du soin"
+        value={category}
+        onChange={setCategory}
+        options={CARE_EXPENSE_CATEGORY_OPTIONS}
+      />
+      <TagPicker
+        vocabulary={tagVocabulary}
+        selectedIds={tagIds}
+        onChange={setTagIds}
+        onEnsureTag={ensureTag}
+        softSuggestions={softTagSuggestions}
+      />
       <FieldEditor
         label="Réf liquidation CPAM (rapprochement)"
         value={reference}
