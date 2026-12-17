@@ -9,6 +9,15 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.27.1] — 2026-12-17
+
+Correctifs : relevé Ameli multi-pages (détail versements + chrome) · exclure blocs CPAM réglé le et sections hors bénéficiaire actif.
+
+### Correctifs
+
+- ocr: relevé Ameli multi-pages (détail versements + chrome)
+- ocr: exclure blocs CPAM réglé le et sections hors bénéficiaire actif
+
 ## [0.27.0] — 2026-12-17
 
 Fonctionnalités : ne plus suggérer un soin déjà lié (anti multi) · date en évidence et matching catégories/tags · suggestions uniquement complémentaires du parcours.
@@ -551,3 +560,4 @@ déploiement GitHub Pages.
 [0.25.0]: https://github.com/karma-yrb/srs/releases/tag/v0.25.0
 [0.26.0]: https://github.com/karma-yrb/srs/releases/tag/v0.26.0
 [0.27.0]: https://github.com/karma-yrb/srs/releases/tag/v0.27.0
+[0.27.1]: https://github.com/karma-yrb/srs/releases/tag/v0.27.1

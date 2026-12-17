@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.27.1",
+    "date": "2026-12-17",
+    "summary": "Correctifs : relevé Ameli multi-pages (détail versements + chrome) · exclure blocs CPAM réglé le et sections hors bénéficiaire actif.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "ocr: relevé Ameli multi-pages (détail versements + chrome)",
+          "ocr: exclure blocs CPAM réglé le et sections hors bénéficiaire actif"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.27.0",
     "date": "2026-12-17",
     "summary": "Fonctionnalités : ne plus suggérer un soin déjà lié (anti multi) · date en évidence et matching catégories/tags · suggestions uniquement complémentaires du parcours.",
