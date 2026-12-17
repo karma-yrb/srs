@@ -335,6 +335,18 @@ export default function ValiderOcrScreen() {
         ) : null}
       </View>
 
+      {amountCents == null || amountCents <= 0 ? (
+        <NoticeBanner
+          tone="warning"
+          title="Montant non extrait"
+          message={
+            currentLine.proofType === 'paiement_soin'
+              ? 'Aucun montant n’a été lu sur cette ligne. Saisissez le montant payé avant de valider, sinon le soin restera « montant payé non renseigné ».'
+              : 'Aucun montant n’a été lu sur cette ligne. Saisissez-le avant de valider si vous le connaissez.'
+          }
+        />
+      ) : null}
+
       <FieldEditor
         label={DATE_FIELD_LABEL}
         value={date}
@@ -346,14 +358,14 @@ export default function ValiderOcrScreen() {
         value={amount}
         onChangeText={setAmount}
         keyboardType="decimal-pad"
-        placeholder="16,70"
+        placeholder="Saisir le montant"
       />
       <FieldEditor label="Intitulé" value={label} onChangeText={setLabel} />
       <FieldEditor
         label="Réf liquidation CPAM (rapprochement)"
         value={reference}
         onChangeText={setReference}
-        placeholder="0010-2536410005252"
+        placeholder="ex. 0010-2536410005252"
       />
       {currentLine.natureCode ? (
         <Text style={styles.natureHint}>
