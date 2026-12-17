@@ -1,16 +1,42 @@
 import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { colors } from '@/theme/colors';
 import { formatDisplayDate } from '@/utils/date';
-import { APP_VERSION, RELEASE_NOTES } from '@/version';
+import {
+  APP_VERSION,
+  RELEASE_NOTES,
+  RELEASE_NOTES_PAGE_SIZE,
+} from '@/version';
 
 export default function NotesDeVersionScreen() {
+  const [page, setPage] = useState(0);
+  const totalPages = Math.max(
+    1,
+    Math.ceil(RELEASE_NOTES.length / RELEASE_NOTES_PAGE_SIZE),
+  );
+  const safePage = Math.min(page, totalPages - 1);
+
+  const pageNotes = useMemo(() => {
+    const start = safePage * RELEASE_NOTES_PAGE_SIZE;
+    return RELEASE_NOTES.slice(start, start + RELEASE_NOTES_PAGE_SIZE);
+  }, [safePage]);
+
+  const rangeStart =
+    RELEASE_NOTES.length === 0
+      ? 0
+      : safePage * RELEASE_NOTES_PAGE_SIZE + 1;
+  const rangeEnd = Math.min(
+    (safePage + 1) * RELEASE_NOTES_PAGE_SIZE,
+    RELEASE_NOTES.length,
+  );
+
   return (
     <Screen
       title="Notes de version"
-      subtitle={`SRS v${APP_VERSION} — historique des livraisons visibles.`}
+      subtitle={`SRS v${APP_VERSION} — historique complet (${RELEASE_NOTES.length} versions).`}
       showBrand={false}
     >
       <PrimaryButton
@@ -25,7 +51,12 @@ export default function NotesDeVersionScreen() {
         }}
       />
 
-      {RELEASE_NOTES.map((release) => (
+      <Text style={styles.pagerMeta}>
+        {rangeStart}–{rangeEnd} / {RELEASE_NOTES.length} · page {safePage + 1} /{' '}
+        {totalPages}
+      </Text>
+
+      {pageNotes.map((release) => (
         <View key={release.version} style={styles.release}>
           <View style={styles.releaseHeader}>
             <Text style={styles.versionLabel}>v{release.version}</Text>
@@ -46,11 +77,46 @@ export default function NotesDeVersionScreen() {
           ))}
         </View>
       ))}
+
+      {totalPages > 1 ? (
+        <View style={styles.pagerActions}>
+          <View style={styles.pagerButton}>
+            <PrimaryButton
+              label="Précédent"
+              variant="secondary"
+              disabled={safePage <= 0}
+              onPress={() => setPage((current) => Math.max(0, current - 1))}
+            />
+          </View>
+          <View style={styles.pagerButton}>
+            <PrimaryButton
+              label="Suivant"
+              variant="secondary"
+              disabled={safePage >= totalPages - 1}
+              onPress={() =>
+                setPage((current) => Math.min(totalPages - 1, current + 1))
+              }
+            />
+          </View>
+        </View>
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  pagerMeta: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.textMuted,
+  },
+  pagerActions: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  pagerButton: {
+    flex: 1,
+  },
   release: {
     backgroundColor: colors.surface,
     borderColor: colors.border,

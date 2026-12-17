@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 /**
- * Parse CHANGELOG.md → src/release-notes.json (N dernières versions).
+ * Parse CHANGELOG.md → src/release-notes.json (tout l’historique).
  * Appelé par bump-version.mjs ; peut aussi tourner seul :
  *   node scripts/generate-release-notes.mjs
+ *
+ * La pagination (25 / page) est côté UI Notes — pas de coupe ici.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -10,11 +12,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const MAX_NOTES = 12;
 
 /**
  * @param {string} markdown
- * @param {number} [maxNotes]
  * @returns {Array<{
  *   version: string,
  *   date: string,
@@ -22,7 +22,7 @@ const MAX_NOTES = 12;
  *   sections: Array<{ heading: string, items: string[] }>
  * }>}
  */
-export function parseChangelog(markdown, maxNotes = MAX_NOTES) {
+export function parseChangelog(markdown) {
   const notes = [];
   const blocks = markdown.split(/^## \[/m).slice(1);
 
@@ -59,16 +59,13 @@ export function parseChangelog(markdown, maxNotes = MAX_NOTES) {
           ? sections
           : [{ heading: 'Changements', items: [summary || version] }],
     });
-    if (notes.length >= maxNotes) {
-      break;
-    }
   }
   return notes;
 }
 
-export function writeReleaseNotesJson(maxNotes = MAX_NOTES) {
+export function writeReleaseNotesJson() {
   const changelog = readFileSync(join(root, 'CHANGELOG.md'), 'utf8');
-  const notes = parseChangelog(changelog, maxNotes);
+  const notes = parseChangelog(changelog);
   const outPath = join(root, 'src/release-notes.json');
   writeFileSync(outPath, `${JSON.stringify(notes, null, 2)}\n`);
   return notes;
@@ -80,7 +77,5 @@ const isDirect =
 
 if (isDirect) {
   const notes = writeReleaseNotesJson();
-  console.log(
-    `release-notes.json : ${notes.length} version(s) (max ${MAX_NOTES})`,
-  );
+  console.log(`release-notes.json : ${notes.length} version(s) (historique complet)`);
 }

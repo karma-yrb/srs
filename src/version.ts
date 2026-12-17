@@ -19,5 +19,8 @@ export type ReleaseNote = {
   sections: ReleaseSection[];
 };
 
-/** Notes affichées dans l’app (N dernières versions du CHANGELOG). */
+/** Notes affichées dans l’app (historique complet du CHANGELOG, paginé côté UI). */
 export const RELEASE_NOTES = releaseNotesJson as ReleaseNote[];
+
+/** Taille de page de l’écran Notes de version. */
+export const RELEASE_NOTES_PAGE_SIZE = 25;
