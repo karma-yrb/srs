@@ -38,23 +38,20 @@ const PARCOURS_OPTIONS = PROOF_TYPES.map((type) => {
     return {
       value: type,
       label: '1 · Dépenses',
-      tint: colors.iconSoins,
-      soft: '#E3EDFF',
+      tint: colors.fillSoins,
     };
   }
   if (type === 'releve_cpam' || type === 'releve_mutuelle') {
     return {
       value: type,
       label: type === 'releve_cpam' ? '2 · CPAM' : '2 · Mutuelle',
-      tint: colors.iconRemboursements,
-      soft: '#EAE6FF',
+      tint: colors.fillRemboursements,
     };
   }
   return {
     value: type,
     label: '3 · Virements',
-    tint: colors.iconBanque,
-    soft: '#FFF1D6',
+    tint: colors.fillBanque,
   };
 });
 

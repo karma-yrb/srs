@@ -32,36 +32,31 @@ import {
   type ProofType,
 } from '@/types/preuve';
 
-/** Libellés courts + couleurs alignées sur le menu 1 / 2 / 3. */
+/** Libellés courts + fonds pleins alignés menu 1 / 2 / 3. */
 const PARCOURS_OPTIONS: {
   value: ProofType;
   label: string;
   tint: string;
-  soft: string;
 }[] = [
   {
     value: 'paiement_soin',
     label: '1 · Dépenses',
-    tint: colors.iconSoins,
-    soft: '#E3EDFF',
+    tint: colors.fillSoins,
   },
   {
     value: 'releve_cpam',
     label: '2 · CPAM',
-    tint: colors.iconRemboursements,
-    soft: '#EAE6FF',
+    tint: colors.fillRemboursements,
   },
   {
     value: 'releve_mutuelle',
     label: '2 · Mutuelle',
-    tint: colors.iconRemboursements,
-    soft: '#EAE6FF',
+    tint: colors.fillRemboursements,
   },
   {
     value: 'virement_banque',
     label: '3 · Virements',
-    tint: colors.iconBanque,
-    soft: '#FFF1D6',
+    tint: colors.fillBanque,
   },
 ];
 
