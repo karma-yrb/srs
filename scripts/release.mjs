@@ -348,7 +348,15 @@ function main() {
     process.exit(0);
   }
 
-  run('git', ['add', 'package.json', 'package-lock.json', 'app.json', 'src/version.ts', 'CHANGELOG.md']);
+  run('git', [
+    'add',
+    'package.json',
+    'package-lock.json',
+    'app.json',
+    'src/version.ts',
+    'src/release-notes.json',
+    'CHANGELOG.md',
+  ]);
   const status = run('git', ['status', '--porcelain']);
   if (!status.stdout.trim()) {
     console.log('Rien à committer (déjà à jour ?).');

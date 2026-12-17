@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.18.4",
+    "date": "2026-12-17",
+    "summary": "neutraliser le faux placeholder de réf CPAM.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "validation: neutraliser le faux placeholder de réf CPAM"
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.18.3",
+    "date": "2026-12-17",
+    "summary": "ne plus afficher 16,70 comme faux montant prérempli.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "validation: ne plus afficher 16,70 comme faux montant prérempli"
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.18.2",
+    "date": "2026-12-17",
+    "summary": "ne plus réintroduire les deletes groupés via pull conflit.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "sync: ne plus réintroduire les deletes groupés via pull conflit"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.18.1",
     "date": "2026-12-16",
     "summary": "Tests anti-régression : affichage montants et filtre Consultation/Pharmacie.",
@@ -150,45 +189,6 @@
         "heading": "Correctifs",
         "items": [
           "soins: propager le montant payé du paiement_soin et détail Synthèse"
-        ]
-      }
-    ]
-  },
-  {
-    "version": "0.13.3",
-    "date": "2026-12-16",
-    "summary": "réutiliser careAmountDisplay sur Synthèse, Soins et listes d’édition.",
-    "sections": [
-      {
-        "heading": "UI",
-        "items": [
-          "réutiliser careAmountDisplay sur Synthèse, Soins et listes d’édition"
-        ]
-      }
-    ]
-  },
-  {
-    "version": "0.13.2",
-    "date": "2026-12-16",
-    "summary": "clarifier montants 0 € et resserrer suggestions paiement→soin.",
-    "sections": [
-      {
-        "heading": "Correctifs",
-        "items": [
-          "preuves: clarifier montants 0 € et resserrer suggestions paiement→soin"
-        ]
-      }
-    ]
-  },
-  {
-    "version": "0.13.1",
-    "date": "2026-12-16",
-    "summary": "masquer la bannière lot si plus aucune ligne à valider.",
-    "sections": [
-      {
-        "heading": "UI",
-        "items": [
-          "masquer la bannière lot si plus aucune ligne à valider"
         ]
       }
     ]
