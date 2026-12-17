@@ -289,3 +289,61 @@ describe('careJourneyPresence / isComplementaryCareSuggestion', () => {
     );
   });
 });
+
+describe('matching catégories / tags', () => {
+  it('exclut généraliste/remplaçant pour un CPAM spécialiste + psy', () => {
+    const cpamLine = line({
+      id: 'cpam-psy',
+      proofType: 'releve_cpam',
+      date: '2026-04-27',
+      amountCents: 1670,
+      label: 'Consultation psychologue',
+      natureCode: 'CS',
+    });
+    const cares = [
+      care({
+        id: 'generaliste',
+        label: 'Consultation généraliste',
+        amountPaidCents: 3000,
+        status: 'paye',
+        category: 'generaliste',
+      }),
+      care({
+        id: 'remplacant',
+        label: 'Médecin remplaçant',
+        amountPaidCents: 3000,
+        status: 'paye',
+        category: 'generaliste',
+      }),
+      care({
+        id: 'psy',
+        label: 'Consultation psychologue',
+        amountPaidCents: 4500,
+        status: 'paye',
+        category: 'specialiste',
+        tags: ['tag-psy'],
+      }),
+    ];
+    const suggestions = suggestCareMatchesDetailed(
+      cpamLine,
+      cares,
+      [],
+      [],
+      [],
+      [],
+      {
+        lineCategory: 'specialiste',
+        lineTagLabels: ['Spécialiste', 'Psy'],
+        careTagLabelsById: {
+          psy: ['Psy'],
+          generaliste: ['Généraliste'],
+          remplacant: ['Remplaçant'],
+        },
+      },
+    );
+    const ids = suggestions.map((item) => item.care.id);
+    assert.ok(ids.includes('psy'));
+    assert.ok(!ids.includes('generaliste'));
+    assert.ok(!ids.includes('remplacant'));
+  });
+});

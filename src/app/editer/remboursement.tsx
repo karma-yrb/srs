@@ -168,9 +168,11 @@ export default function EditerRemboursementScreen() {
             onPress={() => setCareExpenseId(care.id)}
           >
             <View style={styles.careMain}>
+              <Text style={styles.careDate}>
+                {formatDisplayDate(care.careDate)}
+              </Text>
               <Text style={styles.careTitle}>{care.label}</Text>
               <Text style={styles.careMeta}>
-                {formatDisplayDate(care.careDate)} ·{' '}
                 {careStatusLabel(care.status)}
               </Text>
             </View>
@@ -220,6 +222,12 @@ const styles = StyleSheet.create({
   careMain: {
     flex: 1,
     gap: 3,
+  },
+  careDate: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.accent,
+    letterSpacing: 0.2,
   },
   careTitle: {
     fontSize: 15,

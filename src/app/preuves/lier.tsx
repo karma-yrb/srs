@@ -117,6 +117,26 @@ export default function LierPreuveScreen() {
     [line?.label, line?.natureCode],
   );
 
+  const selectedTagLabels = useMemo(
+    () => resolveTagLabels(tagVocabulary, tagIds),
+    [tagIds, tagVocabulary],
+  );
+
+  const lineTagLabelsForMatch = useMemo(() => {
+    const missing = paramTagLabels.filter(
+      (label) => !findTagByLabel(tagVocabulary, label),
+    );
+    return [...new Set([...selectedTagLabels, ...missing, ...softTagSuggestions])];
+  }, [paramTagLabels, selectedTagLabels, softTagSuggestions, tagVocabulary]);
+
+  const careTagLabelsById = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    for (const care of activeCareExpenses) {
+      map[care.id] = resolveTagLabels(tagVocabulary, care.tags);
+    }
+    return map;
+  }, [activeCareExpenses, tagVocabulary]);
+
   function createOptions(includeSiblingRefs?: boolean) {
     const fromSelection = resolveTagLabels(tagVocabulary, tagIds);
     const missing = paramTagLabels.filter(
@@ -159,13 +179,21 @@ export default function LierPreuveScreen() {
             lines,
             mutualReimbursements,
             bankTransfers,
+            {
+              lineCategory: category,
+              lineTagLabels: lineTagLabelsForMatch,
+              careTagLabelsById,
+            },
           )
         : [],
     [
       activeCareExpenses,
       bankTransfers,
+      careTagLabelsById,
+      category,
       cpamReimbursements,
       line,
+      lineTagLabelsForMatch,
       lines,
       mutualReimbursements,
     ],
@@ -263,10 +291,14 @@ export default function LierPreuveScreen() {
       ) : null}
 
       <View style={styles.summary}>
+        {line.date ? (
+          <Text style={styles.summaryDate}>{formatDisplayDate(line.date)}</Text>
+        ) : (
+          <Text style={styles.summaryDateMissing}>Date manquante</Text>
+        )}
         <Text style={styles.summaryTitle}>{line.label ?? 'Ligne OCR'}</Text>
         <Text style={styles.summaryMeta}>
           {PROOF_TYPE_LABELS[line.proofType]}
-          {line.date ? ` · ${formatDisplayDate(line.date)}` : ''}
           {line.amountCents != null
             ? ` · ${centsToEuroLabel(line.amountCents)}`
             : ''}
@@ -360,17 +392,19 @@ export default function LierPreuveScreen() {
               }
             >
               <View style={styles.careMain}>
+                <Text style={styles.careDate}>
+                  {formatDisplayDate(item.care.careDate)}
+                </Text>
                 <Text style={styles.careTitle}>{item.care.label}</Text>
                 <CarePills
                   category={item.care.category}
                   tagLabels={resolveTagLabels(tagVocabulary, item.care.tags)}
                 />
                 <Text style={styles.careMeta}>
-                  {formatDisplayDate(item.care.careDate)}
                   {item.care.practitioner
-                    ? ` · ${item.care.practitioner}`
-                    : ''}{' '}
-                  · {careStatusLabel(item.care.status)}
+                    ? `${item.care.practitioner} · `
+                    : ''}
+                  {careStatusLabel(item.care.status)}
                 </Text>
                 {item.reasons.length > 0 ? (
                   <Text style={styles.careReasons}>
@@ -407,14 +441,16 @@ export default function LierPreuveScreen() {
           onPress={() => (canBatchLink ? linkBatch(care.id) : linkOne(care.id))}
         >
           <View style={styles.careMain}>
+            <Text style={styles.careDate}>
+              {formatDisplayDate(care.careDate)}
+            </Text>
             <Text style={styles.careTitle}>{care.label}</Text>
             <CarePills
               category={care.category}
               tagLabels={resolveTagLabels(tagVocabulary, care.tags)}
             />
             <Text style={styles.careMeta}>
-              {formatDisplayDate(care.careDate)}
-              {care.practitioner ? ` · ${care.practitioner}` : ''} ·{' '}
+              {care.practitioner ? `${care.practitioner} · ` : ''}
               {careStatusLabel(care.status)}
             </Text>
           </View>
@@ -477,6 +513,17 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 4,
   },
+  summaryDate: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: colors.accent,
+    letterSpacing: 0.2,
+  },
+  summaryDateMissing: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.warning,
+  },
   summaryTitle: {
     fontSize: 16,
     fontWeight: '700',
@@ -518,6 +565,12 @@ const styles = StyleSheet.create({
   careMain: {
     flex: 1,
     gap: 3,
+  },
+  careDate: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: colors.accent,
+    letterSpacing: 0.2,
   },
   careTitle: {
     fontSize: 15,

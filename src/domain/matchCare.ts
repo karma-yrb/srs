@@ -6,12 +6,13 @@ import {
   type CareRefMatchDetail,
   type CpamRefGroup,
 } from '@/domain/cpamMatching';
-import { labelProximity } from '@/domain/careLabelMatch';
+import { careMatchProximity } from '@/domain/careLabelMatch';
 import { paymentAmountCents } from '@/domain/carePaidFromProof';
 import type { ExtractedLine, ProofType } from '@/types/preuve';
 import type {
   BankTransfer,
   CareExpense,
+  CareExpenseCategory,
   CareStatus,
   CpamReimbursement,
   MutualReimbursement,
@@ -35,6 +36,12 @@ export type CareMatchContext = {
   mutualReimbursements?: MutualReimbursement[];
   bankTransfers?: BankTransfer[];
   allLines?: ExtractedLine[];
+  /** Catégorie UI / suggérée pour la ligne à rattacher. */
+  lineCategory?: CareExpenseCategory | null;
+  /** Tags UI + suggestions soft (libellés). */
+  lineTagLabels?: string[];
+  /** Tags des soins résolus id → libellés. */
+  careTagLabelsById?: Record<string, string[]>;
 };
 
 const STATUS_HAS_CPAM: ReadonlySet<CareStatus> = new Set([
@@ -231,6 +238,10 @@ export function suggestCareMatchesDetailed(
   allLines: ExtractedLine[] = [],
   mutualReimbursements: MutualReimbursement[] = [],
   bankTransfers: BankTransfer[] = [],
+  matchHints: Pick<
+    CareMatchContext,
+    'lineCategory' | 'lineTagLabels' | 'careTagLabelsById'
+  > = {},
 ): CareMatchSuggestion[] {
   const scoped = line.beneficiaryId
     ? cares.filter((care) => care.beneficiaryId === line.beneficiaryId)
@@ -241,6 +252,7 @@ export function suggestCareMatchesDetailed(
     mutualReimbursements,
     bankTransfers,
     allLines,
+    ...matchHints,
   };
 
   const refGroup = refGroupForLine(line, allLines);
@@ -263,7 +275,15 @@ export function suggestCareMatchesDetailed(
       score = scoreCareAgainstCpamLine(line, care, cpamForCare);
     }
 
-    const proximity = labelProximity(line.label, care.label);
+    const careTagLabels = context.careTagLabelsById?.[care.id] ?? [];
+    const proximity = careMatchProximity({
+      lineLabel: line.label,
+      natureCode: line.natureCode,
+      lineCategory: context.lineCategory,
+      lineTagLabels: context.lineTagLabels,
+      care,
+      careTagLabels,
+    });
     const hasStrongLabel = proximity === 'strong';
 
     // Filet générique (hors scores CPAM déjà comptés).
@@ -304,15 +324,15 @@ export function suggestCareMatchesDetailed(
     }
 
     if (proximity === 'strong') {
-      score += 2;
-      reasons.push('même spécialité');
+      score += 3;
+      reasons.push('catégorie / spécialité alignée');
     } else if (proximity === 'weak' && !isPayment) {
       score += 1;
       reasons.push('intitulé proche');
     } else if (proximity === 'conflict') {
-      // Pénalité : ORL ↔ généraliste ne doit pas rester en suggestion faible.
-      score = Math.max(0, score - 2);
-      reasons.push('spécialités distinctes');
+      // Pénalité forte : spécialiste/psy ↔ généraliste/remplaçant.
+      score = Math.max(0, score - 6);
+      reasons.push('catégorie / spécialité distinctes');
     }
 
     const lineKey = matchingKeyFromReference(line.reference);
@@ -350,7 +370,8 @@ export function suggestCareMatchesDetailed(
       if (item.score <= 0) {
         return false;
       }
-      if (item.proximity === 'conflict' && item.score < 4) {
+      // Jamais suggérer un conflit de catégorie / spécialité / tags.
+      if (item.proximity === 'conflict') {
         return false;
       }
       // Paiement → soin à 0 € : exclure sans signal fort (spécialité / même jour /
@@ -393,6 +414,10 @@ export function suggestCareMatches(
   allLines: ExtractedLine[] = [],
   mutualReimbursements: MutualReimbursement[] = [],
   bankTransfers: BankTransfer[] = [],
+  matchHints: Pick<
+    CareMatchContext,
+    'lineCategory' | 'lineTagLabels' | 'careTagLabelsById'
+  > = {},
 ): CareExpense[] {
   return suggestCareMatchesDetailed(
     line,
@@ -401,5 +426,6 @@ export function suggestCareMatches(
     allLines,
     mutualReimbursements,
     bankTransfers,
+    matchHints,
   ).map((item) => item.care);
 }
