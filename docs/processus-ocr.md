@@ -66,7 +66,9 @@ Pour `releve_cpam`, un parseur dédié (`src/ocr/parseCpamReleve.ts`) lit le tab
 - **intitulé** propre (`PHARMACIE (PH7)`, `HONOR. DISPENS. (HD7)`, …) ;
 - **montant** = colonne **montant versé** (pas le payé, pas le total « réglé le ») ;
 - codes **PH7 / HD7 / HDR / FRT** (FRT négatif, date héritée de la ligne précédente) ;
-- lignes **réglé le …** et PII (nom, adresse, date de naissance) **ignorées** ;
+- lignes **réglé le …** : jamais une ligne à valider ; sous un acte **hors pharmacie** (ex. MAJO ACTE UNIQUE / MAU), le **bloc entier** est exclu ; sous un groupe pharmacie, les actes restent ;
+- sections **`pour [prénom] né(e) le …`** : ne garder que le bloc du **bénéficiaire actif** ; les autres « pour » sont ignorés ;
+- PII (nom, adresse, date de naissance) **ignorées** ;
 - filtre manuel **Pharmacie** = uniquement PH7 / HD7 / HDR / FRT ; **Consultation** = les autres actes.
 
 ## Règle métier

@@ -1,4 +1,8 @@
 import {
+  extractCpamPourPrenom,
+  matchesCpamPourPrenom,
+} from '@/domain/beneficiary';
+import {
   filterRowsByCareCategory,
   type CareImportCategory,
 } from '@/domain/careCategory';
@@ -8,18 +12,31 @@ import {
 } from '@/domain/cpamNatureCodes';
 import {
   isCpamTiersPayantLine,
+  shouldDropCpamBlockClosedByTiersPayant,
   stripCpamTiersPayantLines,
 } from '@/domain/cpamTiersPayant';
 import type { ParsedOcrFields } from '@/ocr/parseOcrText';
 
-export { isCpamTiersPayantLine, stripCpamTiersPayantLines };
+export {
+  isCpamTiersPayantLine,
+  shouldDropCpamBlockClosedByTiersPayant,
+  stripCpamTiersPayantLines,
+};
 
 /**
  * Parseur dédié aux relevés de remboursement CPAM / ameli.
  * Montant métier = colonne « montant versé » (dernier token monétaire).
  * Ignore PII, en-têtes et lignes « réglé le … ».
+ * Bloc hors pharmacie clos par « réglé le … au destinataire » → exclu en entier
+ * (ex. MAJO ACTE UNIQUE / MAU en tiers payant).
+ * Multi-bénéficiaires : ne garde que les actes sous « pour [prénom actif] ».
  * Clé de rapprochement = `réf` ; code nature = classification (PH7, G…).
  */
+
+export type ParseCpamReleveOptions = {
+  /** Prénom du profil actif — sections ameli `pour … né(e) le`. */
+  activeFirstName?: string;
+};
 
 const CODE_ALT =
   'PH[1247N]|PG7|PMR|HD[1247]|HG[1247]|HDR|HDA|HDE|HC|FRT|FRR|PFH|PFR|APC|ADI|CS|G|C|[A-Z0-9]{2,4}(?:\\+PC)?';
@@ -27,7 +44,7 @@ const CODE_ALT =
 const REF_RE = /\br[eé]f\s+(\d{4})\s+(\d{10,})\b/i;
 const COLUMN_HEADER_RE =
   /nature\s+des\s+prestations|montant\s+vers[eé]|montant\s+pay[eé]|base\s+du\s+rembours/i;
-const BENEF_RE = /\bpour\s+\S+\s+n[eé]\(?e\)?\s+le\b/i;
+const BENEF_RE = /\bpour\s+\S+\s+n[eé](?:\(e\)|e)?\s+le\b/i;
 const PERIOD_RE = /p[eé]riode\s+du\b/i;
 const ADDRESS_RE =
   /^\s*(?:m\.|mme|mlle|monsieur|madame)\b|\b\d{5}\s+[A-ZÀ-Ü]/i;
@@ -313,11 +330,13 @@ function parseLine(
 /**
  * Scanne le texte d’un relevé CPAM et renvoie une ligne SRS par acte
  * (label propre + montant versé signé + réf + code nature).
- * Les règlements tiers payant sont ignorés.
+ * Les règlements tiers payant et les sections « pour » des autres profils
+ * sont ignorés.
  */
 export function parseCpamReleveText(
   text: string,
   careCategory?: CareImportCategory,
+  options?: ParseCpamReleveOptions,
 ): CpamParsedRow[] {
   if (!text.trim()) {
     return [];
@@ -327,6 +346,8 @@ export function parseCpamReleveText(
   if (!looksLikeCpamReleve(normalized)) {
     return [];
   }
+
+  const activeFirstName = options?.activeFirstName?.trim() || undefined;
 
   const rawLines = normalized
     .split(/\n+/)
@@ -362,14 +383,28 @@ export function parseCpamReleveText(
     lines.push(line);
   }
 
+  const hasPourSections = lines.some(
+    (line) => extractCpamPourPrenom(line) != null,
+  );
+  // Sans section « pour » (ou sans profil actif) → tout le relevé ; sinon
+  // on n’accepte qu’après le « pour » du prénom actif.
+  let acceptingBeneficiary = !hasPourSections || !activeFirstName;
+
   const rows: CpamParsedRow[] = [];
   let currentRef: string | undefined;
   let lastActeDate: string | undefined;
   let pastHeader = false;
+  /** Index de début du groupe courant (depuis la dernière `réf` / dernier règlement). */
+  let groupStartIndex = 0;
 
   for (const line of lines) {
     if (!pastHeader) {
-      if (COLUMN_HEADER_RE.test(line) || REF_RE.test(line) || DATE_FR_RE.test(line)) {
+      if (
+        COLUMN_HEADER_RE.test(line) ||
+        REF_RE.test(line) ||
+        DATE_FR_RE.test(line) ||
+        extractCpamPourPrenom(line) != null
+      ) {
         pastHeader = true;
       } else {
         continue;
@@ -379,9 +414,40 @@ export function parseCpamReleveText(
       }
     }
 
+    const pourPrenom = extractCpamPourPrenom(line);
+    if (pourPrenom) {
+      if (activeFirstName) {
+        acceptingBeneficiary = matchesCpamPourPrenom(
+          pourPrenom,
+          activeFirstName,
+        );
+      } else {
+        acceptingBeneficiary = true;
+      }
+      currentRef = undefined;
+      groupStartIndex = rows.length;
+      continue;
+    }
+
+    if (!acceptingBeneficiary) {
+      continue;
+    }
+
     const refMatch = line.match(REF_RE);
     if (refMatch) {
       currentRef = formatRef(refMatch[1], refMatch[2]);
+      groupStartIndex = rows.length;
+      continue;
+    }
+
+    // « réglé le … au destinataire » : jamais une ligne à valider ; hors pharmacie,
+    // le bloc d’actes qu’il clôture est retiré en entier (ex. MAU).
+    if (isCpamTiersPayantLine(line)) {
+      const group = rows.slice(groupStartIndex);
+      if (shouldDropCpamBlockClosedByTiersPayant(group)) {
+        rows.length = groupStartIndex;
+      }
+      groupStartIndex = rows.length;
       continue;
     }
 

@@ -49,6 +49,8 @@ export const CPAM_NATURE_CODES: Record<string, CpamNatureCodeInfo> = {
   CS: { code: 'CS', family: 'consultation', label: 'Consultation spécialiste' },
   APC: { code: 'APC', family: 'consultation', label: 'Avis ponctuel de consultant' },
   ADI: { code: 'ADI', family: 'acte_technique', label: 'Imagerie' },
+  /** Majoration acte unique (souvent suivie d’un « réglé le … au destinataire »). */
+  MAU: { code: 'MAU', family: 'acte_technique', label: 'Majoration acte unique' },
 };
 
 /** Franchise médicale — souvent liée à une délivrance pharmacie. */

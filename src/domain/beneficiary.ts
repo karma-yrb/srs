@@ -12,6 +12,42 @@ export function normalizeNamePart(value: string): string {
 }
 
 /**
+ * En-tête de section relevé ameli : `pour PRÉNOM né(e) le JJ/MM/AAAA`.
+ * (Ne matche pas « pour information ».)
+ */
+/** `né(e) le` / `né le` / `née le` (OCR sans accent possible). */
+const CPAM_POUR_RE =
+  /\bpour\s+([A-Za-zÀ-ÖØ-öø-ÿ'’-]+)\s+n[eé](?:\(e\)|e)?\s+le\b/i;
+
+/** Extrait le prénom d’une ligne « pour … né(e) le … », sinon undefined. */
+export function extractCpamPourPrenom(line: string): string | undefined {
+  const cleaned = line.replace(/[\u00a0\u202f]/g, ' ').trim();
+  const match = cleaned.match(CPAM_POUR_RE);
+  const prenom = match?.[1]?.trim();
+  return prenom || undefined;
+}
+
+/**
+ * Compare le prénom de section ameli au prénom du profil actif
+ * (casse / accents ignorés ; préfixe toléré pour composés).
+ */
+export function matchesCpamPourPrenom(
+  sectionPrenom: string,
+  activeFirstName: string,
+): boolean {
+  const section = normalizeNamePart(sectionPrenom);
+  const active = normalizeNamePart(activeFirstName);
+  if (!section || !active) {
+    return false;
+  }
+  return (
+    section === active ||
+    section.startsWith(active) ||
+    active.startsWith(section)
+  );
+}
+
+/**
  * Indique si un texte (ligne Excel, OCR, PDF…) mentionne ce bénéficiaire
  * (prénom+nom, ou nom seul si assez long).
  */

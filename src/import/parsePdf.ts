@@ -10,6 +10,7 @@ import {
   cpamRowsToOcrFields,
   looksLikeCpamReleve,
   parseCpamReleveText,
+  type ParseCpamReleveOptions,
 } from '@/ocr/parseCpamReleve';
 import {
   extractAmountCents,
@@ -160,6 +161,7 @@ export async function parsePdfBuffer(
   data: ArrayBuffer,
   proofType: ProofType,
   careCategory?: CareImportCategory,
+  options?: ParseCpamReleveOptions,
 ): Promise<PdfParsedRow[]> {
   const pdfjs = await loadPdfjs();
   const loadingTask = pdfjs.getDocument({
@@ -191,6 +193,7 @@ export async function parsePdfBuffer(
     const cpamRows = parseCpamReleveText(
       fullText.replace(/\f/g, '\n'),
       careCategory,
+      options,
     );
     if (cpamRows.length > 0) {
       return cpamRowsToOcrFields(cpamRows).map((parsed) => ({

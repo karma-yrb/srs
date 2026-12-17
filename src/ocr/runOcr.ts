@@ -6,6 +6,7 @@ import {
   cpamRowsToOcrFields,
   looksLikeCpamReleve,
   parseCpamReleveText,
+  type ParseCpamReleveOptions,
 } from '@/ocr/parseCpamReleve';
 import {
   fallbackDemoText,
@@ -42,6 +43,7 @@ function parseImageLines(
   proofType: ProofType,
   ocrSource: Exclude<LineExtractionSource, 'excel' | 'pdf'>,
   careCategory?: CareImportCategory,
+  options?: ParseCpamReleveOptions,
 ): OcrRunResult[] {
   const fullText = rawLines.join('\n');
 
@@ -49,7 +51,7 @@ function parseImageLines(
     proofType === 'releve_cpam' &&
     looksLikeCpamReleve(fullText)
   ) {
-    const cpamRows = parseCpamReleveText(fullText, careCategory);
+    const cpamRows = parseCpamReleveText(fullText, careCategory, options);
     if (cpamRows.length > 0) {
       return cpamRowsToOcrFields(cpamRows).map((parsed) => {
         const amountLabel =
@@ -111,21 +113,25 @@ export async function runOcrOnImage(
   imageUri: string,
   proofType: ProofType,
   careCategory?: CareImportCategory,
+  options?: ParseCpamReleveOptions,
 ): Promise<OcrRunResult[]> {
   const nativeLines = await tryNativeExtract(imageUri);
   const ocrSource = nativeLines ? 'native' : 'fallback';
   const rawLines = nativeLines ?? fallbackDemoText(proofType);
-  return parseImageLines(rawLines, proofType, ocrSource, careCategory);
+  return parseImageLines(rawLines, proofType, ocrSource, careCategory, options);
 }
 
 export async function runOcrOnImages(
   imageUris: string[],
   proofType: ProofType,
   careCategory?: CareImportCategory,
+  options?: ParseCpamReleveOptions,
 ): Promise<OcrRunResult[]> {
   const results: OcrRunResult[] = [];
   for (const uri of imageUris) {
-    results.push(...(await runOcrOnImage(uri, proofType, careCategory)));
+    results.push(
+      ...(await runOcrOnImage(uri, proofType, careCategory, options)),
+    );
   }
   return results;
 }

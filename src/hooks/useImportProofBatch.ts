@@ -130,11 +130,16 @@ export function useImportProofBatch() {
           ? beneficiaryDisplayName(activeBeneficiary)
           : 'bénéficiaire actif';
 
+        const cpamOptions = {
+          activeFirstName: activeBeneficiary?.firstName,
+        };
+
         if (imageFiles.length > 0) {
           const ocrResults = await runOcrOnImages(
             imageFiles.map((file) => file.uri),
             proofType,
             careCategory,
+            cpamOptions,
           );
           const kept = filterRowsForActiveBeneficiary(
             ocrResults,
@@ -213,7 +218,12 @@ export function useImportProofBatch() {
           const fileName = pdf.fileName ?? 'fichier PDF';
           try {
             const buffer = await fetchArrayBuffer(pdf.uri);
-            const rows = await parsePdfBuffer(buffer, proofType, careCategory);
+            const rows = await parsePdfBuffer(
+              buffer,
+              proofType,
+              careCategory,
+              cpamOptions,
+            );
             if (rows.length === 0) {
               fileFailures.push({
                 fileName,
