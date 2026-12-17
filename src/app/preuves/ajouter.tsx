@@ -349,7 +349,7 @@ export default function AjouterPreuveScreen() {
       <View style={styles.actionsRow}>
         <View style={styles.actionFlex}>
           <PrimaryButton
-            label={isMutuelle ? 'Importer le Excel' : 'Importer'}
+            label={isMutuelle ? 'Importer le fichier Excel' : 'Importer'}
             variant="secondary"
             onPress={() => {
               void (isMutuelle ? pickMutuelleExcel() : pickImportFiles());
