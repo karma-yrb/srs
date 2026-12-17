@@ -22,9 +22,29 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
  *   sections: Array<{ heading: string, items: string[] }>
  * }>}
  */
+/** Pied de page CHANGELOG : `[0.1.0]: https://github.com/...` — pas une note. */
+const CHANGELOG_FOOTER_LINK_RE = /^\[\d+\.\d+\.\d+\]:\s*https?:\/\//i;
+
+function isChangelogContentLine(line) {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.startsWith('##')) {
+    return false;
+  }
+  // Ne pas avaler le footer de références de versions.
+  if (CHANGELOG_FOOTER_LINK_RE.test(trimmed)) {
+    return false;
+  }
+  return true;
+}
+
 export function parseChangelog(markdown) {
   const notes = [];
-  const blocks = markdown.split(/^## \[/m).slice(1);
+  // Couper avant le bloc de liens de bas de fichier s’il est détaché.
+  const withoutFooter = markdown.replace(
+    /\n(?:\[\d+\.\d+\.\d+\]:\s*https?:\/\/[^\n]*\n?)+$/m,
+    '\n',
+  );
+  const blocks = withoutFooter.split(/^## \[/m).slice(1);
 
   for (const block of blocks) {
     const headerMatch = block.match(
@@ -35,7 +55,10 @@ export function parseChangelog(markdown) {
     }
     const version = headerMatch[1];
     const date = headerMatch[2];
-    const body = headerMatch[3].trim();
+    // Sécurité : si des liens footer sont encore collés au dernier bloc.
+    const body = headerMatch[3]
+      .replace(/\n(?:\[\d+\.\d+\.\d+\]:\s*https?:\/\/[^\n]*\n?)+$/m, '\n')
+      .trim();
     const sectionParts = body.split(/^### /m);
     const summary = (sectionParts[0] ?? '').trim().replace(/\n+/g, ' ');
     const sections = [];
@@ -45,7 +68,7 @@ export function parseChangelog(markdown) {
       const items = lines
         .slice(1)
         .map((line) => line.replace(/^-\s+/, '').trim())
-        .filter((line) => line.length > 0 && !line.startsWith('##'));
+        .filter(isChangelogContentLine);
       if (heading && items.length > 0) {
         sections.push({ heading, items });
       }
