@@ -1,5 +1,25 @@
 [
   {
+    "version": "0.27.0",
+    "date": "2026-12-17",
+    "summary": "Fonctionnalités : ne plus suggérer un soin déjà lié (anti multi) · date en évidence et matching catégories/tags · suggestions uniquement complémentaires du parcours.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "rattachement: ne plus suggérer un soin déjà lié (anti multi)"
+        ]
+      },
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "rattachement: date en évidence et matching catégories/tags",
+          "rattachement: suggestions uniquement complémentaires du parcours"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.26.0",
     "date": "2026-12-17",
     "summary": "étapes parcours alignées menu, layout responsive.",
