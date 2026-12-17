@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.27.2] — 2026-12-17
+
+fixture Ameli nov 2026 réelle + parseur (codes qty/PFT, chrome, franchises différées).
+
+### Correctifs
+
+- ocr: fixture Ameli nov 2026 réelle + parseur (codes qty/PFT, chrome, franchises différées)
+
 ## [0.27.1] — 2026-12-17
 
 Correctifs : relevé Ameli multi-pages (détail versements + chrome) · exclure blocs CPAM réglé le et sections hors bénéficiaire actif.
@@ -561,3 +569,4 @@ déploiement GitHub Pages.
 [0.26.0]: https://github.com/karma-yrb/srs/releases/tag/v0.26.0
 [0.27.0]: https://github.com/karma-yrb/srs/releases/tag/v0.27.0
 [0.27.1]: https://github.com/karma-yrb/srs/releases/tag/v0.27.1
+[0.27.2]: https://github.com/karma-yrb/srs/releases/tag/v0.27.2

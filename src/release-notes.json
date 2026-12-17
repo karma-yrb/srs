@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.27.2",
+    "date": "2026-12-17",
+    "summary": "fixture Ameli nov 2026 réelle + parseur (codes qty/PFT, chrome, franchises différées).",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "ocr: fixture Ameli nov 2026 réelle + parseur (codes qty/PFT, chrome, franchises différées)"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.27.1",
     "date": "2026-12-17",
     "summary": "Correctifs : relevé Ameli multi-pages (détail versements + chrome) · exclure blocs CPAM réglé le et sections hors bénéficiaire actif.",
