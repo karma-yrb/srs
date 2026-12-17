@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.22.0] — 2026-12-17
+
+menu 1/2/3, import Consultation/Pharmacie et raccourcis Ajouter.
+
+### Fonctionnalités
+
+- parcours: menu 1/2/3, import Consultation/Pharmacie et raccourcis Ajouter
+
 ## [0.21.1] — 2026-12-17
 
 contraste du filtre tags sélectionné sur Synthèse/Soins.
@@ -492,3 +500,4 @@ déploiement GitHub Pages.
 [0.20.2]: https://github.com/karma-yrb/srs/releases/tag/v0.20.2
 [0.21.0]: https://github.com/karma-yrb/srs/releases/tag/v0.21.0
 [0.21.1]: https://github.com/karma-yrb/srs/releases/tag/v0.21.1
+[0.22.0]: https://github.com/karma-yrb/srs/releases/tag/v0.22.0

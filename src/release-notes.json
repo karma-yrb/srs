@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.22.0",
+    "date": "2026-12-17",
+    "summary": "menu 1/2/3, import Consultation/Pharmacie et raccourcis Ajouter.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "parcours: menu 1/2/3, import Consultation/Pharmacie et raccourcis Ajouter"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.21.1",
     "date": "2026-12-17",
     "summary": "contraste du filtre tags sélectionné sur Synthèse/Soins.",
