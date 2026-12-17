@@ -256,58 +256,29 @@ export default function ValiderOcrScreen() {
           ? 'OCR'
           : 'native';
 
+  const lotLabel =
+    progress && progress.total > 1
+      ? ` · lot ${progress.current}/${progress.total}`
+      : '';
+
   return (
     <Screen
       title="Valider l'extraction"
-      subtitle="Corrigez date, montant et intitulé avant enregistrement (validation humaine obligatoire)."
+      subtitle="Corrigez date, montant et intitulé, puis validez."
     >
-      {currentLine.ocrSource === 'excel' ? (
-        <NoticeBanner
-          tone="info"
-          title="Import Excel"
-          message="Lignes lues depuis un classeur (.xlsx / .xls). Seuls date, montant et intitulé seront conservés après validation."
-        />
-      ) : null}
-
-      {currentLine.ocrSource === 'pdf' ? (
-        <NoticeBanner
-          tone="info"
-          title="Import PDF"
-          message="Texte extrait d’un PDF. Seuls date, montant et intitulé seront conservés après validation. Les scans sans couche texte ne sont pas lus."
-        />
-      ) : null}
-
       {partialImportMessage ? (
         <NoticeBanner
           tone="warning"
-          title="Certains fichiers n’ont pas pu être lus"
-          message={`Les lignes des fichiers OK sont conservées. Échecs :\n${partialImportMessage}`}
+          title="Import partiel"
+          message={partialImportMessage}
         />
       ) : null}
-
-      {progress && progress.total > 1 ? (
-        <NoticeBanner
-          tone="info"
-          title={`Lot multi-lignes · ${progress.current} / ${progress.total}`}
-          message={
-            hasMoreInBatch
-              ? `Encore ${progress.remainingToValidate - 1} autre(s) ligne(s) à valider dans ce lot après celle-ci. Chaque ligne est traitée une par une (lier, sans lier, ou écarter) avant le retour à Preuves.`
-              : 'Dernière ligne à valider de ce lot. Après cette étape, retour à Preuves.'
-          }
-        />
-      ) : null}
-
-      <NoticeBanner
-        tone="info"
-        title="Minimisation des données"
-        message="Après validation : date, montant, intitulé, réf CPAM, code nature, type, lien soin et id bénéficiaire. Pas de texte brut ni de fichier source."
-      />
 
       {hasDuplicate ? (
         <NoticeBanner
           tone="warning"
-          title={`Doublon détecté (${duplicates.length})`}
-          message={`Même date + montant + intitulé (normalisé) pour ce bénéficiaire. Ex. : ${duplicateSummary}. Vous pouvez ignorer cette ligne ou la conserver volontairement — rien n’est bloqué en silence.`}
+          title={`Doublon (${duplicates.length})`}
+          message={`${duplicateSummary}. Ignorez, conservez, ou écartez.`}
         />
       ) : null}
 
@@ -316,20 +287,18 @@ export default function ValiderOcrScreen() {
           {PROOF_TYPE_LABELS[currentLine.proofType]}
           {hasDuplicate ? ' · Doublon' : ''}
         </Text>
-        <Text style={styles.metaDate}>
-          Date de l&apos;opération :{' '}
-          {formatDisplayDate(date || currentLine.date)}
-        </Text>
         <Text style={styles.metaText}>
-          Source : {sourceLabel} · confiance{' '}
-          {Math.round(currentLine.confidence * 100)}%
+          {formatDisplayDate(date || currentLine.date)}
+          {' · '}
+          {sourceLabel}
+          {` · ${Math.round(currentLine.confidence * 100)}%`}
+          {lotLabel}
           {currentLine.amountCents != null
-            ? ` · brut ${centsToEuroLabel(currentLine.amountCents)}`
+            ? ` · ${centsToEuroLabel(currentLine.amountCents)}`
             : ''}
         </Text>
         {formatReferenceMeta(currentLine.reference, currentLine.natureCode) ? (
           <Text style={styles.metaText}>
-            Opération :{' '}
             {formatReferenceMeta(currentLine.reference, currentLine.natureCode)}
           </Text>
         ) : null}
@@ -338,20 +307,12 @@ export default function ValiderOcrScreen() {
       {amountCents == null || amountCents <= 0 ? (
         <NoticeBanner
           tone="warning"
-          title="Montant non extrait"
+          title="Montant manquant"
           message={
             currentLine.proofType === 'paiement_soin'
-              ? 'Aucun montant n’a été lu sur cette ligne. Saisissez le montant payé avant de valider, sinon le soin restera « montant payé non renseigné ».'
-              : 'Aucun montant n’a été lu sur cette ligne. Saisissez-le avant de valider si vous le connaissez.'
+              ? 'Saisissez le montant payé, sinon le soin restera non renseigné.'
+              : 'Saisissez le montant si vous le connaissez.'
           }
-        />
-      ) : null}
-
-      {!reference.trim() ? (
-        <NoticeBanner
-          tone="info"
-          title="Réf liquidation CPAM non extraite"
-          message="Sur un relevé assuré Ameli, la ligne « réf 0010 … » identifie la liquidation. Elle regroupe pharmacie/honoraires (même opération) et sert au rapprochement ticket ↔ relevé CPAM. Optionnelle ici : saisissez-la si vous la voyez sur la preuve, sinon laissez vide."
         />
       ) : null}
 
@@ -377,38 +338,24 @@ export default function ValiderOcrScreen() {
       />
       {currentLine.natureCode ? (
         <Text style={styles.natureHint}>
-          Code nature : {currentLine.natureCode} (classifie l’acte ; la réf
-          ci-dessus regroupe la même opération / le même médecin ou pharmacie).
+          Code nature : {currentLine.natureCode}
         </Text>
       ) : null}
 
       {currentLine.rawText ? (
         <View style={styles.rawBox}>
-          <Text style={styles.rawLabel}>
-            Texte source (temporaire — non conservé après validation)
-          </Text>
+          <Text style={styles.rawLabel}>Texte source (non conservé)</Text>
           <Text style={styles.rawText}>{currentLine.rawText}</Text>
         </View>
       ) : null}
 
       {hasDuplicate ? (
-        <>
-          <Text style={styles.actionsIntro}>
-            Doublon signalé clairement : ignorez-le, validez pour le conserver
-            volontairement, ou écartez-le du lot sans l’enregistrer.
-          </Text>
-          <PrimaryButton
-            label="Ignorer ce doublon"
-            variant="danger"
-            onPress={askIgnoreDuplicate}
-          />
-        </>
-      ) : (
-        <Text style={styles.actionsIntro}>
-          Valider enregistre date, montant et intitulé (texte source effacé).
-          Écarter retire la ligne du flux sans la conserver comme opération :
-        </Text>
-      )}
+        <PrimaryButton
+          label="Ignorer ce doublon"
+          variant="danger"
+          onPress={askIgnoreDuplicate}
+        />
+      ) : null}
 
       <PrimaryButton
         label={
@@ -418,12 +365,6 @@ export default function ValiderOcrScreen() {
         }
         onPress={() => saveAndContinue(true)}
       />
-      <Text style={styles.actionHint}>
-        {hasDuplicate
-          ? 'Confirme le doublon, enregistre la ligne, puis ouvre le rattachement à un soin.'
-          : 'Enchaîne vers l’écran de rattachement : soin existant, création d’un soin, ou « plus tard ».'}
-      </Text>
-
       <PrimaryButton
         label={
           hasDuplicate
@@ -433,26 +374,11 @@ export default function ValiderOcrScreen() {
         variant="secondary"
         onPress={() => saveAndContinue(false)}
       />
-      <Text style={styles.actionHint}>
-        {hasDuplicate
-          ? hasMoreInBatch
-            ? 'Confirme le doublon, place la ligne « à classer », puis enchaîne la ligne suivante du lot.'
-            : 'Confirme le doublon et place la ligne dans la file « à classer ».'
-          : hasMoreInBatch
-            ? 'Place la ligne « à classer », puis enchaîne automatiquement la ligne suivante du même lot.'
-            : 'Remet la ligne dans la file « à classer » de Preuves, pour la lier plus tard.'}
-      </Text>
-
       <PrimaryButton
         label="Écarter"
         variant="danger"
         onPress={askDiscardLine}
       />
-      <Text style={styles.actionHint}>
-        {hasMoreInBatch
-          ? 'Retire cette ligne du lot sans l’enregistrer, puis enchaîne la suivante.'
-          : 'Retire cette ligne du flux sans l’enregistrer comme opération.'}
-      </Text>
     </Screen>
   );
 }
@@ -468,11 +394,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: colors.accent,
-  },
-  metaDate: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.text,
   },
   metaText: {
     fontSize: 13,
@@ -501,18 +422,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: colors.text,
-  },
-  actionsIntro: {
-    marginTop: 8,
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.textMuted,
-  },
-  actionHint: {
-    marginTop: -4,
-    marginBottom: 4,
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.textMuted,
   },
 });
