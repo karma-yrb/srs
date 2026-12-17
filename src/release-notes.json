@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.19.0",
+    "date": "2026-12-17",
+    "summary": "historique complet des versions + pagination 25/page.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "notes: historique complet des versions + pagination 25/page"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.18.6",
     "date": "2026-12-17",
     "summary": "Correctifs : alléger l’écran Valider l’extraction · montants Excel négatifs en valeur absolue.",
@@ -633,7 +646,8 @@
           "[0.18.3]: https://github.com/karma-yrb/srs/releases/tag/v0.18.3",
           "[0.18.4]: https://github.com/karma-yrb/srs/releases/tag/v0.18.4",
           "[0.18.5]: https://github.com/karma-yrb/srs/releases/tag/v0.18.5",
-          "[0.18.6]: https://github.com/karma-yrb/srs/releases/tag/v0.18.6"
+          "[0.18.6]: https://github.com/karma-yrb/srs/releases/tag/v0.18.6",
+          "[0.19.0]: https://github.com/karma-yrb/srs/releases/tag/v0.19.0"
         ]
       }
     ]

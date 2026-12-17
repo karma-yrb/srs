@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.19.0] — 2026-12-17
+
+historique complet des versions + pagination 25/page.
+
+### Fonctionnalités
+
+- notes: historique complet des versions + pagination 25/page
+
 ## [0.18.6] — 2026-12-17
 
 Correctifs : alléger l’écran Valider l’extraction · montants Excel négatifs en valeur absolue.
@@ -429,3 +437,4 @@ déploiement GitHub Pages.
 [0.18.4]: https://github.com/karma-yrb/srs/releases/tag/v0.18.4
 [0.18.5]: https://github.com/karma-yrb/srs/releases/tag/v0.18.5
 [0.18.6]: https://github.com/karma-yrb/srs/releases/tag/v0.18.6
+[0.19.0]: https://github.com/karma-yrb/srs/releases/tag/v0.19.0
