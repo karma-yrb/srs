@@ -1,5 +1,15 @@
 import type { ExtractedLine } from '@/types/preuve';
 
+/** Ids de toutes les lignes d’un lot (pour abandon d’import). */
+export function lineIdsInBatch(
+  lines: ExtractedLine[],
+  batchId: string,
+): string[] {
+  return lines
+    .filter((line) => line.batchId === batchId)
+    .map((line) => line.id);
+}
+
 /**
  * Prochaine ligne du même lot encore en `a_valider` (hors la ligne courante).
  * L’ordre suit celui du store (lot créé dans l’ordre d’extraction).

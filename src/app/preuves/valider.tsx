@@ -12,6 +12,7 @@ import {
 } from '@/domain/duplicateProof';
 import {
   batchValidationProgress,
+  lineIdsInBatch,
   nextPendingValidationInBatch,
 } from '@/domain/validationQueue';
 import { useConfirm } from '@/state/ConfirmDialog';
@@ -59,6 +60,7 @@ export default function ValiderOcrScreen() {
     confirmLineValidation,
     ignoreLine,
     deleteLine,
+    cancelImportBatch,
   } = useProofStore();
   const confirm = useConfirm();
   const line = useMemo(
@@ -247,6 +249,29 @@ export default function ValiderOcrScreen() {
     });
   }
 
+  /** Abandonne tout le lot d’import (toutes les lignes + batch). */
+  function askCancelImport() {
+    const batchLineCount = lineIdsInBatch(lines, currentLine.batchId).length;
+    const fileHint =
+      batches
+        .find((item) => item.id === currentLine.batchId)
+        ?.sourceFileNames?.filter(Boolean)
+        .join(', ') || 'ce fichier';
+    void confirm({
+      title: 'Annuler l’import ?',
+      message: `Supprime les ${batchLineCount} ligne(s) du lot « ${fileHint} » (restantes et déjà traitées dans ce lot) et efface le batch. Aucune demi-ligne fantôme ne reste. Les soins déjà créés hors de ce flux ne sont pas touchés.`,
+      tone: 'danger',
+      confirmLabel: 'Annuler l’import',
+      cancelLabel: 'Continuer la validation',
+    }).then((ok) => {
+      if (!ok) {
+        return;
+      }
+      cancelImportBatch(currentLine.batchId);
+      router.replace('/(tabs)/preuves');
+    });
+  }
+
   const sourceLabel =
     currentLine.ocrSource === 'excel'
       ? 'Excel'
@@ -379,10 +404,14 @@ export default function ValiderOcrScreen() {
         variant="danger"
         onPress={askDiscardLine}
       />
+      <PrimaryButton
+        label="Annuler l’import"
+        variant="danger"
+        onPress={askCancelImport}
+      />
       <Text style={styles.actionsHelp}>
-        {hasDuplicate
-          ? 'Rattacher ouvre le lien soin · Sans rattacher classe la ligne · Ignorer retire la ligne du lot.'
-          : 'Rattacher ouvre le lien soin · Sans rattacher classe la ligne · Ignorer retire la ligne sans l’enregistrer.'}
+        Rattacher ouvre le lien soin · Sans rattacher classe la ligne · Ignorer
+        retire une ligne · Annuler l’import abandonne tout le lot.
       </Text>
     </Screen>
   );

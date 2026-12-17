@@ -234,6 +234,11 @@ type ProofStoreValue = {
   deleteLine: (lineId: string) => void;
   /** Suppression en lot de preuves / lignes OCR. */
   deleteLines: (lineIds: string[]) => void;
+  /**
+   * Abandonne un import : supprime toutes les lignes du lot + le batch
+   * (évite les demi-imports fantômes). Les soins déjà créés restent.
+   */
+  cancelImportBatch: (batchId: string) => void;
   /** Marque une ligne comme ignorée (ex. doublon volontairement écarté). */
   ignoreLine: (lineId: string) => void;
   confirmLineValidation: (
@@ -639,6 +644,17 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       return next;
     });
   }, []);
+
+  const cancelImportBatch = useCallback(
+    (batchId: string) => {
+      if (!batchId) {
+        return;
+      }
+      setLines((prev) => prev.filter((line) => line.batchId !== batchId));
+      setBatches((prev) => prev.filter((batch) => batch.id !== batchId));
+    },
+    [],
+  );
 
   const ignoreLine = useCallback((lineId: string) => {
     setLines((prev) =>
@@ -1158,6 +1174,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       updateLine,
       deleteLine,
       deleteLines,
+      cancelImportBatch,
       ignoreLine,
       confirmLineValidation,
       linkLineToCare,
@@ -1201,6 +1218,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       deleteCareExpenses,
       deleteCpamReimbursement,
       deleteCpamReimbursements,
+      cancelImportBatch,
       deleteLine,
       deleteLines,
       deleteMutualReimbursement,
