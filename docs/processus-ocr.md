@@ -23,19 +23,27 @@ Critère : **même date** + **même montant** + **même intitulé** (normalisé 
 - À la **validation** : bandeau d’alerte + badge ; actions **Ignorer ce doublon** (statut `ignoree`) ou **Conserver quand même** (confirmation explicite).
 - Liste **Preuves** : badge « Doublon » sur les lignes concernées.
 
-## Valider une ligne : les 3 actions
+## Valider une ligne
 
 Sur l’écran **Valider l’extraction** :
 
+### Dépenses engagées (`paiement_soin`)
+
 | Action | Effet |
 | --- | --- |
-| **Valider puis lier à un soin** (ou **Conserver puis lier** si doublon) | Enregistre date, montant, intitulé (+ réf / type / bénéficiaire) et **purge** le texte source → ouvre **Rattacher au soin**. Après le choix, **enchaîne la ligne suivante du même lot** s’il en reste. |
-| **Valider sans lier (à classer)** (ou **Conserver sans lier** si doublon) | Même enregistrement → ligne dans la file **à classer**, puis **enchaîne la ligne suivante du lot** (ou retour **Preuves** si c’était la dernière). |
-| **Écarter** | **Retire** la ligne du lot **sans** la conserver comme opération / preuve (confirmation modale). Puis **enchaîne** la ligne suivante du lot (ou retour **Preuves**). |
+| **Valider** (action principale ; **Conserver et créer le soin** si doublon) | Enregistre date, montant, intitulé, catégorie et tags, **purge** le texte source, et **crée directement le soin de référence**. Puis **enchaîne** la ligne suivante du lot (ou retour **Preuves**). |
+| **Rattacher à un soin existant** (option secondaire) | Même enregistrement → ouvre **Rattacher au soin** pour choisir un soin déjà créé. |
+| **Ignorer cette ligne** | **Retire** la ligne du lot **sans** créer de preuve ni de soin. Puis **enchaîne** (ou retour **Preuves**). |
 
-**Lot multi-lignes** : chaque ligne extraite est validée / liée / écartée **une par une**. On ne revient à Preuves (résultats / files) qu’une fois toutes les lignes `a_valider` du lot traitées.
+### Autres types (CPAM, mutuelle, virement)
 
-Valider (lier ou non) ne crée pas automatiquement un soin ni un remboursement tant que vous n’avez pas lié (ou créé) un soin sur l’écran suivant / depuis la file.
+| Action | Effet |
+| --- | --- |
+| **Valider et rattacher à un soin** (ou **Conserver et rattacher** si doublon) | Enregistre date, montant, intitulé (+ réf / type / bénéficiaire) et **purge** le texte source → ouvre **Rattacher au soin**. Après le choix, **enchaîne** la ligne suivante du lot s’il en reste. |
+| **Valider sans rattacher** (ou **Conserver sans rattacher** si doublon) | Même enregistrement → ligne dans la file **à classer**, puis **enchaîne** (ou retour **Preuves**). |
+| **Ignorer cette ligne** | **Retire** la ligne du lot **sans** la conserver. Puis **enchaîne** (ou retour **Preuves**). |
+
+**Lot multi-lignes** : chaque ligne extraite est validée / traitée **une par une**. On ne revient à Preuves (résultats / files) qu’une fois toutes les lignes `a_valider` du lot traitées.
 
 ## Minimisation des données
 
@@ -69,4 +77,4 @@ Pour `releve_cpam`, un parseur dédié (`src/ocr/parseCpamReleve.ts`) lit le tab
 
 ## Lots
 
-Une capture, une feuille Excel ou un PDF peut contenir plusieurs lignes. Après l’extraction, la validation ouvre la **première** ligne ; chaque action (valider + lier / sans lier / écarter / ignorer doublon) **enchaîne** automatiquement la suivante du même lot. Les lignes volontairement laissées sans soin restent dans la file « à classer » ; les lignes écartées ne sont pas conservées.
+Une capture, une feuille Excel ou un PDF peut contenir plusieurs lignes. Après l’extraction, la validation ouvre la **première** ligne ; chaque action (valider / rattacher / ignorer / annuler) **enchaîne** automatiquement la suivante du même lot. Pour un **paiement**, Valider crée le soin tout de suite ; les autres types passent encore par le rattachement. Les lignes volontairement laissées sans soin restent dans la file « à classer » ; les lignes écartées ne sont pas conservées.

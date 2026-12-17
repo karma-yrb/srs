@@ -41,6 +41,7 @@ import {
   applyProofSideEffectsForLines,
   type ProofSideEffectState,
 } from '@/domain/proofSideEffects';
+import { minimizeValidatedLine } from '@/domain/validatePaymentCare';
 import {
   buildSnapshot,
   loadLocalSnapshot,
@@ -275,6 +276,16 @@ type ProofStoreValue = {
    */
   createCareFromLine: (
     lineId: string,
+    options?: CreateCareFromLineOptions,
+  ) => string;
+  /**
+   * Valider + créer le soin de référence en une seule opération
+   * (paiement / dépense engagée). Applique le patch avant création
+   * pour éviter une course setState / ref.
+   */
+  confirmValidationAndCreateCare: (
+    lineId: string,
+    patch?: LineEditablePatch,
     options?: CreateCareFromLineOptions,
   ) => string;
   updateCareExpense: (careId: string, patch: CareExpensePatch) => void;
@@ -749,42 +760,13 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
 
   const confirmLineValidation = useCallback(
     (lineId: string, patch?: LineEditablePatch) => {
-      setLines((prev) =>
-        prev.map((line) => {
-          if (line.id !== lineId) {
-            return line;
-          }
-          // Ne pas écraser un champ existant avec `undefined` (ex. montant
-          // non parsable dans le formulaire) — cause historique de soins à 0 €.
-          const cleanedPatch = Object.fromEntries(
-            Object.entries(patch ?? {}).filter(([, value]) => value !== undefined),
-          ) as LineEditablePatch;
-          const merged: ExtractedLine = { ...line, ...cleanedPatch };
-          const careExpenseId = Object.prototype.hasOwnProperty.call(
-            cleanedPatch,
-            'careExpenseId',
-          )
-            ? cleanedPatch.careExpenseId
-            : merged.careExpenseId;
-          // Minimisation : date / montant / intitulé + réf / code nature + type / lien / id bénéficiaire.
-          const minimized: ExtractedLine = {
-            id: merged.id,
-            batchId: merged.batchId,
-            proofType: merged.proofType,
-            date: merged.date,
-            amountCents: merged.amountCents,
-            label: merged.label,
-            reference: merged.reference,
-            natureCode: merged.natureCode,
-            beneficiaryId: merged.beneficiaryId,
-            confidence: merged.confidence,
-            careExpenseId,
-            ocrSource: merged.ocrSource,
-            validationStatus: careExpenseId ? 'classee' : 'a_classer',
-          };
-          return minimized;
-        }),
-      );
+      setLines((prev) => {
+        const next = prev.map((line) =>
+          line.id === lineId ? minimizeValidatedLine(line, patch) : line,
+        );
+        linesRef.current = next;
+        return next;
+      });
     },
     [],
   );
@@ -964,17 +946,19 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         return withCare;
       });
 
-      setLines((prev) =>
-        prev.map((item) =>
-          idsToLink.has(item.id)
-            ? {
-                ...item,
-                careExpenseId: careId,
-                validationStatus: 'classee' as const,
-              }
-            : item,
-        ),
+      // Partir du snapshot ref (peut déjà contenir un patch de validation),
+      // pas de React state encore stale — sinon on perd date/montant corrigés.
+      const linkedLines = currentLines.map((item) =>
+        idsToLink.has(item.id)
+          ? {
+              ...item,
+              careExpenseId: careId,
+              validationStatus: 'classee' as const,
+            }
+          : item,
       );
+      linesRef.current = linkedLines;
+      setLines(linkedLines);
       // Side-effects immédiatement après les setState (même événement, batchés).
       runProofSideEffects(targets, careId);
 
@@ -987,6 +971,27 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       resolveTagLabelsToIds,
       runProofSideEffects,
     ],
+  );
+
+  const confirmValidationAndCreateCare = useCallback(
+    (
+      lineId: string,
+      patch?: LineEditablePatch,
+      options?: CreateCareFromLineOptions,
+    ) => {
+      const currentLines = linesRef.current;
+      const line = currentLines.find((item) => item.id === lineId);
+      if (!line) {
+        return '';
+      }
+      // Patch synchronisé dans la ref avant createCareFromLine (même tick).
+      const minimized = minimizeValidatedLine(line, patch);
+      linesRef.current = currentLines.map((item) =>
+        item.id === lineId ? minimized : item,
+      );
+      return createCareFromLine(lineId, options);
+    },
+    [createCareFromLine],
   );
 
   const updateCareExpense = useCallback(
@@ -1267,6 +1272,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       linkLinesToCare,
       unlinkLineFromCare,
       createCareFromLine,
+      confirmValidationAndCreateCare,
       updateCareExpense,
       ensureTag,
       deleteCareExpense,
@@ -1297,6 +1303,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       cpamReimbursements,
       createBatchWithLines,
       createCareFromLine,
+      confirmValidationAndCreateCare,
       deleteBankTransfer,
       deleteBankTransfers,
       deleteBeneficiaries,

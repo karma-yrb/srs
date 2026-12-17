@@ -20,6 +20,7 @@ import {
   describeDuplicateMatch,
   findDuplicateLines,
 } from '@/domain/duplicateProof';
+import { shouldCreateCareOnValidate } from '@/domain/validatePaymentCare';
 import {
   batchValidationProgress,
   lineIdsInBatch,
@@ -41,6 +42,11 @@ import {
   centsToInput,
   euroInputToCents,
 } from '@/utils/money';
+
+type ValidationContinueMode =
+  | 'create_care'
+  | 'link_existing'
+  | 'classify_only';
 
 /** Après une ligne du lot : enchaîne la suivante à valider, sinon retour Preuves. */
 function continueBatchOrPreuves(
@@ -70,6 +76,7 @@ export default function ValiderOcrScreen() {
     activeBeneficiaryId,
     tagVocabulary,
     confirmLineValidation,
+    confirmValidationAndCreateCare,
     ignoreLine,
     deleteLine,
     cancelImportBatch,
@@ -200,11 +207,14 @@ export default function ValiderOcrScreen() {
   }
 
   const currentLine = line;
+  const createsCareOnValidate = shouldCreateCareOnValidate(
+    currentLine.proofType,
+  );
   const hasMoreInBatch =
     nextPendingValidationInBatch(lines, currentLine.batchId, currentLine.id) !=
     null;
 
-  function saveAndContinue(goToLink: boolean) {
+  function saveAndContinue(mode: ValidationContinueMode) {
     const patch = {
       date: toStorageDate(date) || undefined,
       amountCents,
@@ -213,10 +223,19 @@ export default function ValiderOcrScreen() {
     };
 
     const runValidation = () => {
+      if (mode === 'create_care') {
+        // Paiement : Valider crée directement le soin (catégorie + tags inclus).
+        confirmValidationAndCreateCare(currentLine.id, patch, {
+          category,
+          tagLabels: selectedTagLabels,
+        });
+        continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+        return;
+      }
+
       // Patch + purge rawText en une seule mise à jour (minimisation).
-      // Les deux boutons font la même validation ; seul l’écran suivant change.
       confirmLineValidation(currentLine.id, patch);
-      if (goToLink) {
+      if (mode === 'link_existing') {
         router.replace({
           pathname: '/preuves/lier',
           params: {
@@ -246,15 +265,30 @@ export default function ValiderOcrScreen() {
       return;
     }
 
+    const confirmCopy =
+      mode === 'create_care'
+        ? {
+            title: 'Valider et créer le soin ?',
+            message: hasMoreInBatch
+              ? 'Enregistre date, montant, intitulé, catégorie et tags (texte source effacé), crée le soin de référence, puis enchaîne la ligne suivante du lot.'
+              : 'Enregistre date, montant, intitulé, catégorie et tags (texte source effacé) et crée directement le soin de référence.',
+          }
+        : mode === 'link_existing'
+          ? {
+              title: 'Valider et rattacher à un soin existant ?',
+              message:
+                'Enregistre date, montant et intitulé (le texte source est effacé), puis ouvre l’écran pour choisir un soin déjà créé.',
+            }
+          : {
+              title: 'Valider sans rattacher ?',
+              message: hasMoreInBatch
+                ? 'Enregistre date, montant et intitulé (le texte source est effacé), place la ligne dans « à classer », puis enchaîne la ligne suivante du même lot.'
+                : 'Enregistre date, montant et intitulé (le texte source est effacé) et place la ligne dans la file « à classer ». Vous pourrez la rattacher à un soin plus tard depuis Preuves.',
+            };
+
     void confirm({
-      title: goToLink
-        ? 'Valider et rattacher à un soin ?'
-        : 'Valider sans rattacher ?',
-      message: goToLink
-        ? 'Enregistre date, montant et intitulé (le texte source est effacé), puis ouvre l’écran pour rattacher cette ligne à un soin existant ou en créer un.'
-        : hasMoreInBatch
-          ? 'Enregistre date, montant et intitulé (le texte source est effacé), place la ligne dans « à classer », puis enchaîne la ligne suivante du même lot.'
-          : 'Enregistre date, montant et intitulé (le texte source est effacé) et place la ligne dans la file « à classer ». Vous pourrez la rattacher à un soin plus tard depuis Preuves.',
+      title: confirmCopy.title,
+      message: confirmCopy.message,
       tone: 'primary',
       confirmLabel: 'Valider',
     }).then((ok) => {
@@ -344,7 +378,11 @@ export default function ValiderOcrScreen() {
   return (
     <Screen
       title="Valider l'extraction"
-      subtitle="Corrigez date, montant et intitulé, puis validez."
+      subtitle={
+        createsCareOnValidate
+          ? 'Corrigez les infos et la catégorie, puis Valider pour créer le soin.'
+          : 'Corrigez date, montant et intitulé, puis validez.'
+      }
     >
       {partialImportMessage ? (
         <NoticeBanner
@@ -450,58 +488,114 @@ export default function ValiderOcrScreen() {
         />
       ) : null}
 
-      <ActionWithHelp
-        hint="Enregistre puis ouvre le rattachement à un soin."
-        infoAccessibilityLabel="Aide : valider et rattacher"
-        onInfoPress={() =>
-          setActionHelp({
-            title: hasDuplicate
-              ? 'Conserver et rattacher à un soin'
-              : 'Valider et rattacher à un soin',
-            message: hasDuplicate
-              ? 'Confirme le doublon, enregistre date / montant / intitulé (texte source effacé), puis ouvre l’écran pour lier cette ligne à un soin existant ou en créer un.'
-              : 'Enregistre date, montant et intitulé (le texte source est effacé), puis ouvre l’écran pour rattacher cette ligne à un soin existant ou en créer un.',
-          })
-        }
-      >
-        <PrimaryButton
-          label={
-            hasDuplicate
-              ? 'Conserver et rattacher à un soin'
-              : 'Valider et rattacher à un soin'
-          }
-          onPress={() => saveAndContinue(true)}
-        />
-      </ActionWithHelp>
+      {createsCareOnValidate ? (
+        <>
+          <ActionWithHelp
+            hint="Crée directement le soin de référence (date, montant, intitulé, catégorie, tags)."
+            infoAccessibilityLabel="Aide : valider et créer le soin"
+            onInfoPress={() =>
+              setActionHelp({
+                title: hasDuplicate
+                  ? 'Conserver et créer le soin'
+                  : 'Valider et créer le soin',
+                message: hasDuplicate
+                  ? 'Confirme le doublon, enregistre les champs (texte source effacé) et crée le soin de référence. Chemin par défaut pour une dépense engagée.'
+                  : hasMoreInBatch
+                    ? 'Enregistre date, montant, intitulé, catégorie et tags, crée le soin, puis enchaîne la ligne suivante du lot. Plus besoin de passer par « rattacher ».'
+                    : 'Enregistre date, montant, intitulé, catégorie et tags et crée directement le soin de référence. Plus besoin de passer par « rattacher ».',
+              })
+            }
+          >
+            <PrimaryButton
+              label={
+                hasDuplicate
+                  ? 'Conserver et créer le soin'
+                  : 'Valider'
+              }
+              onPress={() => saveAndContinue('create_care')}
+            />
+          </ActionWithHelp>
 
-      <ActionWithHelp
-        hint="Enregistre et place la ligne dans « à classer »."
-        infoAccessibilityLabel="Aide : valider sans rattacher"
-        onInfoPress={() =>
-          setActionHelp({
-            title: hasDuplicate
-              ? 'Conserver sans rattacher'
-              : 'Valider sans rattacher',
-            message: hasDuplicate
-              ? hasMoreInBatch
-                ? 'Confirme le doublon, place la ligne « à classer », puis enchaîne la ligne suivante du lot. Vous pourrez la rattacher plus tard depuis Preuves.'
-                : 'Confirme le doublon et place la ligne dans la file « à classer » pour la rattacher plus tard depuis Preuves.'
-              : hasMoreInBatch
-                ? 'Enregistre date, montant et intitulé (texte source effacé), place la ligne « à classer », puis enchaîne automatiquement la ligne suivante du même lot.'
-                : 'Enregistre date, montant et intitulé (texte source effacé) et place la ligne dans « à classer ». Vous pourrez la rattacher plus tard depuis Preuves.',
-          })
-        }
-      >
-        <PrimaryButton
-          label={
-            hasDuplicate
-              ? 'Conserver sans rattacher'
-              : 'Valider sans rattacher'
-          }
-          variant="secondary"
-          onPress={() => saveAndContinue(false)}
-        />
-      </ActionWithHelp>
+          <ActionWithHelp
+            hint="Option secondaire : lier à un soin déjà existant."
+            infoAccessibilityLabel="Aide : rattacher à un soin existant"
+            onInfoPress={() =>
+              setActionHelp({
+                title: hasDuplicate
+                  ? 'Conserver et rattacher à un soin existant'
+                  : 'Rattacher à un soin existant',
+                message:
+                  'Enregistre la ligne puis ouvre la liste des soins déjà créés pour en choisir un. Utile seulement si le paiement complète un soin déjà saisi — ce n’est pas le chemin par défaut.',
+              })
+            }
+          >
+            <PrimaryButton
+              label={
+                hasDuplicate
+                  ? 'Conserver et rattacher à un soin existant'
+                  : 'Rattacher à un soin existant'
+              }
+              variant="secondary"
+              onPress={() => saveAndContinue('link_existing')}
+            />
+          </ActionWithHelp>
+        </>
+      ) : (
+        <>
+          <ActionWithHelp
+            hint="Enregistre puis ouvre le rattachement à un soin."
+            infoAccessibilityLabel="Aide : valider et rattacher"
+            onInfoPress={() =>
+              setActionHelp({
+                title: hasDuplicate
+                  ? 'Conserver et rattacher à un soin'
+                  : 'Valider et rattacher à un soin',
+                message: hasDuplicate
+                  ? 'Confirme le doublon, enregistre date / montant / intitulé (texte source effacé), puis ouvre l’écran pour lier cette ligne à un soin existant ou en créer un.'
+                  : 'Enregistre date, montant et intitulé (le texte source est effacé), puis ouvre l’écran pour rattacher cette ligne à un soin existant ou en créer un.',
+              })
+            }
+          >
+            <PrimaryButton
+              label={
+                hasDuplicate
+                  ? 'Conserver et rattacher à un soin'
+                  : 'Valider et rattacher à un soin'
+              }
+              onPress={() => saveAndContinue('link_existing')}
+            />
+          </ActionWithHelp>
+
+          <ActionWithHelp
+            hint="Enregistre et place la ligne dans « à classer »."
+            infoAccessibilityLabel="Aide : valider sans rattacher"
+            onInfoPress={() =>
+              setActionHelp({
+                title: hasDuplicate
+                  ? 'Conserver sans rattacher'
+                  : 'Valider sans rattacher',
+                message: hasDuplicate
+                  ? hasMoreInBatch
+                    ? 'Confirme le doublon, place la ligne « à classer », puis enchaîne la ligne suivante du lot. Vous pourrez la rattacher plus tard depuis Preuves.'
+                    : 'Confirme le doublon et place la ligne dans la file « à classer » pour la rattacher plus tard depuis Preuves.'
+                  : hasMoreInBatch
+                    ? 'Enregistre date, montant et intitulé (texte source effacé), place la ligne « à classer », puis enchaîne automatiquement la ligne suivante du même lot.'
+                    : 'Enregistre date, montant et intitulé (texte source effacé) et place la ligne dans « à classer ». Vous pourrez la rattacher plus tard depuis Preuves.',
+              })
+            }
+          >
+            <PrimaryButton
+              label={
+                hasDuplicate
+                  ? 'Conserver sans rattacher'
+                  : 'Valider sans rattacher'
+              }
+              variant="secondary"
+              onPress={() => saveAndContinue('classify_only')}
+            />
+          </ActionWithHelp>
+        </>
+      )}
 
       <ActionWithHelp
         hint="Retire seulement cette ligne, sans l’enregistrer."
