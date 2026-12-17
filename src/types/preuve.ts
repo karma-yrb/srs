@@ -58,11 +58,12 @@ export type ProofBatch = {
   note?: string;
 };
 
+/** Libellés alignés sur le parcours menu (CPAM / mutuelle restent séparés). */
 export const PROOF_TYPE_LABELS: Record<ProofType, string> = {
-  paiement_soin: 'Paiement de soin',
-  releve_cpam: 'Relevé CPAM',
-  releve_mutuelle: 'Relevé mutuelle',
-  virement_banque: 'Virement bancaire',
+  paiement_soin: 'Dépenses engagées',
+  releve_cpam: 'Remboursements annoncés · CPAM',
+  releve_mutuelle: 'Remboursements annoncés · Mutuelle',
+  virement_banque: 'Virements reçus',
 };
 
 export const PROOF_TYPES: ProofType[] = [

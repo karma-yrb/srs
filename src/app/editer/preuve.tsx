@@ -93,7 +93,7 @@ export default function EditerPreuveScreen() {
       subtitle="Corrigez date, montant, libellé, type et lien soin."
     >
       <ChoiceChips
-        label="Type de preuve"
+        label="Étape du parcours"
         value={proofType}
         onChange={setProofType}
         options={PROOF_TYPES.map((type) => ({

@@ -5,6 +5,7 @@ import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { ListToolbar } from '@/components/ListToolbar';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { centsToEuroLabel } from '@/utils/money';
 import { useListSelection } from '@/hooks/useListSelection';
@@ -87,10 +88,19 @@ export default function VirementsScreen() {
 
   return (
     <Screen
-      title="Virements"
-      subtitle="Virements liés aux remboursements du bénéficiaire actif."
+      title="3 · Virements reçus"
+      subtitle="Virements bancaires réellement reçus pour le bénéficiaire actif — liés aux remboursements CPAM ou mutuelle annoncés."
     >
       <ActiveBeneficiaryPicker />
+      <PrimaryButton
+        label="Ajouter un virement banque"
+        onPress={() =>
+          router.push({
+            pathname: '/preuves/ajouter',
+            params: { proofType: 'virement_banque' },
+          })
+        }
+      />
       <ListToolbar
         total={visibleTransfers.length}
         itemLabel="virement(s)"

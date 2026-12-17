@@ -64,7 +64,7 @@ function presenceRows(item: CareReconciliation): PresenceRow[] {
         : 'absente',
     },
     {
-      label: 'Banque',
+      label: 'Virements reçus',
       present: banks.length > 0,
       detail:
         banks.length > 0

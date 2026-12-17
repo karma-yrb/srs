@@ -1,7 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
-import { ChoiceChips } from '@/components/ChoiceChips';
+import { ExclusiveSwitch } from '@/components/ExclusiveSwitch';
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
@@ -46,13 +46,48 @@ const KIND_BADGE = {
   pdf: 'PDF',
 } as const;
 
+const CARE_HELP = {
+  consultation: {
+    title: 'Mode Consultation',
+    message:
+      'Actes hors pharmacie (G, CS, C, etc.). Même réf CPAM = même opération. Filtrage aussi sur le bénéficiaire actif.',
+  },
+  pharmacie: {
+    title: 'Mode Pharmacie',
+    message:
+      'Codes PH*/HD*/HG*/HDR/FRT… et intitulés pharmacie. Même réf CPAM = même opération. Filtrage aussi sur le bénéficiaire actif.',
+  },
+} as const;
+
+function parseProofTypeParam(raw: string | string[] | undefined): ProofType {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (value && (PROOF_TYPES as string[]).includes(value)) {
+    return value as ProofType;
+  }
+  return 'releve_cpam';
+}
+
 export default function AjouterPreuveScreen() {
+  const { proofType: proofTypeParam } = useLocalSearchParams<{
+    proofType?: string;
+  }>();
+  const routeProofType = useMemo(
+    () => parseProofTypeParam(proofTypeParam),
+    [proofTypeParam],
+  );
   const { busy, error, setError, runImport } = useImportProofBatch();
-  const [proofType, setProofType] = useState<ProofType>('releve_cpam');
+  const [proofType, setProofType] = useState<ProofType>(routeProofType);
+  const [syncedRouteType, setSyncedRouteType] =
+    useState<ProofType>(routeProofType);
   const [careCategory, setCareCategory] =
     useState<CareImportCategory>('consultation');
   const [files, setFiles] = useState<PendingFile[]>([]);
-  const careLabel = careCategoryLabel(careCategory);
+  const careHelp = CARE_HELP[careCategory];
+
+  if (routeProofType !== syncedRouteType) {
+    setSyncedRouteType(routeProofType);
+    setProofType(routeProofType);
+  }
 
   function appendFiles(next: PendingFile[]) {
     setFiles((prev) => [...prev, ...next]);
@@ -159,22 +194,22 @@ export default function AjouterPreuveScreen() {
   return (
     <Screen
       title="Ajouter une preuve"
-      subtitle="Choisir Consultation ou Pharmacie, puis importer (image / Excel / PDF)."
+      subtitle={`Choisir Consultation ou Pharmacie, puis l’étape du parcours (${PROOF_TYPE_LABELS[proofType]}) et importer (image / Excel / PDF).`}
     >
       <ActiveBeneficiaryPicker />
-      <ChoiceChips
-        label="Catégorie à importer"
+      <ExclusiveSwitch
+        label="Consultation ou Pharmacie"
         options={CARE_IMPORT_OPTIONS}
         value={careCategory}
         onChange={setCareCategory}
       />
       <NoticeBanner
         tone="info"
-        title="Images, Excel et PDF"
-        message={`Mode ${careLabel} : Pharmacie = codes PH*/HD*/HDR/FRT… ; Consultation = G, CS, etc. Même réf CPAM = même opération. Filtrage aussi sur le bénéficiaire actif.`}
+        title={careHelp.title}
+        message={careHelp.message}
       />
 
-      <Text style={styles.section}>Type de preuve</Text>
+      <Text style={styles.section}>Étape du parcours</Text>
       <View style={styles.typeGrid}>
         {PROOF_TYPES.map((type) => {
           const selected = type === proofType;
@@ -261,7 +296,7 @@ export default function AjouterPreuveScreen() {
         <Text style={styles.hint}>
           Aucun fichier pour l&apos;instant. Importez une ou plusieurs images
           (OCR), Excel ou PDF textuels — colonnes / texte date · montant ·
-          intitulé.
+          intitulé. Mode actuel : {careCategoryLabel(careCategory)}.
         </Text>
       )}
 

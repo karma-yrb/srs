@@ -7,6 +7,7 @@ import { CarePills } from '@/components/CarePills';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { ListToolbar } from '@/components/ListToolbar';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { beneficiaryDisplayName } from '@/domain/beneficiary';
 import { careAmountDisplay } from '@/domain/careAmountDisplay';
@@ -81,10 +82,19 @@ export default function SoinsScreen() {
 
   return (
     <Screen
-      title="Soins"
-      subtitle="Consultations et frais du bénéficiaire actif."
+      title="1 · Dépenses engagées"
+      subtitle="Paiements déjà réglés (consultations, pharmacie, actes) pour le bénéficiaire actif — tickets, factures, honoraires."
     >
       <ActiveBeneficiaryPicker />
+      <PrimaryButton
+        label="Ajouter un paiement de soin"
+        onPress={() =>
+          router.push({
+            pathname: '/preuves/ajouter',
+            params: { proofType: 'paiement_soin' },
+          })
+        }
+      />
       <CareFilterBar
         categories={filterCategories}
         onCategoriesChange={setFilterCategories}

@@ -8,13 +8,29 @@ import { colors } from '@/theme/colors';
 const NAV_ITEMS: {
   href: '/' | '/soins' | '/remboursements' | '/virements' | '/preuves';
   label: string;
+  tabLabel: string;
   icon: NavIconName;
 }[] = [
-  { href: '/', label: 'Synthèse', icon: 'synthese' },
-  { href: '/soins', label: 'Soins', icon: 'soins' },
-  { href: '/remboursements', label: 'Remboursements', icon: 'remboursements' },
-  { href: '/virements', label: 'Banque', icon: 'banque' },
-  { href: '/preuves', label: 'Preuves', icon: 'preuves' },
+  { href: '/', label: 'Synthèse', tabLabel: 'Synthèse', icon: 'synthese' },
+  {
+    href: '/soins',
+    label: '1 · Dépenses engagées',
+    tabLabel: '1 Dépenses',
+    icon: 'soins',
+  },
+  {
+    href: '/remboursements',
+    label: '2 · Remboursements annoncés',
+    tabLabel: '2 Annoncés',
+    icon: 'remboursements',
+  },
+  {
+    href: '/virements',
+    label: '3 · Virements reçus',
+    tabLabel: '3 Virements',
+    icon: 'banque',
+  },
+  { href: '/preuves', label: 'Preuves', tabLabel: 'Preuves', icon: 'preuves' },
 ];
 
 function TabLabel({
@@ -27,10 +43,12 @@ function TabLabel({
   return (
     <Text
       style={{
-        fontSize: 11,
+        fontSize: 10,
         fontWeight: focused ? '700' : '500',
         color: focused ? colors.accent : colors.textMuted,
+        textAlign: 'center',
       }}
+      numberOfLines={1}
     >
       {label}
     </Text>
@@ -43,7 +61,7 @@ function SideNav() {
   return (
     <View style={styles.sideNav}>
       <BrandWithVersion variant="side" />
-      <Text style={styles.sideSubtitle}>Remboursements</Text>
+      <Text style={styles.sideSubtitle}>Parcours</Text>
       {NAV_ITEMS.map((item) => {
         const focused =
           item.href === '/'
@@ -116,36 +134,36 @@ export default function TabsLayout() {
           <Tabs.Screen
             name="soins"
             options={{
-              title: 'Soins',
+              title: '1 · Dépenses engagées',
               tabBarIcon: ({ focused }) => (
                 <NavIcon name="soins" focused={focused} />
               ),
               tabBarLabel: ({ focused }) => (
-                <TabLabel label="Soins" focused={focused} />
+                <TabLabel label="1 Dépenses" focused={focused} />
               ),
             }}
           />
           <Tabs.Screen
             name="remboursements"
             options={{
-              title: 'Remboursements',
+              title: '2 · Remboursements annoncés',
               tabBarIcon: ({ focused }) => (
                 <NavIcon name="remboursements" focused={focused} />
               ),
               tabBarLabel: ({ focused }) => (
-                <TabLabel label="Rembours." focused={focused} />
+                <TabLabel label="2 Annoncés" focused={focused} />
               ),
             }}
           />
           <Tabs.Screen
             name="virements"
             options={{
-              title: 'Virements',
+              title: '3 · Virements reçus',
               tabBarIcon: ({ focused }) => (
                 <NavIcon name="banque" focused={focused} />
               ),
               tabBarLabel: ({ focused }) => (
-                <TabLabel label="Banque" focused={focused} />
+                <TabLabel label="3 Virements" focused={focused} />
               ),
             }}
           />
@@ -178,7 +196,7 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   sideNav: {
-    width: 220,
+    width: 240,
     backgroundColor: colors.surface,
     borderRightWidth: 1,
     borderRightColor: colors.border,
@@ -203,7 +221,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accentSoft,
   },
   sideItemLabel: {
-    fontSize: 14,
+    flex: 1,
+    fontSize: 13,
     fontWeight: '600',
     color: colors.textMuted,
   },

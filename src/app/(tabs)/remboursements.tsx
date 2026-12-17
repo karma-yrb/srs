@@ -5,6 +5,7 @@ import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { ListToolbar } from '@/components/ListToolbar';
+import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { centsToEuroLabel } from '@/utils/money';
 import { useListSelection } from '@/hooks/useListSelection';
@@ -118,10 +119,36 @@ export default function RemboursementsScreen() {
 
   return (
     <Screen
-      title="Remboursements"
-      subtitle="Parts CPAM et mutuelle du bénéficiaire actif."
+      title="2 · Remboursements annoncés"
+      subtitle="Montants annoncés par la CPAM et la mutuelle pour le bénéficiaire actif — relevés et décomptes, pas encore forcément reçus en banque."
     >
       <ActiveBeneficiaryPicker />
+      <View style={styles.shortcuts}>
+        <View style={styles.shortcutFlex}>
+          <PrimaryButton
+            label="Ajouter relevé CPAM"
+            variant="secondary"
+            onPress={() =>
+              router.push({
+                pathname: '/preuves/ajouter',
+                params: { proofType: 'releve_cpam' },
+              })
+            }
+          />
+        </View>
+        <View style={styles.shortcutFlex}>
+          <PrimaryButton
+            label="Ajouter relevé mutuelle"
+            variant="secondary"
+            onPress={() =>
+              router.push({
+                pathname: '/preuves/ajouter',
+                params: { proofType: 'releve_mutuelle' },
+              })
+            }
+          />
+        </View>
+      </View>
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>CPAM</Text>
         <ListToolbar
@@ -204,6 +231,13 @@ export default function RemboursementsScreen() {
 }
 
 const styles = StyleSheet.create({
+  shortcuts: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  shortcutFlex: {
+    flex: 1,
+  },
   section: {
     gap: 8,
   },

@@ -365,7 +365,7 @@ export default function LierPreuveScreen() {
         ))
       )}
 
-      <Text style={styles.section}>Soins du bénéficiaire actif</Text>
+      <Text style={styles.section}>Dépenses engagées du bénéficiaire actif</Text>
       {activeCareExpenses.map((care) => (
         <Pressable
           key={care.id}
