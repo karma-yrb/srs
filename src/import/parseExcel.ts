@@ -182,12 +182,20 @@ function dateFromCell(raw: string): string | undefined {
  * Parse un classeur Excel (.xlsx / .xls) en lignes date / montant / intitulé.
  * Première feuille ; en-têtes FR/EN reconnus, sinon heuristique ligne par ligne.
  * Filtre optionnel Consultation / Pharmacie (codes PH7/HD7/HDR/FRT).
+ *
+ * **Mutuelle** (`releve_mutuelle`) : utiliser `parseMutuelleExcelBuffer`
+ * (modèle strict Date · Montant · Intitulé · Référence) — pas ce parseur.
  */
 export function parseExcelBuffer(
   data: ArrayBuffer,
   proofType: ProofType,
   careCategory?: CareImportCategory,
 ): ExcelParsedRow[] {
+  if (proofType === 'releve_mutuelle') {
+    throw new Error(
+      'Pour la mutuelle, utilisez le modèle Excel SRS (bouton « Télécharger le modèle ») — parse générique désactivé.',
+    );
+  }
   const workbook = XLSX.read(data, {
     type: 'array',
     cellDates: true,

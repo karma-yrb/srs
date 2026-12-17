@@ -23,6 +23,7 @@ import {
   type CareImportCategory,
 } from '@/domain/careCategory';
 import { detectImportKind } from '@/import/detectImport';
+import { downloadMutuelleTemplate } from '@/import/downloadMutuelleTemplate';
 import {
   useImportProofBatch,
   type PendingFile,
@@ -218,9 +219,13 @@ export default function AjouterPreuveScreen() {
   const imageCount = files.filter((file) => file.kind === 'image').length;
   const excelCount = files.filter((file) => file.kind === 'excel').length;
   const pdfCount = files.filter((file) => file.kind === 'pdf').length;
+  const isMutuelle = proofType === 'releve_mutuelle';
 
-  const extractLabel =
-    files.length === 0
+  const extractLabel = isMutuelle
+    ? files.length === 0
+      ? 'Lire le modèle Excel'
+      : 'Lire le Excel mutuelle'
+    : files.length === 0
       ? 'Extraire'
       : imageCount > 0 && excelCount === 0 && pdfCount === 0
         ? "Lancer l'OCR"
@@ -230,43 +235,128 @@ export default function AjouterPreuveScreen() {
             ? 'Lire le PDF'
             : 'Extraire';
 
+  function handleDownloadMutuelleTemplate() {
+    setError(null);
+    try {
+      downloadMutuelleTemplate();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Impossible de télécharger le modèle Excel.',
+      );
+    }
+  }
+
+  async function pickMutuelleExcel() {
+    setError(null);
+    const result = await DocumentPicker.getDocumentAsync({
+      multiple: true,
+      copyToCacheDirectory: true,
+      type: [
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-excel',
+      ],
+    });
+
+    if (result.canceled || !result.assets?.length) {
+      return;
+    }
+
+    const next: PendingFile[] = [];
+    const rejected: string[] = [];
+    for (const [index, asset] of result.assets.entries()) {
+      const kind = detectImportKind({
+        fileName: asset.name,
+        mimeType: asset.mimeType,
+        uri: asset.uri,
+      });
+      if (kind !== 'excel') {
+        rejected.push(asset.name || 'fichier');
+        continue;
+      }
+      next.push({
+        id: `file-${Date.now()}-${index}`,
+        kind: 'excel',
+        uri: asset.uri,
+        fileName: asset.name || undefined,
+      });
+    }
+    if (rejected.length > 0) {
+      setError(
+        `Pour la mutuelle, seul le modèle Excel (.xlsx) est accepté : ${rejected.join(', ')}.`,
+      );
+    }
+    if (next.length > 0) {
+      appendFiles(next);
+    }
+  }
+
   return (
     <Screen
       title="Ajouter une preuve"
-      subtitle={`Choisir Consultation ou Pharmacie, puis l’étape du parcours (${PROOF_TYPE_LABELS[proofType]}) et importer (image / Excel / PDF).`}
+      subtitle={
+        isMutuelle
+          ? 'Remboursements annoncés · Mutuelle — téléchargez le modèle Excel, remplissez-le (Date, Montant, Intitulé, Référence), puis importez le fichier.'
+          : `Choisir Consultation ou Pharmacie, puis l’étape du parcours (${PROOF_TYPE_LABELS[proofType]}) et importer (image / Excel / PDF).`
+      }
     >
       <ActiveBeneficiaryPicker />
-      <ExclusiveSwitch
-        label="Consultation ou Pharmacie"
-        options={CARE_IMPORT_OPTIONS}
-        value={careCategory}
-        onChange={setCareCategory}
-      />
-      <NoticeBanner
-        tone="info"
-        title={careHelp.title}
-        message={careHelp.message}
-      />
+      {!isMutuelle ? (
+        <>
+          <ExclusiveSwitch
+            label="Consultation ou Pharmacie"
+            options={CARE_IMPORT_OPTIONS}
+            value={careCategory}
+            onChange={setCareCategory}
+          />
+          <NoticeBanner
+            tone="info"
+            title={careHelp.title}
+            message={careHelp.message}
+          />
+        </>
+      ) : (
+        <NoticeBanner
+          tone="info"
+          title="Import mutuelle via modèle Excel"
+          message="Téléchargez le modèle SRS, conservez les en-têtes Date · Montant · Intitulé · Référence, remplacez les lignes d’exemple par vos remboursements, puis importez le .xlsx. Images et PDF ne sont pas acceptés pour la mutuelle."
+        />
+      )}
 
       <ExclusiveSwitch
         label="Étape du parcours"
         options={PARCOURS_OPTIONS}
         value={proofType}
-        onChange={setProofType}
+        onChange={(next) => {
+          setProofType(next);
+          setError(null);
+          if (next === 'releve_mutuelle') {
+            setFiles((prev) => prev.filter((file) => file.kind === 'excel'));
+          }
+        }}
       />
       <Text style={styles.parcoursHint}>{PROOF_TYPE_LABELS[proofType]}</Text>
+
+      {isMutuelle ? (
+        <PrimaryButton
+          label="Télécharger le modèle"
+          variant="secondary"
+          onPress={handleDownloadMutuelleTemplate}
+        />
+      ) : null}
 
       <View style={styles.actionsRow}>
         <View style={styles.actionFlex}>
           <PrimaryButton
-            label="Importer"
+            label={isMutuelle ? 'Importer le Excel' : 'Importer'}
             variant="secondary"
             onPress={() => {
-              void pickImportFiles();
+              void (isMutuelle ? pickMutuelleExcel() : pickImportFiles());
             }}
           />
         </View>
-        {!isWeb ? (
+        {!isWeb && !isMutuelle ? (
           <View style={styles.actionFlex}>
             <PrimaryButton
               label="Caméra"
@@ -318,9 +408,9 @@ export default function AjouterPreuveScreen() {
         </View>
       ) : (
         <Text style={styles.hint}>
-          Aucun fichier pour l&apos;instant. Importez une ou plusieurs images
-          (OCR), Excel ou PDF textuels — colonnes / texte date · montant ·
-          intitulé. Mode actuel : {careCategoryLabel(careCategory)}.
+          {isMutuelle
+            ? 'Aucun fichier pour l’instant. Téléchargez le modèle, remplissez Date · Montant · Intitulé · Référence, puis importez le .xlsx.'
+            : `Aucun fichier pour l'instant. Importez une ou plusieurs images (OCR), Excel ou PDF textuels — colonnes / texte date · montant · intitulé. Mode actuel : ${careCategoryLabel(careCategory)}.`}
         </Text>
       )}
 

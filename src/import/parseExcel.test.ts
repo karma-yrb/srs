@@ -64,4 +64,15 @@ describe('parseExcelBuffer montants', () => {
     assert.equal(rows.length, 1);
     assert.equal(rows[0]?.amountCents, undefined);
   });
+
+  it('refuse releve_mutuelle (modèle strict dédié)', () => {
+    const buffer = workbookBuffer([
+      ['Date', 'Montant', 'Intitulé', 'Référence'],
+      ['15/01/2026', 12.5, 'Consultation', 'EXEMPLE-1'],
+    ]);
+    assert.throws(
+      () => parseExcelBuffer(buffer, 'releve_mutuelle'),
+      /modèle Excel SRS|parse générique désactivé/i,
+    );
+  });
 });

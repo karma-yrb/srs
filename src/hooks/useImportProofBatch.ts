@@ -7,6 +7,10 @@ import {
 import { careCategoryLabel, type CareImportCategory } from '@/domain/careCategory';
 import { countDuplicateDrafts } from '@/domain/duplicateProof';
 import { type ImportKind } from '@/import/detectImport';
+import {
+  MutuelleExcelFormatError,
+  parseMutuelleExcelBuffer,
+} from '@/import/mutuelleExcel';
 import { fetchArrayBuffer, parseExcelBuffer } from '@/import/parseExcel';
 import { parsePdfBuffer } from '@/import/parsePdf';
 import { runOcrOnImages } from '@/ocr/runOcr';
@@ -111,8 +115,13 @@ export function useImportProofBatch() {
       careCategory: CareImportCategory;
     }) => {
       const { files, proofType, careCategory } = input;
+      const isMutuelle = proofType === 'releve_mutuelle';
       if (files.length === 0) {
-        setError('Ajoutez au moins une image, un Excel ou un PDF.');
+        setError(
+          isMutuelle
+            ? 'Ajoutez le fichier Excel rempli à partir du modèle mutuelle SRS.'
+            : 'Ajoutez au moins une image, un Excel ou un PDF.',
+        );
         return;
       }
 
@@ -126,6 +135,12 @@ export function useImportProofBatch() {
         const excelFiles = files.filter((file) => file.kind === 'excel');
         const pdfFiles = files.filter((file) => file.kind === 'pdf');
 
+        if (isMutuelle && (imageFiles.length > 0 || pdfFiles.length > 0)) {
+          throw new Error(
+            'Pour la mutuelle, seul le modèle Excel SRS est accepté (pas d’image ni de PDF). Téléchargez le modèle, remplissez-le, puis importez le .xlsx.',
+          );
+        }
+
         const activeName = activeBeneficiary
           ? beneficiaryDisplayName(activeBeneficiary)
           : 'bénéficiaire actif';
@@ -134,7 +149,7 @@ export function useImportProofBatch() {
           activeFirstName: activeBeneficiary?.firstName,
         };
 
-        if (imageFiles.length > 0) {
+        if (!isMutuelle && imageFiles.length > 0) {
           const ocrResults = await runOcrOnImages(
             imageFiles.map((file) => file.uri),
             proofType,
@@ -169,6 +184,32 @@ export function useImportProofBatch() {
           const fileName = excel.fileName ?? 'fichier Excel';
           try {
             const buffer = await fetchArrayBuffer(excel.uri);
+            if (isMutuelle) {
+              const rows = parseMutuelleExcelBuffer(buffer);
+              if (rows.length === 0) {
+                fileFailures.push({
+                  fileName,
+                  reason:
+                    'Aucune ligne exploitable dans le modèle mutuelle (date, montant ou intitulé requis)',
+                });
+                continue;
+              }
+              for (const row of rows) {
+                drafts.push({
+                  proofType,
+                  date: row.date,
+                  amountCents: row.amountCents,
+                  label: row.label,
+                  reference: row.reference,
+                  beneficiaryId: activeBeneficiaryId,
+                  confidence: row.confidence,
+                  ocrSource: row.ocrSource,
+                });
+              }
+              successFileNames.push(fileName);
+              continue;
+            }
+
             const rows = parseExcelBuffer(buffer, proofType, careCategory);
             if (rows.length === 0) {
               fileFailures.push({
@@ -209,61 +250,65 @@ export function useImportProofBatch() {
             fileFailures.push({
               fileName,
               reason:
-                err instanceof Error ? err.message : 'Échec de lecture Excel',
+                err instanceof MutuelleExcelFormatError || err instanceof Error
+                  ? err.message
+                  : 'Échec de lecture Excel',
             });
           }
         }
 
-        for (const pdf of pdfFiles) {
-          const fileName = pdf.fileName ?? 'fichier PDF';
-          try {
-            const buffer = await fetchArrayBuffer(pdf.uri);
-            const rows = await parsePdfBuffer(
-              buffer,
-              proofType,
-              careCategory,
-              cpamOptions,
-            );
-            if (rows.length === 0) {
-              fileFailures.push({
-                fileName,
-                reason: `Aucune ligne ${careLabel.toLowerCase()} (scan sans texte, ou hors catégorie ?). Exportez en image ou utilisez un PDF avec couche texte`,
-              });
-              continue;
-            }
-            const kept = filterRowsForActiveBeneficiary(
-              rows,
-              activeBeneficiary,
-              beneficiaries,
-            );
-            if (kept.length === 0) {
-              fileFailures.push({
-                fileName,
-                reason: `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}`,
-              });
-              continue;
-            }
-            for (const row of kept) {
-              drafts.push({
+        if (!isMutuelle) {
+          for (const pdf of pdfFiles) {
+            const fileName = pdf.fileName ?? 'fichier PDF';
+            try {
+              const buffer = await fetchArrayBuffer(pdf.uri);
+              const rows = await parsePdfBuffer(
+                buffer,
                 proofType,
-                date: row.date,
-                amountCents: row.amountCents,
-                label: row.label,
-                reference: row.reference,
-                natureCode: row.natureCode,
-                beneficiaryId: activeBeneficiaryId,
-                rawText: row.rawText,
-                confidence: row.confidence,
-                ocrSource: row.ocrSource,
+                careCategory,
+                cpamOptions,
+              );
+              if (rows.length === 0) {
+                fileFailures.push({
+                  fileName,
+                  reason: `Aucune ligne ${careLabel.toLowerCase()} (scan sans texte, ou hors catégorie ?). Exportez en image ou utilisez un PDF avec couche texte`,
+                });
+                continue;
+              }
+              const kept = filterRowsForActiveBeneficiary(
+                rows,
+                activeBeneficiary,
+                beneficiaries,
+              );
+              if (kept.length === 0) {
+                fileFailures.push({
+                  fileName,
+                  reason: `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}`,
+                });
+                continue;
+              }
+              for (const row of kept) {
+                drafts.push({
+                  proofType,
+                  date: row.date,
+                  amountCents: row.amountCents,
+                  label: row.label,
+                  reference: row.reference,
+                  natureCode: row.natureCode,
+                  beneficiaryId: activeBeneficiaryId,
+                  rawText: row.rawText,
+                  confidence: row.confidence,
+                  ocrSource: row.ocrSource,
+                });
+              }
+              successFileNames.push(fileName);
+            } catch (err) {
+              fileFailures.push({
+                fileName,
+                reason:
+                  err instanceof Error ? err.message : 'Échec de lecture PDF',
               });
             }
-            successFileNames.push(fileName);
-          } catch (err) {
-            fileFailures.push({
-              fileName,
-              reason:
-                err instanceof Error ? err.message : 'Échec de lecture PDF',
-            });
           }
         }
 
@@ -286,7 +331,9 @@ export function useImportProofBatch() {
             );
           }
           throw new Error(
-            `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}. Changez de catégorie (Consultation / Pharmacie), de bénéficiaire actif, ou vérifiez le fichier.`,
+            isMutuelle
+              ? 'Aucune ligne exploitable dans le modèle mutuelle. Vérifiez Date, Montant et Intitulé, puis réessayez.'
+              : `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}. Changez de catégorie (Consultation / Pharmacie), de bénéficiaire actif, ou vérifiez le fichier.`,
           );
         }
 
