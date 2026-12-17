@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.28.1] — 2026-12-17
+
+libellé « Importer le fichier Excel » sur l’import mutuelle.
+
+### UI
+
+- libellé « Importer le fichier Excel » sur l’import mutuelle
+
 ## [0.28.0] — 2026-12-17
 
 modèle Excel téléchargeable + import strict.
@@ -579,3 +587,4 @@ déploiement GitHub Pages.
 [0.27.1]: https://github.com/karma-yrb/srs/releases/tag/v0.27.1
 [0.27.2]: https://github.com/karma-yrb/srs/releases/tag/v0.27.2
 [0.28.0]: https://github.com/karma-yrb/srs/releases/tag/v0.28.0
+[0.28.1]: https://github.com/karma-yrb/srs/releases/tag/v0.28.1

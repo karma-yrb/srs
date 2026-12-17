@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.28.1",
+    "date": "2026-12-17",
+    "summary": "libellé « Importer le fichier Excel » sur l’import mutuelle.",
+    "sections": [
+      {
+        "heading": "UI",
+        "items": [
+          "libellé « Importer le fichier Excel » sur l’import mutuelle"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.28.0",
     "date": "2026-12-17",
     "summary": "modèle Excel téléchargeable + import strict.",
