@@ -190,11 +190,8 @@ export async function parsePdfBuffer(
     (proofType === 'releve_cpam' || looksLikeCpamReleve(fullText)) &&
     looksLikeCpamReleve(fullText)
   ) {
-    const cpamRows = parseCpamReleveText(
-      fullText.replace(/\f/g, '\n'),
-      careCategory,
-      options,
-    );
+    // Conserver `\f` : le parseur CPAM retire en-têtes/pieds page par page.
+    const cpamRows = parseCpamReleveText(fullText, careCategory, options);
     if (cpamRows.length > 0) {
       return cpamRowsToOcrFields(cpamRows).map((parsed) => ({
         date: parsed.date,

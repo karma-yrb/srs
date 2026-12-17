@@ -129,6 +129,30 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
       false,
     );
   });
+
+  it('multi-pages : ignore chrome, clôture MAU par réglé le page suivante', () => {
+    const text = readFileSync(
+      join(fixtureDir, 'releve-cpam-multipage.txt'),
+      'utf8',
+    );
+    assert.equal(looksLikeCpamReleve(text), true);
+    const rows = parseCpamReleveText(text, undefined, {
+      activeFirstName: 'Yannick',
+    });
+    assert.equal(
+      rows.some((row) => row.natureCode === 'MAU'),
+      false,
+      'MAU page 1 + réglé le page 2 → bloc entier exclu',
+    );
+    assert.equal(
+      rows.some((row) => (row.amountCents ?? 0) === 89),
+      false,
+    );
+    assert.ok(rows.some((row) => row.natureCode === 'PH7'));
+    assert.ok(rows.some((row) => row.natureCode === 'HD7'));
+    assert.ok(rows.some((row) => row.natureCode === 'FRT'));
+    assert.equal(rows.length, 3);
+  });
 });
 
 describe('shouldDropCpamBlockClosedByTiersPayant', () => {

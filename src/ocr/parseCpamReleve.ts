@@ -1,3 +1,4 @@
+import { prepareAmeliReleveText, isAmeliPageChromeLine } from '@/domain/ameliReleveLayout';
 import {
   extractCpamPourPrenom,
   matchesCpamPourPrenom,
@@ -21,12 +22,16 @@ export {
   isCpamTiersPayantLine,
   shouldDropCpamBlockClosedByTiersPayant,
   stripCpamTiersPayantLines,
+  prepareAmeliReleveText,
+  isAmeliPageChromeLine,
 };
 
 /**
  * Parseur dédié aux relevés de remboursement CPAM / ameli.
  * Montant métier = colonne « montant versé » (dernier token monétaire).
- * Ignore PII, en-têtes et lignes « réglé le … ».
+ * Multi-pages : corps sous « Voici le détail des versements… », en-têtes/pieds
+ * ignorés ; un acte page N + « réglé le » page N+1 reste le même bloc.
+ * Ignore PII et lignes « réglé le … ».
  * Bloc hors pharmacie clos par « réglé le … au destinataire » → exclu en entier
  * (ex. MAJO ACTE UNIQUE / MAU en tiers payant).
  * Multi-bénéficiaires : ne garde que les actes sous « pour [prénom actif] ».
@@ -123,14 +128,20 @@ function retenueLabel(code: string): string {
 /** Détecte un relevé CPAM / ameli (en-têtes ou codes d’actes connus). */
 export function looksLikeCpamReleve(text: string): boolean {
   const hay = text.normalize('NFC');
+  const hasDetail = /voici\s+le\s+d[eé]tail\s+des\s+versements/i.test(hay);
   const hasColumns =
     /nature\s+des\s+prestations/i.test(hay) &&
     /montant\s+vers[eé]/i.test(hay);
   const hasRef = REF_RE.test(hay);
   const hasCodes =
-    /\(\s*(?:PH[1247N]|HD[1247]|HDR|FRT|PFH|G|CS)\s*\)/i.test(hay) ||
+    /\(\s*(?:PH[1247N]|HD[1247]|HDR|FRT|PFH|G|CS|MAU)\s*\)/i.test(hay) ||
     /franchise\s+[aà]\s+retenir/i.test(hay);
-  return (hasColumns && hasRef) || (hasRef && hasCodes) || (hasColumns && hasCodes);
+  return (
+    (hasColumns && hasRef) ||
+    (hasRef && hasCodes) ||
+    (hasColumns && hasCodes) ||
+    (hasDetail && (hasRef || hasCodes || hasColumns))
+  );
 }
 
 /**
@@ -182,6 +193,7 @@ function cleanNatureLabel(nature: string, code: string): string {
 function isSkippableMetaLine(line: string): boolean {
   if (!line.trim()) return true;
   if (isCpamTiersPayantLine(line)) return true;
+  if (isAmeliPageChromeLine(line)) return true;
   if (COLUMN_HEADER_RE.test(line)) return true;
   if (BENEF_RE.test(line)) return true;
   if (PERIOD_RE.test(line)) return true;
@@ -342,8 +354,10 @@ export function parseCpamReleveText(
     return [];
   }
 
-  const normalized = normalizeCpamText(text);
-  if (!looksLikeCpamReleve(normalized)) {
+  // Multi-pages PDF : `\f` conservé jusqu’ici pour retirer chrome page par page.
+  const prepared = prepareAmeliReleveText(text);
+  const normalized = normalizeCpamText(prepared || text);
+  if (!looksLikeCpamReleve(normalized) && !looksLikeCpamReleve(text)) {
     return [];
   }
 
