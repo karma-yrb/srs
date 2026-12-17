@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.24.0",
+    "date": "2026-12-17",
+    "summary": "corriger persistance catégories/tags + UX validation/édition.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "soins: corriger persistance catégories/tags + UX validation/édition"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.23.0",
     "date": "2026-12-17",
     "summary": "Valider crée directement le soin pour un paiement.",

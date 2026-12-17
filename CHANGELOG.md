@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.24.0] — 2026-12-17
+
+corriger persistance catégories/tags + UX validation/édition.
+
+### Fonctionnalités
+
+- soins: corriger persistance catégories/tags + UX validation/édition
+
 ## [0.23.0] — 2026-12-17
 
 Valider crée directement le soin pour un paiement.
@@ -510,3 +518,4 @@ déploiement GitHub Pages.
 [0.21.1]: https://github.com/karma-yrb/srs/releases/tag/v0.21.1
 [0.22.0]: https://github.com/karma-yrb/srs/releases/tag/v0.22.0
 [0.23.0]: https://github.com/karma-yrb/srs/releases/tag/v0.23.0
+[0.24.0]: https://github.com/karma-yrb/srs/releases/tag/v0.24.0
