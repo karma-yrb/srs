@@ -7,8 +7,15 @@ import {
   type CpamRefGroup,
 } from '@/domain/cpamMatching';
 import { labelProximity } from '@/domain/careLabelMatch';
-import type { ExtractedLine } from '@/types/preuve';
-import type { CareExpense, CpamReimbursement } from '@/types/remboursement';
+import { paymentAmountCents } from '@/domain/carePaidFromProof';
+import type { ExtractedLine, ProofType } from '@/types/preuve';
+import type {
+  BankTransfer,
+  CareExpense,
+  CareStatus,
+  CpamReimbursement,
+  MutualReimbursement,
+} from '@/types/remboursement';
 import { daysBetweenIso } from '@/utils/date';
 
 export type CareMatchSuggestion = {
@@ -17,6 +24,179 @@ export type CareMatchSuggestion = {
   reasons: string[];
   detail?: CareRefMatchDetail;
 };
+
+/** Étapes du parcours de remboursement (complémentaires entre elles). */
+export type CareJourneyStep = 'depense' | 'cpam' | 'mutuelle' | 'virement';
+
+export type CareJourneyPresence = Record<CareJourneyStep, boolean>;
+
+export type CareMatchContext = {
+  cpamReimbursements?: CpamReimbursement[];
+  mutualReimbursements?: MutualReimbursement[];
+  bankTransfers?: BankTransfer[];
+  allLines?: ExtractedLine[];
+};
+
+const STATUS_HAS_CPAM: ReadonlySet<CareStatus> = new Set([
+  'cpam_annonce',
+  'cpam_vire',
+]);
+
+const STATUS_HAS_MUTUELLE: ReadonlySet<CareStatus> = new Set([
+  'mutuelle_annonce',
+  'mutuelle_vire',
+  'clos',
+]);
+
+const STATUS_HAS_VIREMENT: ReadonlySet<CareStatus> = new Set([
+  'cpam_vire',
+  'mutuelle_vire',
+  'clos',
+]);
+
+export function proofTypeToJourneyStep(proofType: ProofType): CareJourneyStep {
+  switch (proofType) {
+    case 'paiement_soin':
+      return 'depense';
+    case 'releve_cpam':
+      return 'cpam';
+    case 'releve_mutuelle':
+      return 'mutuelle';
+    case 'virement_banque':
+      return 'virement';
+  }
+}
+
+function linkedLinesForCare(
+  careId: string,
+  allLines: ExtractedLine[],
+): ExtractedLine[] {
+  return allLines.filter((line) => line.careExpenseId === careId);
+}
+
+function careHasLinkedTransfer(
+  careId: string,
+  cpamReimbursements: CpamReimbursement[],
+  mutualReimbursements: MutualReimbursement[],
+  bankTransfers: BankTransfer[],
+): boolean {
+  const reimbursementIds = new Set<string>();
+  for (const item of cpamReimbursements) {
+    if (item.careExpenseId === careId) {
+      reimbursementIds.add(item.id);
+    }
+  }
+  for (const item of mutualReimbursements) {
+    if (item.careExpenseId === careId) {
+      reimbursementIds.add(item.id);
+    }
+  }
+  if (reimbursementIds.size === 0) {
+    return false;
+  }
+  return bankTransfers.some((transfer) =>
+    transfer.linkedReimbursementIds.some((id) => reimbursementIds.has(id)),
+  );
+}
+
+/**
+ * Présence des étapes déjà couvertes sur un soin (preuves liées, entités
+ * remboursement / virement, ou statut quand les entités manquent encore).
+ */
+export function careJourneyPresence(
+  care: CareExpense,
+  context: CareMatchContext = {},
+): CareJourneyPresence {
+  const allLines = context.allLines ?? [];
+  const cpamReimbursements = context.cpamReimbursements ?? [];
+  const mutualReimbursements = context.mutualReimbursements ?? [];
+  const bankTransfers = context.bankTransfers ?? [];
+  const linked = linkedLinesForCare(care.id, allLines);
+
+  const depense =
+    care.amountPaidCents > 0 ||
+    linked.some((line) => paymentAmountCents(line) != null);
+
+  const cpam =
+    cpamReimbursements.some((item) => item.careExpenseId === care.id) ||
+    linked.some((line) => line.proofType === 'releve_cpam') ||
+    (!depense && STATUS_HAS_CPAM.has(care.status));
+
+  const mutuelle =
+    mutualReimbursements.some((item) => item.careExpenseId === care.id) ||
+    linked.some((line) => line.proofType === 'releve_mutuelle') ||
+    (!depense && STATUS_HAS_MUTUELLE.has(care.status));
+
+  const virement =
+    careHasLinkedTransfer(
+      care.id,
+      cpamReimbursements,
+      mutualReimbursements,
+      bankTransfers,
+    ) ||
+    linked.some((line) => line.proofType === 'virement_banque') ||
+    (!depense && STATUS_HAS_VIREMENT.has(care.status));
+
+  return { depense, cpam, mutuelle, virement };
+}
+
+/**
+ * Suggestions « rattacher » : uniquement des étapes complémentaires.
+ * - Depuis une dépense → CPAM / mutuelle / virement (jamais d’autres dépenses).
+ * - Depuis CPAM / mutuelle / virement → privilégier la dépense de référence
+ *   (et les soins auxquels cette étape manque encore).
+ */
+export function isComplementaryCareSuggestion(
+  line: ExtractedLine,
+  care: CareExpense,
+  context: CareMatchContext = {},
+): boolean {
+  const step = proofTypeToJourneyStep(line.proofType);
+  const presence = careJourneyPresence(care, context);
+
+  // Jamais le même type d’étape déjà présent sur le soin.
+  if (presence[step]) {
+    return false;
+  }
+
+  if (step === 'depense') {
+    // Uniquement des soins déjà avancés côté CPAM / mutuelle / virement.
+    return presence.cpam || presence.mutuelle || presence.virement;
+  }
+
+  // CPAM / mutuelle / virement : étape manquante (dépense prioritaire au score).
+  return true;
+}
+
+function complementaryBoost(
+  step: CareJourneyStep,
+  presence: CareJourneyPresence,
+): { score: number; reason?: string } {
+  if (step === 'depense') {
+    if (presence.cpam) {
+      return { score: 2, reason: 'étape complémentaire · CPAM' };
+    }
+    if (presence.mutuelle) {
+      return { score: 2, reason: 'étape complémentaire · mutuelle' };
+    }
+    if (presence.virement) {
+      return { score: 2, reason: 'étape complémentaire · virement' };
+    }
+    return { score: 0 };
+  }
+
+  if (presence.depense) {
+    return { score: 3, reason: 'dépense de référence' };
+  }
+
+  const missingOthers: CareJourneyStep[] = (
+    ['cpam', 'mutuelle', 'virement'] as const
+  ).filter((item) => item !== step && !presence[item]);
+  if (missingOthers.length < 2) {
+    return { score: 1, reason: 'étape manquante du parcours' };
+  }
+  return { score: 0 };
+}
 
 function refGroupForLine(
   line: ExtractedLine,
@@ -42,19 +222,30 @@ function refGroupForLine(
  * Suggestions détaillées : score flou groupe réf (date + montant ≈ PH/HD
  * ou honoraires) prioritaire, puis filet montant/date/intitulé resserré
  * (surtout pour paiement_soin → soins à 0 € / spécialités distinctes).
+ * Filtre : uniquement des étapes complémentaires du parcours.
  */
 export function suggestCareMatchesDetailed(
   line: ExtractedLine,
   cares: CareExpense[],
   cpamReimbursements: CpamReimbursement[] = [],
   allLines: ExtractedLine[] = [],
+  mutualReimbursements: MutualReimbursement[] = [],
+  bankTransfers: BankTransfer[] = [],
 ): CareMatchSuggestion[] {
   const scoped = line.beneficiaryId
     ? cares.filter((care) => care.beneficiaryId === line.beneficiaryId)
     : cares;
 
+  const context: CareMatchContext = {
+    cpamReimbursements,
+    mutualReimbursements,
+    bankTransfers,
+    allLines,
+  };
+
   const refGroup = refGroupForLine(line, allLines);
   const isPayment = line.proofType === 'paiement_soin';
+  const step = proofTypeToJourneyStep(line.proofType);
 
   const scored = scoped.map((care) => {
     const cpamForCare = cpamReimbursements.find(
@@ -132,17 +323,30 @@ export function suggestCareMatchesDetailed(
       }
     }
 
+    const presence = careJourneyPresence(care, context);
+    const boost = complementaryBoost(step, presence);
+    if (boost.score > 0) {
+      score += boost.score;
+      if (boost.reason) {
+        reasons.push(boost.reason);
+      }
+    }
+
     return {
       care,
       score,
       reasons: [...new Set(reasons)],
       detail,
       proximity,
+      complementary: isComplementaryCareSuggestion(line, care, context),
     };
   });
 
   return scored
     .filter((item) => {
+      if (!item.complementary) {
+        return false;
+      }
       if (item.score <= 0) {
         return false;
       }
@@ -159,7 +363,8 @@ export function suggestCareMatchesDetailed(
               r === 'même date' ||
               r === 'même montant ligne' ||
               r.includes('réf') ||
-              r.includes('notes'),
+              r.includes('notes') ||
+              r.includes('étape complémentaire'),
           );
         if (!strong || item.score < 2) {
           return false;
@@ -179,17 +384,22 @@ export function suggestCareMatchesDetailed(
 /**
  * Suggestions de rattachement : réf CPAM (liquidation) en priorité,
  * puis montant / date / intitulé. Le choix final reste manuel.
+ * Uniquement des étapes complémentaires du parcours.
  */
 export function suggestCareMatches(
   line: ExtractedLine,
   cares: CareExpense[],
   cpamReimbursements: CpamReimbursement[] = [],
   allLines: ExtractedLine[] = [],
+  mutualReimbursements: MutualReimbursement[] = [],
+  bankTransfers: BankTransfer[] = [],
 ): CareExpense[] {
   return suggestCareMatchesDetailed(
     line,
     cares,
     cpamReimbursements,
     allLines,
+    mutualReimbursements,
+    bankTransfers,
   ).map((item) => item.care);
 }

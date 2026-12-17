@@ -1,8 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { suggestCareMatchesDetailed } from './matchCare';
+import {
+  careJourneyPresence,
+  isComplementaryCareSuggestion,
+  suggestCareMatchesDetailed,
+} from './matchCare';
 import type { ExtractedLine } from '@/types/preuve';
-import type { CareExpense } from '@/types/remboursement';
+import type {
+  CareExpense,
+  CpamReimbursement,
+  MutualReimbursement,
+} from '@/types/remboursement';
 
 function line(
   partial: Partial<ExtractedLine> & Pick<ExtractedLine, 'id'>,
@@ -73,7 +81,7 @@ describe('suggestCareMatchesDetailed', () => {
     assert.equal(suggestions.length, 0);
   });
 
-  it('priorise une réf CPAM déjà dans les notes', () => {
+  it('priorise une réf CPAM déjà dans les notes (soin CPAM complémentaire)', () => {
     const payment = line({
       id: 'p1',
       date: '2026-04-27',
@@ -86,17 +94,198 @@ describe('suggestCareMatchesDetailed', () => {
       care({
         id: 'c1',
         label: 'Pharmacie',
-        amountPaidCents: 1670,
+        amountPaidCents: 0,
+        status: 'cpam_annonce',
         notes: 'Réf 0010-2536410005252',
       }),
       care({
         id: 'c2',
         label: 'Pharmacie autre',
         careDate: '2026-04-27',
+        amountPaidCents: 0,
+        status: 'cpam_annonce',
+      }),
+      care({
+        id: 'c3',
+        label: 'Pharmacie payée',
+        careDate: '2026-04-27',
         amountPaidCents: 1670,
+        status: 'paye',
       }),
     ];
     const suggestions = suggestCareMatchesDetailed(payment, cares);
     assert.equal(suggestions[0]?.care.id, 'c1');
+    assert.ok(!suggestions.some((item) => item.care.id === 'c3'));
+  });
+
+  it('depuis une dépense : propose CPAM / mutuelle, jamais d’autres dépenses', () => {
+    const payment = line({
+      id: 'p1',
+      date: '2026-04-27',
+      amountCents: 3000,
+      label: 'Consultation généraliste',
+    });
+    const cares = [
+      care({
+        id: 'expense-twin',
+        label: 'Consultation généraliste',
+        amountPaidCents: 3000,
+        status: 'paye',
+      }),
+      care({
+        id: 'cpam-care',
+        label: 'Consultation généraliste',
+        amountPaidCents: 0,
+        status: 'cpam_annonce',
+      }),
+      care({
+        id: 'mutual-care',
+        label: 'Consultation généraliste',
+        amountPaidCents: 0,
+        status: 'mutuelle_annonce',
+      }),
+    ];
+    const cpam: CpamReimbursement[] = [
+      {
+        id: 'cpam-1',
+        careExpenseId: 'cpam-care',
+        amountCents: 1670,
+        status: 'attendu',
+      },
+    ];
+    const mutual: MutualReimbursement[] = [
+      {
+        id: 'mut-1',
+        careExpenseId: 'mutual-care',
+        insurerName: 'Mutuelle',
+        amountCents: 800,
+        status: 'attendu',
+      },
+    ];
+    const suggestions = suggestCareMatchesDetailed(
+      payment,
+      cares,
+      cpam,
+      [],
+      mutual,
+    );
+    const ids = suggestions.map((item) => item.care.id);
+    assert.ok(ids.includes('cpam-care'));
+    assert.ok(ids.includes('mutual-care'));
+    assert.ok(!ids.includes('expense-twin'));
+  });
+
+  it('depuis CPAM : privilégie la dépense de référence', () => {
+    const cpamLine = line({
+      id: 'cpam-line',
+      proofType: 'releve_cpam',
+      date: '2026-04-27',
+      amountCents: 1670,
+      label: 'Consultation généraliste',
+      reference: '0010-111',
+    });
+    const cares = [
+      care({
+        id: 'with-expense',
+        label: 'Consultation généraliste',
+        amountPaidCents: 3000,
+        status: 'paye',
+      }),
+      care({
+        id: 'cpam-only',
+        label: 'Consultation généraliste',
+        amountPaidCents: 0,
+        status: 'cpam_annonce',
+      }),
+      care({
+        id: 'other-expense',
+        label: 'Consultation ORL',
+        careDate: '2026-03-01',
+        amountPaidCents: 4000,
+        status: 'paye',
+      }),
+    ];
+    const suggestions = suggestCareMatchesDetailed(cpamLine, cares);
+    assert.ok(suggestions.length >= 1);
+    assert.equal(suggestions[0].care.id, 'with-expense');
+    assert.ok(
+      suggestions[0].reasons.some((r) => r.includes('dépense de référence')),
+    );
+    assert.ok(!suggestions.some((item) => item.care.id === 'cpam-only'));
+  });
+
+  it('depuis mutuelle : exclut un soin qui a déjà la mutuelle', () => {
+    const mutualLine = line({
+      id: 'mut-line',
+      proofType: 'releve_mutuelle',
+      date: '2026-04-28',
+      amountCents: 800,
+      label: 'Consultation généraliste',
+    });
+    const cares = [
+      care({
+        id: 'already-mutual',
+        label: 'Consultation généraliste',
+        amountPaidCents: 3000,
+        status: 'mutuelle_annonce',
+      }),
+      care({
+        id: 'needs-mutual',
+        label: 'Consultation généraliste',
+        amountPaidCents: 3000,
+        status: 'cpam_annonce',
+      }),
+    ];
+    const mutual: MutualReimbursement[] = [
+      {
+        id: 'mut-1',
+        careExpenseId: 'already-mutual',
+        insurerName: 'Mutuelle',
+        amountCents: 800,
+        status: 'attendu',
+      },
+    ];
+    const suggestions = suggestCareMatchesDetailed(
+      mutualLine,
+      cares,
+      [],
+      [],
+      mutual,
+    );
+    assert.deepEqual(
+      suggestions.map((item) => item.care.id),
+      ['needs-mutual'],
+    );
+  });
+});
+
+describe('careJourneyPresence / isComplementaryCareSuggestion', () => {
+  it('détecte dépense vs CPAM', () => {
+    const expense = care({
+      id: 'e1',
+      amountPaidCents: 3000,
+      status: 'paye',
+    });
+    const cpamCare = care({
+      id: 'c1',
+      amountPaidCents: 0,
+      status: 'cpam_annonce',
+    });
+    assert.equal(careJourneyPresence(expense).depense, true);
+    assert.equal(careJourneyPresence(cpamCare).cpam, true);
+    assert.equal(
+      isComplementaryCareSuggestion(
+        line({ id: 'p', proofType: 'paiement_soin' }),
+        expense,
+      ),
+      false,
+    );
+    assert.equal(
+      isComplementaryCareSuggestion(
+        line({ id: 'p', proofType: 'paiement_soin' }),
+        cpamCare,
+      ),
+      true,
+    );
   });
 });

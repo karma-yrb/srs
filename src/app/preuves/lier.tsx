@@ -68,6 +68,7 @@ export default function LierPreuveScreen() {
     activeCareExpenses,
     cpamReimbursements,
     mutualReimbursements,
+    bankTransfers,
     tagVocabulary,
     linkLineToCare,
     linkLinesToCare,
@@ -156,9 +157,18 @@ export default function LierPreuveScreen() {
             activeCareExpenses,
             cpamReimbursements,
             lines,
+            mutualReimbursements,
+            bankTransfers,
           )
         : [],
-    [activeCareExpenses, cpamReimbursements, line, lines],
+    [
+      activeCareExpenses,
+      bankTransfers,
+      cpamReimbursements,
+      line,
+      lines,
+      mutualReimbursements,
+    ],
   );
 
   const siblings = useMemo(
@@ -334,11 +344,11 @@ export default function LierPreuveScreen() {
         création uniquement (pas au rattachement d’un soin existant).
       </Text>
 
-      <Text style={styles.section}>Suggestions</Text>
+      <Text style={styles.section}>Suggestions complémentaires</Text>
       {suggestions.length === 0 ? (
         <Text style={styles.empty}>
-          Aucune suggestion automatique (date / montant / type). Choisissez un
-          soin ci-dessous.
+          Aucune suggestion d’étape complémentaire (dépense ↔ CPAM / mutuelle /
+          virement). Choisissez un soin ci-dessous ou créez-en un.
         </Text>
       ) : (
         suggestions.map((item) => (
