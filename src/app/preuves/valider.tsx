@@ -1,7 +1,9 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { ActionWithHelp } from '@/components/ActionWithHelp';
 import { FieldEditor } from '@/components/FieldEditor';
+import { InfoModal } from '@/components/InfoModal';
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
@@ -99,6 +101,10 @@ export default function ValiderOcrScreen() {
   const [label, setLabel] = useState(line?.label ?? '');
   const [reference, setReference] = useState(line?.reference ?? '');
   const [formLineId, setFormLineId] = useState(lineId);
+  const [actionHelp, setActionHelp] = useState<{
+    title: string;
+    message: string;
+  } | null>(null);
 
   // Remise à zéro des champs à chaque ligne du lot (même écran, lineId qui change).
   if (lineId !== formLineId) {
@@ -382,37 +388,92 @@ export default function ValiderOcrScreen() {
         />
       ) : null}
 
-      <PrimaryButton
-        label={
-          hasDuplicate
-            ? 'Conserver et rattacher à un soin'
-            : 'Valider et rattacher à un soin'
+      <ActionWithHelp
+        hint="Enregistre puis ouvre le rattachement à un soin."
+        infoAccessibilityLabel="Aide : valider et rattacher"
+        onInfoPress={() =>
+          setActionHelp({
+            title: hasDuplicate
+              ? 'Conserver et rattacher à un soin'
+              : 'Valider et rattacher à un soin',
+            message: hasDuplicate
+              ? 'Confirme le doublon, enregistre date / montant / intitulé (texte source effacé), puis ouvre l’écran pour lier cette ligne à un soin existant ou en créer un.'
+              : 'Enregistre date, montant et intitulé (le texte source est effacé), puis ouvre l’écran pour rattacher cette ligne à un soin existant ou en créer un.',
+          })
         }
-        onPress={() => saveAndContinue(true)}
-      />
-      <PrimaryButton
-        label={
-          hasDuplicate
-            ? 'Conserver sans rattacher'
-            : 'Valider sans rattacher'
+      >
+        <PrimaryButton
+          label={
+            hasDuplicate
+              ? 'Conserver et rattacher à un soin'
+              : 'Valider et rattacher à un soin'
+          }
+          onPress={() => saveAndContinue(true)}
+        />
+      </ActionWithHelp>
+
+      <ActionWithHelp
+        hint="Enregistre et place la ligne dans « à classer »."
+        infoAccessibilityLabel="Aide : valider sans rattacher"
+        onInfoPress={() =>
+          setActionHelp({
+            title: hasDuplicate
+              ? 'Conserver sans rattacher'
+              : 'Valider sans rattacher',
+            message: hasDuplicate
+              ? hasMoreInBatch
+                ? 'Confirme le doublon, place la ligne « à classer », puis enchaîne la ligne suivante du lot. Vous pourrez la rattacher plus tard depuis Preuves.'
+                : 'Confirme le doublon et place la ligne dans la file « à classer » pour la rattacher plus tard depuis Preuves.'
+              : hasMoreInBatch
+                ? 'Enregistre date, montant et intitulé (texte source effacé), place la ligne « à classer », puis enchaîne automatiquement la ligne suivante du même lot.'
+                : 'Enregistre date, montant et intitulé (texte source effacé) et place la ligne dans « à classer ». Vous pourrez la rattacher plus tard depuis Preuves.',
+          })
         }
-        variant="secondary"
-        onPress={() => saveAndContinue(false)}
+      >
+        <PrimaryButton
+          label={
+            hasDuplicate
+              ? 'Conserver sans rattacher'
+              : 'Valider sans rattacher'
+          }
+          variant="secondary"
+          onPress={() => saveAndContinue(false)}
+        />
+      </ActionWithHelp>
+
+      <ActionWithHelp
+        hint="Retire seulement cette ligne, sans l’enregistrer."
+        infoAccessibilityLabel="Aide : ignorer cette ligne"
+        onInfoPress={() =>
+          setActionHelp({
+            title: 'Ignorer cette ligne',
+            message: hasMoreInBatch
+              ? 'Retire cette ligne du lot sans créer de preuve ni de soin, puis enchaîne la ligne suivante. Le reste du lot continue.'
+              : 'Retire cette ligne du flux sans créer de preuve ni de soin. Retour à Preuves ensuite. Pour abandonner tout le fichier, utilisez « Annuler l’import ».',
+          })
+        }
+      >
+        <PrimaryButton
+          label="Ignorer cette ligne"
+          variant="danger"
+          onPress={askDiscardLine}
+        />
+      </ActionWithHelp>
+
+      <ActionWithHelp hint="Abandonne tout le lot du fichier importé.">
+        <PrimaryButton
+          label="Annuler l’import"
+          variant="danger"
+          onPress={askCancelImport}
+        />
+      </ActionWithHelp>
+
+      <InfoModal
+        visible={actionHelp != null}
+        title={actionHelp?.title ?? ''}
+        message={actionHelp?.message ?? ''}
+        onDismiss={() => setActionHelp(null)}
       />
-      <PrimaryButton
-        label="Ignorer cette ligne"
-        variant="danger"
-        onPress={askDiscardLine}
-      />
-      <PrimaryButton
-        label="Annuler l’import"
-        variant="danger"
-        onPress={askCancelImport}
-      />
-      <Text style={styles.actionsHelp}>
-        Rattacher ouvre le lien soin · Sans rattacher classe la ligne · Ignorer
-        retire une ligne · Annuler l’import abandonne tout le lot.
-      </Text>
     </Screen>
   );
 }
@@ -456,11 +517,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: colors.text,
-  },
-  actionsHelp: {
-    marginTop: -2,
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.textMuted,
   },
 });
