@@ -9,6 +9,17 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.29.0] — 2026-12-18
+
+Thème 2 Pastel vivant appliqué à toute l’app web.
+
+### UI
+
+- thème Pastel vivant : fond multi-pastel, surfaces claires, icônes vivantes
+- couleurs par étape : 1 Dépenses, 2 Annoncés (CPAM / Mutuelle), 3 Virements
+- filtres et pastilles catégories / tags colorés et lisibles
+- Modifier orange ; vert réservé à la validation
+
 ## [0.28.1] — 2026-12-17
 
 libellé « Importer le fichier Excel » sur l’import mutuelle.
@@ -588,3 +599,4 @@ déploiement GitHub Pages.
 [0.27.2]: https://github.com/karma-yrb/srs/releases/tag/v0.27.2
 [0.28.0]: https://github.com/karma-yrb/srs/releases/tag/v0.28.0
 [0.28.1]: https://github.com/karma-yrb/srs/releases/tag/v0.28.1
+[0.29.0]: https://github.com/karma-yrb/srs/releases/tag/v0.29.0

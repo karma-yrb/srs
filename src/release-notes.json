@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.29.0",
+    "date": "2026-12-18",
+    "summary": "Thème 2 Pastel vivant appliqué à toute l’app web.",
+    "sections": [
+      {
+        "heading": "UI",
+        "items": [
+          "thème Pastel vivant : fond multi-pastel, surfaces claires, icônes vivantes",
+          "couleurs par étape : 1 Dépenses, 2 Annoncés (CPAM / Mutuelle), 3 Virements",
+          "filtres et pastilles catégories / tags colorés et lisibles",
+          "Modifier orange ; vert réservé à la validation"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.28.1",
     "date": "2026-12-17",
     "summary": "libellé « Importer le fichier Excel » sur l’import mutuelle.",
