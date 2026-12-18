@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionWithHelp } from '@/components/ActionWithHelp';
+import { BankTransferSuggestionList } from '@/components/preuves/BankTransferSuggestionList';
 import { ChoiceChips } from '@/components/ChoiceChips';
 import { FieldEditor } from '@/components/FieldEditor';
 import { InfoModal } from '@/components/InfoModal';
@@ -16,6 +17,10 @@ import {
 } from '@/domain/careExpenseCategory';
 import { suggestTagLabelsFromLine } from '@/domain/careTags';
 import { formatReferenceMeta } from '@/domain/cpamMatching';
+import {
+  suggestBankTransferMatches,
+  type BankTransferSuggestion,
+} from '@/domain/matchBankTransfer';
 import {
   describeDuplicateMatch,
   findDuplicateLines,
@@ -81,6 +86,12 @@ export default function ValiderOcrScreen() {
     deleteLine,
     cancelImportBatch,
     ensureTag,
+    careExpenses,
+    cpamReimbursements,
+    mutualReimbursements,
+    bankTransfers,
+    linkLineToCare,
+    linkBankTransferToCpamReimbursements,
   } = useProofStore();
   const confirm = useConfirm();
   const line = useMemo(
@@ -189,6 +200,36 @@ export default function ValiderOcrScreen() {
     );
   }, [activeBeneficiaryId, amountCents, date, label, line, lines, reference]);
 
+  const isVirement = line?.proofType === 'virement_banque';
+  const bankSuggestions = useMemo(() => {
+    if (!line || line.proofType !== 'virement_banque') {
+      return [];
+    }
+    return suggestBankTransferMatches({
+      line: {
+        ...line,
+        date: toStorageDate(date) || line.date,
+        amountCents: amountCents ?? line.amountCents,
+        label: label || line.label,
+      },
+      cares: careExpenses,
+      cpamReimbursements,
+      mutualReimbursements,
+      bankTransfers,
+      allLines: lines,
+    });
+  }, [
+    amountCents,
+    bankTransfers,
+    careExpenses,
+    cpamReimbursements,
+    date,
+    label,
+    line,
+    lines,
+    mutualReimbursements,
+  ]);
+
   const hasDuplicate = duplicates.length > 0;
   const duplicateSummary = duplicates
     .slice(0, 3)
@@ -210,6 +251,7 @@ export default function ValiderOcrScreen() {
   const createsCareOnValidate = shouldCreateCareOnValidate(
     currentLine.proofType,
   );
+  const isCurrentVirement = currentLine.proofType === 'virement_banque';
   const hasMoreInBatch =
     nextPendingValidationInBatch(lines, currentLine.batchId, currentLine.id) !=
     null;
@@ -308,6 +350,52 @@ export default function ValiderOcrScreen() {
     });
   }
 
+  function applyBankSuggestion(suggestion: BankTransferSuggestion) {
+    const patch = {
+      date: toStorageDate(date) || undefined,
+      amountCents,
+      label:
+        suggestion.suggestedLabel ||
+        label ||
+        undefined,
+      reference: undefined,
+    };
+    confirmLineValidation(currentLine.id, patch);
+
+    const reimbursementIds =
+      suggestion.reimbursementIds.length > 0
+        ? suggestion.reimbursementIds
+        : cpamReimbursements
+            .filter((item) => suggestion.careIds.includes(item.careExpenseId))
+            .map((item) => item.id);
+
+    if (reimbursementIds.length > 1) {
+      linkBankTransferToCpamReimbursements(currentLine.id, reimbursementIds);
+      continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+      return;
+    }
+    if (suggestion.careIds.length >= 1) {
+      linkLineToCare(currentLine.id, suggestion.careIds[0]);
+      continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+      return;
+    }
+    continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+  }
+
+  function askConfirmBankSuggestion(suggestion: BankTransferSuggestion) {
+    void confirm({
+      title: 'Confirmer cette suggestion ?',
+      message: `${suggestion.title}\n${suggestion.detail}\n\nLe rattachement n’est appliqué qu’après votre validation. Un virement peut regrouper plusieurs actes.`,
+      tone: 'primary',
+      confirmLabel: 'Confirmer',
+      cancelLabel: 'Annuler',
+    }).then((ok) => {
+      if (ok) {
+        applyBankSuggestion(suggestion);
+      }
+    });
+  }
+
   function askIgnoreDuplicate() {
     void confirm({
       title: 'Ignorer ce doublon ?',
@@ -390,7 +478,9 @@ export default function ValiderOcrScreen() {
       subtitle={
         createsCareOnValidate
           ? 'Corrigez les infos et la catégorie, puis Valider pour créer le soin.'
-          : 'Corrigez date, montant et intitulé, puis validez.'
+          : isVirement
+            ? 'Virement CPAM reçu : vérifiez date, montant et intitulé, puis confirmez une suggestion.'
+            : 'Corrigez date, montant et intitulé, puis validez.'
       }
     >
       {partialImportMessage ? (
@@ -457,30 +547,39 @@ export default function ValiderOcrScreen() {
         placeholder="Saisir le montant"
       />
       <FieldEditor label="Intitulé" value={label} onChangeText={setLabel} />
-      <ChoiceChips
-        label="Catégorie du soin"
-        value={category}
-        onChange={setCategory}
-        options={CARE_EXPENSE_CATEGORY_OPTIONS}
-      />
-      <TagPicker
-        vocabulary={tagVocabulary}
-        selectedIds={tagIds}
-        onChange={setTagIds}
-        onEnsureTag={ensureTag}
-        softSuggestions={softTagSuggestions}
-      />
-      <FieldEditor
-        label="Réf liquidation CPAM (rapprochement)"
-        value={reference}
-        onChangeText={setReference}
-        placeholder="Saisir la réf CPAM"
-      />
-      {currentLine.natureCode ? (
-        <Text style={styles.natureHint}>
-          Code nature : {currentLine.natureCode}
-        </Text>
-      ) : null}
+      {isCurrentVirement ? (
+        <BankTransferSuggestionList
+          suggestions={bankSuggestions}
+          onConfirm={askConfirmBankSuggestion}
+        />
+      ) : (
+        <>
+          <ChoiceChips
+            label="Catégorie du soin"
+            value={category}
+            onChange={setCategory}
+            options={CARE_EXPENSE_CATEGORY_OPTIONS}
+          />
+          <TagPicker
+            vocabulary={tagVocabulary}
+            selectedIds={tagIds}
+            onChange={setTagIds}
+            onEnsureTag={ensureTag}
+            softSuggestions={softTagSuggestions}
+          />
+          <FieldEditor
+            label="Réf liquidation CPAM (rapprochement)"
+            value={reference}
+            onChangeText={setReference}
+            placeholder="Saisir la réf CPAM"
+          />
+          {currentLine.natureCode ? (
+            <Text style={styles.natureHint}>
+              Code nature : {currentLine.natureCode}
+            </Text>
+          ) : null}
+        </>
+      )}
 
       {currentLine.rawText ? (
         <View style={styles.rawBox}>

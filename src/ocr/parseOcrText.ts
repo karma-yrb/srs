@@ -214,12 +214,12 @@ export function fallbackDemoText(proofType: ProofType): string[] {
       ];
     case 'virement_banque':
       return [
-        'Virement reçu',
-        'CPAM PARIS',
-        'Camille Dupont',
-        '05/12/2026',
-        '16,70 EUR',
-        'Libellé SEPA CPAM',
+        '05/11  VIREMENT DE CPAM 77                                                    9,00',
+        '       263080008402 263080008402 REFERENCE : 0189309600000400',
+        '17/11  VIREMENT DE CPAM 77                                                   27,00',
+        '       263200003406 263200003406 REFERENCE : 0189321600000400',
+        '18/11  VIREMENT INSTANTANE A                                                 61,00',
+        '       ASSURE ALPHA Remboursements CPAM',
       ];
   }
 }

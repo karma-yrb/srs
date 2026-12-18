@@ -32,10 +32,13 @@ import {
 } from '@/domain/linkBatchNavigation';
 import { firstSearchParam } from '@/domain/createCareMeta';
 import { suggestCareMatchesDetailed } from '@/domain/matchCare';
+import { suggestBankTransferMatches } from '@/domain/matchBankTransfer';
+import { BankTransferSuggestionList } from '@/components/preuves/BankTransferSuggestionList';
 import {
   batchValidationProgress,
   nextPendingValidationInBatch,
 } from '@/domain/validationQueue';
+import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS } from '@/types/preuve';
@@ -75,7 +78,9 @@ export default function LierPreuveScreen() {
     createCareFromLine,
     updateCareExpense,
     ensureTag,
+    linkBankTransferToCpamReimbursements,
   } = useProofStore();
+  const confirm = useConfirm();
 
   const line = useMemo(
     () => lines.find((item) => item.id === lineId),
@@ -168,6 +173,28 @@ export default function LierPreuveScreen() {
       }
     }
   }
+
+  const bankSuggestions = useMemo(
+    () =>
+      line?.proofType === 'virement_banque'
+        ? suggestBankTransferMatches({
+            line,
+            cares: activeCareExpenses,
+            cpamReimbursements,
+            mutualReimbursements,
+            bankTransfers,
+            allLines: lines,
+          })
+        : [],
+    [
+      activeCareExpenses,
+      bankTransfers,
+      cpamReimbursements,
+      line,
+      lines,
+      mutualReimbursements,
+    ],
+  );
 
   const suggestions = useMemo(
     () =>
@@ -375,6 +402,35 @@ export default function LierPreuveScreen() {
         Catégorie « {careExpenseCategoryLabel(category)} » appliquée à la
         création uniquement (pas au rattachement d’un soin existant).
       </Text>
+
+      {line.proofType === 'virement_banque' ? (
+        <BankTransferSuggestionList
+          suggestions={bankSuggestions}
+          onConfirm={(suggestion) => {
+            void confirm({
+              title: 'Confirmer cette suggestion ?',
+              message: `${suggestion.title}\n${suggestion.detail}\n\nLe rattachement n’est appliqué qu’après votre validation.`,
+              tone: 'primary',
+              confirmLabel: 'Confirmer',
+            }).then((ok) => {
+              if (!ok) {
+                return;
+              }
+              if (suggestion.reimbursementIds.length > 1) {
+                linkBankTransferToCpamReimbursements(
+                  line.id,
+                  suggestion.reimbursementIds,
+                );
+                finishAfterIds([line.id]);
+                return;
+              }
+              if (suggestion.careIds[0]) {
+                linkOne(suggestion.careIds[0]);
+              }
+            });
+          }}
+        />
+      ) : null}
 
       <Text style={styles.section}>Suggestions complémentaires</Text>
       {suggestions.length === 0 ? (

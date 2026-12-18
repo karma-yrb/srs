@@ -1,0 +1,204 @@
+/**
+ * Parseur d’extraits bancaires type Banque Postale (date JJ/MM, libellé, crédit).
+ * Ne conserve que les virements CPAM reçus : date, montant, intitulé.
+ * Ignore cotisations, virements perso, remises de chèques, références et noms.
+ */
+
+import { centsToPlainEuro } from '@/utils/money';
+import { normalizeSearchText } from '@/utils/text';
+
+export type BanqueCpamCredit = {
+  date: string;
+  amountCents: number;
+  label: string;
+  confidence: number;
+};
+
+export type ParseBanqueReleveOptions = {
+  /** Année si le relevé n’affiche que JJ/MM. */
+  defaultYear?: number;
+};
+
+const DATE_LINE_RE =
+  /^(\d{2})[./](\d{2})(?:[./](\d{2}|\d{4}))?\s+(.+?)\s+(\d{1,3}(?:[\s\u00a0\u202f]\d{3})*[.,]\d{2})\s*$/;
+
+const YEAR_IN_TEXT_RE = /\b(20\d{2})\b/;
+const FULL_DATE_RE = /\b\d{2}[./-]\d{2}[./-](20\d{2})\b/;
+
+const BANK_HINT_RE =
+  /virement\s+de\s+cpam|virement\s+instantane|la\s+banque\s+postale|releve\s+de\s+compte|extrait\s+de\s+compte/i;
+
+export function looksLikeBanqueReleve(text: string): boolean {
+  const hay = normalizeSearchText(text);
+  if (!hay) {
+    return false;
+  }
+  if (BANK_HINT_RE.test(hay)) {
+    return true;
+  }
+  // Plusieurs lignes JJ/MM + montant crédit, typique d’un extrait.
+  const dated = text
+    .split(/\n+/)
+    .filter((line) => DATE_LINE_RE.test(line.trim())).length;
+  return dated >= 2;
+}
+
+export function isCpamBankCreditLabel(label: string): boolean {
+  const hay = normalizeSearchText(label);
+  if (!hay) {
+    return false;
+  }
+  if (/\bvirement de cpam\b/.test(hay)) {
+    return true;
+  }
+  return (
+    /\bvirement instantane\b/.test(hay) && /\bremboursements? cpam\b/.test(hay)
+  );
+}
+
+function detectYear(text: string, fallbackYear: number): number {
+  const full = text.match(FULL_DATE_RE);
+  if (full?.[1]) {
+    return Number(full[1]);
+  }
+  const year = text.match(YEAR_IN_TEXT_RE);
+  if (year?.[1]) {
+    return Number(year[1]);
+  }
+  return fallbackYear;
+}
+
+function toIsoDate(
+  day: string,
+  month: string,
+  yearRaw: string | undefined,
+  fallbackYear: number,
+): string | undefined {
+  const d = Number(day);
+  const m = Number(month);
+  let y = fallbackYear;
+  if (yearRaw) {
+    y = yearRaw.length === 2 ? 2000 + Number(yearRaw) : Number(yearRaw);
+  }
+  if (m < 1 || m > 12 || d < 1 || d > 31 || y < 2000) {
+    return undefined;
+  }
+  return `${y}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+}
+
+function parseCreditCents(raw: string): number | undefined {
+  const cleaned = raw.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
+  const value = Number(cleaned);
+  if (!Number.isFinite(value) || value <= 0) {
+    return undefined;
+  }
+  return Math.round(value * 100);
+}
+
+function sanitizeCpamLabel(combined: string): string {
+  const hay = normalizeSearchText(combined);
+  if (/\bvirement instantane\b/.test(hay)) {
+    return 'Virement instantané · Remboursements CPAM';
+  }
+  const dept = combined.match(/virement\s+de\s+cpam\s+(\d{2,3})/i);
+  if (dept?.[1]) {
+    return `Virement CPAM ${dept[1]}`;
+  }
+  return 'Virement CPAM';
+}
+
+type RawOp = {
+  day: string;
+  month: string;
+  yearRaw?: string;
+  head: string;
+  amountRaw: string;
+  extra: string[];
+};
+
+function collectOperations(text: string): RawOp[] {
+  const lines = text.replace(/\r\n/g, '\n').replace(/\f/g, '\n').split('\n');
+  const ops: RawOp[] = [];
+  let current: RawOp | null = null;
+
+  for (const raw of lines) {
+    const line = raw.replace(/[\u00a0\u202f]/g, ' ').trim();
+    if (!line) {
+      continue;
+    }
+    const match = line.match(DATE_LINE_RE);
+    if (match) {
+      if (current) {
+        ops.push(current);
+      }
+      current = {
+        day: match[1],
+        month: match[2],
+        yearRaw: match[3],
+        head: match[4].trim(),
+        amountRaw: match[5],
+        extra: [],
+      };
+      continue;
+    }
+    if (current) {
+      current.extra.push(line);
+    }
+  }
+  if (current) {
+    ops.push(current);
+  }
+  return ops;
+}
+
+/**
+ * Extrait les crédits CPAM d’un texte d’extrait (OCR, PDF ou Excel aplati).
+ * N lignes possibles (3, 4, 5…).
+ */
+export function parseBanqueReleveText(
+  text: string,
+  options: ParseBanqueReleveOptions = {},
+): BanqueCpamCredit[] {
+  const fallbackYear = options.defaultYear ?? new Date().getFullYear();
+  const year = detectYear(text, fallbackYear);
+  const ops = collectOperations(text);
+  const rows: BanqueCpamCredit[] = [];
+
+  for (const op of ops) {
+    const combined = [op.head, ...op.extra].join(' ');
+    if (!isCpamBankCreditLabel(combined) && !isCpamBankCreditLabel(op.head)) {
+      continue;
+    }
+    const date = toIsoDate(op.day, op.month, op.yearRaw, year);
+    const amountCents = parseCreditCents(op.amountRaw);
+    if (!date || amountCents == null) {
+      continue;
+    }
+    rows.push({
+      date,
+      amountCents,
+      label: sanitizeCpamLabel(combined),
+      confidence: 0.86,
+    });
+  }
+
+  return rows;
+}
+
+export function banqueCreditRawSummary(row: BanqueCpamCredit): string {
+  return [row.date, row.label, centsToPlainEuro(row.amountCents)]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/** Texte de démo web / OCR indisponible : extrait A anonymisé. */
+export function fallbackBanqueDemoText(): string[] {
+  return [
+    '05/11  VIREMENT DE CPAM 77                                                    9,00',
+    '       263080008402 263080008402 REFERENCE : 0189309600000400',
+    '17/11  VIREMENT DE CPAM 77                                                   27,00',
+    '       263200003406 263200003406 REFERENCE : 0189321600000400',
+    '18/11  VIREMENT INSTANTANE A                                                 61,00',
+    '       ASSURE ALPHA Remboursements CPAM',
+  ];
+}

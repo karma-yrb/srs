@@ -73,6 +73,16 @@ Pour `releve_cpam`, un parseur dédié (`src/ocr/parseCpamReleve.ts`) lit le tab
 - PII (nom, adresse, date de naissance) **ignorées** ;
 - filtre manuel **Pharmacie** = uniquement PH7 / HD7 / HDR / FRT ; **Consultation** = les autres actes.
 
+### Extrait bancaire (virements CPAM)
+
+Pour `virement_banque`, un parseur dédié (`src/ocr/parseBanqueReleve.ts`) lit un extrait type Banque Postale (date JJ/MM, libellé, crédit) :
+
+- ne garde que les crédits **VIREMENT DE CPAM** ou **VIREMENT INSTANTANE** + **Remboursements CPAM** ;
+- ignore cotisations, virements perso, remises de chèques ;
+- stocke **date, montant, intitulé** seulement (pas de références bancaires ni de noms) ;
+- N lignes possibles (3, 4, 5…) ;
+- à la validation : suggestions (modal interne) — d’abord lignes / totaux du relevé CPAM déjà importé, sinon heuristique soin (ex. 23 € → ~16,10 €), sinon libellé probable. Pas d’auto-lien. Un virement peut regrouper plusieurs actes.
+
 ## Règle métier
 
 - Relevé ameli / mutuelle = **annoncé**

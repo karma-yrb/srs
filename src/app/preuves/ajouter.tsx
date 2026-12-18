@@ -220,6 +220,7 @@ export default function AjouterPreuveScreen() {
   const excelCount = files.filter((file) => file.kind === 'excel').length;
   const pdfCount = files.filter((file) => file.kind === 'pdf').length;
   const isMutuelle = proofType === 'releve_mutuelle';
+  const isVirement = proofType === 'virement_banque';
 
   const extractLabel = isMutuelle
     ? files.length === 0
@@ -298,11 +299,13 @@ export default function AjouterPreuveScreen() {
       subtitle={
         isMutuelle
           ? 'Remboursements annoncés · Mutuelle — téléchargez le modèle Excel, remplissez-le (Date, Montant, Intitulé, Référence), puis importez le fichier.'
-          : `Choisir Consultation ou Pharmacie, puis l’étape du parcours (${PROOF_TYPE_LABELS[proofType]}) et importer (image / Excel / PDF).`
+          : isVirement
+            ? '3 · Virements reçus — importez un extrait (images / PDF / Excel). Seuls les crédits CPAM sont extraits, puis une suggestion de rattachement est proposée.'
+            : `Choisir Consultation ou Pharmacie, puis l’étape du parcours (${PROOF_TYPE_LABELS[proofType]}) et importer (image / Excel / PDF).`
       }
     >
       <ActiveBeneficiaryPicker />
-      {!isMutuelle ? (
+      {!isMutuelle && !isVirement ? (
         <>
           <ExclusiveSwitch
             label="Consultation ou Pharmacie"
@@ -316,6 +319,12 @@ export default function AjouterPreuveScreen() {
             message={careHelp.message}
           />
         </>
+      ) : isVirement ? (
+        <NoticeBanner
+          tone="info"
+          title="Extrait bancaire · crédits CPAM"
+          message="Le parseur garde les crédits « VIREMENT DE CPAM » et « VIREMENT INSTANTANE » + « Remboursements CPAM ». Cotisations, virements perso et remises de chèques sont ignorés. Date, montant et intitulé seulement."
+        />
       ) : (
         <NoticeBanner
           tone="mutuelle"
@@ -410,7 +419,9 @@ export default function AjouterPreuveScreen() {
         <Text style={styles.hint}>
           {isMutuelle
             ? 'Aucun fichier pour l’instant. Téléchargez le modèle, remplissez Date · Montant · Intitulé · Référence, puis importez le .xlsx.'
-            : `Aucun fichier pour l'instant. Importez une ou plusieurs images (OCR), Excel ou PDF textuels — colonnes / texte date · montant · intitulé. Mode actuel : ${careCategoryLabel(careCategory)}.`}
+            : isVirement
+              ? 'Aucun fichier pour l’instant. Importez une ou plusieurs images, Excel ou PDF d’extrait bancaire — même bouton, envoi multiple.'
+              : `Aucun fichier pour l'instant. Importez une ou plusieurs images (OCR), Excel ou PDF textuels — colonnes / texte date · montant · intitulé. Mode actuel : ${careCategoryLabel(careCategory)}.`}
         </Text>
       )}
 

@@ -5,6 +5,12 @@ import {
 } from '@/domain/careCategory';
 import { isCpamTiersPayantLine } from '@/domain/cpamTiersPayant';
 import {
+  banqueCreditRawSummary,
+  isCpamBankCreditLabel,
+  looksLikeBanqueReleve,
+  parseBanqueReleveText,
+} from '@/ocr/parseBanqueReleve';
+import {
   extractAmountCents,
   extractDate,
   extractNatureCode,
@@ -218,6 +224,23 @@ export function parseExcelBuffer(
     return [];
   }
 
+  if (proofType === 'virement_banque') {
+    const flat = rows
+      .map((row) => (row ?? []).map(cellToString).filter(Boolean).join('  '))
+      .filter(Boolean)
+      .join('\n');
+    if (looksLikeBanqueReleve(flat)) {
+      return parseBanqueReleveText(flat).map((parsed) => ({
+        date: parsed.date,
+        amountCents: parsed.amountCents,
+        label: parsed.label,
+        confidence: parsed.confidence,
+        rawText: banqueCreditRawSummary(parsed),
+        ocrSource: 'excel' as const,
+      }));
+    }
+  }
+
   const headerCells = (rows[0] ?? []).map(cellToString);
   const normalizedHeaders = headerCells.map(normalizeHeader);
   const dateCol = findColumnIndex(normalizedHeaders, DATE_HEADERS);
@@ -317,10 +340,15 @@ export function parseExcelBuffer(
     });
   }
 
-  if (!careCategory) {
-    return results;
+  const scoped =
+    proofType === 'virement_banque'
+      ? results.filter((row) => isCpamBankCreditLabel(row.label ?? row.rawText))
+      : results;
+
+  if (!careCategory || proofType === 'virement_banque') {
+    return scoped;
   }
-  return filterRowsByCareCategory(results, careCategory);
+  return filterRowsByCareCategory(scoped, careCategory);
 }
 
 export async function fetchArrayBuffer(uri: string): Promise<ArrayBuffer> {

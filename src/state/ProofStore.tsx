@@ -43,6 +43,7 @@ import {
 import { resolveCareCategoryAndTags } from '@/domain/createCareMeta';
 import { reconcileCareExpense } from '@/domain/resteACharge';
 import {
+  applyGroupedBankTransfer,
   applyProofSideEffectsForLines,
   type ProofSideEffectState,
 } from '@/domain/proofSideEffects';
@@ -289,6 +290,14 @@ type ProofStoreValue = {
   linkLineToCare: (lineId: string, careExpenseId: string) => void;
   /** Rattache plusieurs lignes (ex. sœurs même réf) au même soin. */
   linkLinesToCare: (lineIds: string[], careExpenseId: string) => void;
+  /**
+   * Virement groupé : un seul virement lié à plusieurs remboursements CPAM
+   * encore libres (suggestion confirmée, pas d’auto-lien).
+   */
+  linkBankTransferToCpamReimbursements: (
+    lineId: string,
+    reimbursementIds: string[],
+  ) => void;
   unlinkLineFromCare: (lineId: string) => void;
   /**
    * Crée un soin depuis une ligne.
@@ -787,6 +796,45 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         linesRef.current = next;
         return next;
       });
+    },
+    [],
+  );
+
+  const linkBankTransferToCpamReimbursements = useCallback(
+    (lineId: string, reimbursementIds: string[]) => {
+      const currentLines = linesRef.current;
+      const target = currentLines.find((line) => line.id === lineId);
+      if (!target || target.proofType !== 'virement_banque') {
+        return;
+      }
+      const nextState = applyGroupedBankTransfer({
+        line: target,
+        reimbursementIds,
+        state: sideEffectStateRef.current,
+        createId,
+      });
+      if (nextState === sideEffectStateRef.current) {
+        return;
+      }
+      const firstCareId = nextState.cpamReimbursements.find((item) =>
+        reimbursementIds.includes(item.id),
+      )?.careExpenseId;
+      sideEffectStateRef.current = nextState;
+      setCareExpenses(nextState.careExpenses);
+      setCpamReimbursements(nextState.cpamReimbursements);
+      setMutualReimbursements(nextState.mutualReimbursements);
+      setBankTransfers(nextState.bankTransfers);
+      setLines((prev) =>
+        prev.map((line) =>
+          line.id === lineId
+            ? {
+                ...line,
+                careExpenseId: firstCareId ?? line.careExpenseId,
+                validationStatus: 'classee' as const,
+              }
+            : line,
+        ),
+      );
     },
     [],
   );
@@ -1305,6 +1353,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       confirmLineValidation,
       linkLineToCare,
       linkLinesToCare,
+      linkBankTransferToCpamReimbursements,
       unlinkLineFromCare,
       createCareFromLine,
       confirmValidationAndCreateCare,
@@ -1358,6 +1407,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       linesToClassify,
       linkLineToCare,
       linkLinesToCare,
+      linkBankTransferToCpamReimbursements,
       mutualReimbursements,
       pushSnapshotNow,
       registeredLines,

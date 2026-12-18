@@ -127,7 +127,11 @@ export function useImportProofBatch() {
 
       setBusy(true);
       setError(null);
-      const careLabel = careCategoryLabel(careCategory);
+      const isVirement = proofType === 'virement_banque';
+      const careLabel = isVirement
+        ? 'virement CPAM'
+        : careCategoryLabel(careCategory);
+      const importCategory = isVirement ? undefined : careCategory;
 
       try {
         const drafts: LineDraft[] = [];
@@ -153,7 +157,7 @@ export function useImportProofBatch() {
           const ocrResults = await runOcrOnImages(
             imageFiles.map((file) => file.uri),
             proofType,
-            careCategory,
+            importCategory,
             cpamOptions,
           );
           const kept = filterRowsForActiveBeneficiary(
@@ -210,7 +214,7 @@ export function useImportProofBatch() {
               continue;
             }
 
-            const rows = parseExcelBuffer(buffer, proofType, careCategory);
+            const rows = parseExcelBuffer(buffer, proofType, importCategory);
             if (rows.length === 0) {
               fileFailures.push({
                 fileName,
@@ -265,7 +269,7 @@ export function useImportProofBatch() {
               const rows = await parsePdfBuffer(
                 buffer,
                 proofType,
-                careCategory,
+                importCategory,
                 cpamOptions,
               );
               if (rows.length === 0) {
@@ -333,7 +337,9 @@ export function useImportProofBatch() {
           throw new Error(
             isMutuelle
               ? 'Aucune ligne exploitable dans le modèle mutuelle. Vérifiez Date, Montant et Intitulé, puis réessayez.'
-              : `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}. Changez de catégorie (Consultation / Pharmacie), de bénéficiaire actif, ou vérifiez le fichier.`,
+              : isVirement
+                ? 'Aucun virement CPAM trouvé (crédits « VIREMENT DE CPAM » ou « VIREMENT INSTANTANE » + « Remboursements CPAM »). Cotisations, virements perso et remises de chèques sont ignorés.'
+                : `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}. Changez de catégorie (Consultation / Pharmacie), de bénéficiaire actif, ou vérifiez le fichier.`,
           );
         }
 

@@ -56,6 +56,24 @@ export const sampleCareExpenses: CareExpense[] = [
     category: 'specialiste',
     tags: ['tag-orl'],
   },
+  {
+    id: 'care-5',
+    beneficiaryId: 'ben-1',
+    label: 'Acte annoncé 9 €',
+    careDate: '2026-11-03',
+    amountPaidCents: 1500,
+    status: 'cpam_annonce',
+    category: 'autre',
+  },
+  {
+    id: 'care-6',
+    beneficiaryId: 'ben-1',
+    label: 'Acte annoncé 27 €',
+    careDate: '2026-11-14',
+    amountPaidCents: 4000,
+    status: 'cpam_annonce',
+    category: 'autre',
+  },
 ];
 
 export const sampleTagVocabulary: TagEntry[] = [
@@ -103,6 +121,20 @@ export const sampleCpamReimbursements: CpamReimbursement[] = [
     paymentDate: '2026-12-12',
     status: 'recu',
     reference: 'AM-2026-1212',
+  },
+  {
+    id: 'cpam-5',
+    careExpenseId: 'care-5',
+    amountCents: 900,
+    paymentDate: '2026-11-04',
+    status: 'attendu',
+  },
+  {
+    id: 'cpam-6',
+    careExpenseId: 'care-6',
+    amountCents: 2700,
+    paymentDate: '2026-11-16',
+    status: 'attendu',
   },
 ];
 

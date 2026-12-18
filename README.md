@@ -49,7 +49,7 @@ Compléments :
 - **`expo-image-picker`** : caméra native uniquement
 - **`xlsx`** : lecture locale des classeurs (colonnes date / montant / intitulé)
 - **`pdfjs-dist`** : extraction de la couche texte des PDF
-- parsing heuristique local (`src/ocr/parseOcrText.ts`) + parseur relevé CPAM (`src/ocr/parseCpamReleve.ts`)
+- parsing heuristique local (`src/ocr/parseOcrText.ts`) + parseur relevé CPAM (`src/ocr/parseCpamReleve.ts`) + parseur extrait bancaire CPAM (`src/ocr/parseBanqueReleve.ts`)
 - **fallback démo** si le module natif est indisponible (**navigateur**, Expo Go sans development build) : texte d'exemple + même parsing pour les images ; Excel et PDF textuels sont lus réellement
 
 OCR natif réel = **development build** (`npx expo run:ios|android` ou EAS `development`), pas le navigateur.

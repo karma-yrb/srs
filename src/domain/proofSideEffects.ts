@@ -208,6 +208,67 @@ function applyBankTransfer(
 }
 
 /**
+ * Un virement peut regrouper plusieurs remboursements CPAM.
+ * Crée **un** virement lié à tous les ids encore libres (anti multi-lien).
+ */
+export function applyGroupedBankTransfer(params: {
+  line: ExtractedLine;
+  reimbursementIds: string[];
+  state: ProofSideEffectState;
+  createId?: CreateIdFn;
+}): ProofSideEffectState {
+  const createId = params.createId ?? defaultCreateId;
+  const { line } = params;
+  if (line.proofType !== 'virement_banque' || line.amountCents == null) {
+    return params.state;
+  }
+
+  const alreadyLinked = new Set(
+    params.state.bankTransfers.flatMap((item) => item.linkedReimbursementIds),
+  );
+  const wanted = [...new Set(params.reimbursementIds.filter(Boolean))].filter(
+    (id) => !alreadyLinked.has(id),
+  );
+  const linkedCpam = params.state.cpamReimbursements.filter((item) =>
+    wanted.includes(item.id),
+  );
+  if (linkedCpam.length === 0) {
+    return params.state;
+  }
+
+  const careIds = new Set(linkedCpam.map((item) => item.careExpenseId));
+  const careExpenses = params.state.careExpenses.map((care) =>
+    careIds.has(care.id)
+      ? {
+          ...care,
+          status: advanceCareStatus(
+            care.status,
+            statusFromProofType(line.proofType, 'cpam'),
+          ),
+        }
+      : care,
+  );
+  const cpamReimbursements = params.state.cpamReimbursements.map((item) =>
+    wanted.includes(item.id) ? { ...item, status: 'recu' as const } : item,
+  );
+  const transfer: BankTransfer = {
+    id: createId('bank'),
+    receivedAt: line.date ?? new Date().toISOString().slice(0, 10),
+    amountCents: line.amountCents,
+    label: line.label ?? 'Virement',
+    source: 'cpam',
+    linkedReimbursementIds: linkedCpam.map((item) => item.id),
+  };
+
+  return {
+    careExpenses,
+    cpamReimbursements,
+    mutualReimbursements: params.state.mutualReimbursements,
+    bankTransfers: [transfer, ...params.state.bankTransfers],
+  };
+}
+
+/**
  * Applique les effets d’une preuve rattachée à un soin.
  * Retourne les slices mises à jour (immutables).
  */

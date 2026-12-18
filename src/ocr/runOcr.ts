@@ -9,6 +9,12 @@ import {
   type ParseCpamReleveOptions,
 } from '@/ocr/parseCpamReleve';
 import {
+  banqueCreditRawSummary,
+  fallbackBanqueDemoText,
+  looksLikeBanqueReleve,
+  parseBanqueReleveText,
+} from '@/ocr/parseBanqueReleve';
+import {
   fallbackDemoText,
   parseOcrText,
   type ParsedOcrFields,
@@ -46,6 +52,18 @@ function parseImageLines(
   options?: ParseCpamReleveOptions,
 ): OcrRunResult[] {
   const fullText = rawLines.join('\n');
+
+  if (proofType === 'virement_banque' && looksLikeBanqueReleve(fullText)) {
+    const bankRows = parseBanqueReleveText(fullText);
+    return bankRows.map((parsed) => ({
+      date: parsed.date,
+      amountCents: parsed.amountCents,
+      label: parsed.label,
+      confidence: parsed.confidence,
+      rawText: banqueCreditRawSummary(parsed),
+      ocrSource,
+    }));
+  }
 
   if (
     proofType === 'releve_cpam' &&
@@ -94,7 +112,7 @@ function parseImageLines(
     rawText: fullText,
     ocrSource,
   };
-  if (!careCategory) {
+  if (!careCategory || proofType === 'virement_banque') {
     return [row];
   }
   return filterRowsByCareCategory([row], careCategory);
@@ -117,7 +135,11 @@ export async function runOcrOnImage(
 ): Promise<OcrRunResult[]> {
   const nativeLines = await tryNativeExtract(imageUri);
   const ocrSource = nativeLines ? 'native' : 'fallback';
-  const rawLines = nativeLines ?? fallbackDemoText(proofType);
+  const rawLines =
+    nativeLines ??
+    (proofType === 'virement_banque'
+      ? fallbackBanqueDemoText()
+      : fallbackDemoText(proofType));
   return parseImageLines(rawLines, proofType, ocrSource, careCategory, options);
 }
 

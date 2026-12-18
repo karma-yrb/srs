@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  applyGroupedBankTransfer,
   applyProofSideEffects,
   applyProofSideEffectsForLines,
   type ProofSideEffectState,
@@ -169,5 +170,49 @@ describe('applyProofSideEffects', () => {
     assert.equal(next.careExpenses[0].status, 'cpam_annonce');
     assert.equal(next.cpamReimbursements.length, 1);
     assert.equal(next.cpamReimbursements[0].amountCents, 1500);
+  });
+
+  it('lie un virement groupé à plusieurs remboursements CPAM libres', () => {
+    const state: ProofSideEffectState = {
+      careExpenses: [
+        care({ id: 'care-1', status: 'cpam_annonce' }),
+        care({ id: 'care-2', status: 'cpam_annonce' }),
+      ],
+      cpamReimbursements: [
+        {
+          id: 'cpam-1',
+          careExpenseId: 'care-1',
+          amountCents: 2000,
+          status: 'attendu',
+        },
+        {
+          id: 'cpam-2',
+          careExpenseId: 'care-2',
+          amountCents: 4100,
+          status: 'attendu',
+        },
+      ],
+      mutualReimbursements: [],
+      bankTransfers: [],
+    };
+    const next = applyGroupedBankTransfer({
+      line: line({
+        id: 'l1',
+        proofType: 'virement_banque',
+        amountCents: 6100,
+        label: 'Virement instantané · Remboursements CPAM',
+        date: '2026-11-18',
+      }),
+      reimbursementIds: ['cpam-1', 'cpam-2'],
+      state,
+      createId,
+    });
+    assert.equal(next.bankTransfers.length, 1);
+    assert.deepEqual(next.bankTransfers[0].linkedReimbursementIds, [
+      'cpam-1',
+      'cpam-2',
+    ]);
+    assert.equal(next.cpamReimbursements[0].status, 'recu');
+    assert.equal(next.careExpenses[1].status, 'cpam_vire');
   });
 });

@@ -1,0 +1,25 @@
+Extraits bancaires anonymisés (layout Banque Postale type relevé). Pas de PII réelle.
+
+--- extrait A ---
+05/11  VIREMENT DE CPAM 77                                                    9,00
+       263080008402 263080008402 REFERENCE : 0189309600000400
+17/11  VIREMENT DE CPAM 77                                                   27,00
+       263200003406 263200003406 REFERENCE : 0189321600000400
+18/11  VIREMENT INSTANTANE A                                                 61,00
+       ASSURE ALPHA Remboursements CPAM
+
+--- extrait B ---
+30/09  VIREMENT DE CPAM 77                                                   79,40
+       262720004127 262720004127 REFERENCE : 0189273600000400
+02/10  COTISATION TRIMESTRIELLE                                               23,10
+       DE VOTRE FORMULE DE COMPTE
+05/10  VIREMENT DE M ASSURE ALPHA                                             7,00
+       Cotisation CC Cotisation CC REFERENCE : 0190278600051001
+
+--- extrait C ---
+02/09  VIREMENT DE CPAM 77                                                   28,00
+       262440003087 262440003087 REFERENCE : 0189245600000300
+07/09  VIREMENT DE M ASSURE ALPHA                                             7,00
+       Cotisation CC Cotisation CC REFERENCE : 0190250600060001
+10/09  REMISE DE CHEQUES DU 09/09/2026                                      253,90
+11/09  VIREMENT DE CPAM 77                                                   18,00

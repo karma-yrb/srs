@@ -93,7 +93,7 @@ export default function VirementsScreen() {
     >
       <ActiveBeneficiaryPicker />
       <PrimaryButton
-        label="Ajouter un virement banque"
+        label="Importer un extrait / ajouter un virement"
         tint={colors.iconBanque}
         onPress={() =>
           router.push({

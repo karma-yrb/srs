@@ -13,6 +13,11 @@ import {
   type ParseCpamReleveOptions,
 } from '@/ocr/parseCpamReleve';
 import {
+  banqueCreditRawSummary,
+  looksLikeBanqueReleve,
+  parseBanqueReleveText,
+} from '@/ocr/parseBanqueReleve';
+import {
   extractAmountCents,
   extractDate,
   parseOcrText,
@@ -185,6 +190,17 @@ export async function parsePdfBuffer(
     return [];
   }
 
+  if (proofType === 'virement_banque' && looksLikeBanqueReleve(fullText)) {
+    return parseBanqueReleveText(fullText).map((parsed) => ({
+      date: parsed.date,
+      amountCents: parsed.amountCents,
+      label: parsed.label,
+      confidence: Math.max(0.55, parsed.confidence),
+      rawText: banqueCreditRawSummary(parsed),
+      ocrSource: 'pdf' as const,
+    }));
+  }
+
   // Relevé CPAM : parseur tabulaire (versé, codes PH7/HD7/HDR/FRT), pas l’heuristique générique.
   if (
     (proofType === 'releve_cpam' || looksLikeCpamReleve(fullText)) &&
@@ -250,7 +266,7 @@ export async function parsePdfBuffer(
     });
   }
 
-  if (!careCategory) {
+  if (!careCategory || proofType === 'virement_banque') {
     return results;
   }
   return filterRowsByCareCategory(results, careCategory);
