@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.30.0] — 2026-12-18
+
+extraire les crédits CPAM d’un extrait et suggérer le rattachement.
+
+### Fonctionnalités
+
+- virements: extraire les crédits CPAM d’un extrait et suggérer le rattachement
+
 ## [0.29.0] — 2026-12-18
 
 Thème 2 Pastel vivant appliqué à toute l’app web.
@@ -600,3 +608,4 @@ déploiement GitHub Pages.
 [0.28.0]: https://github.com/karma-yrb/srs/releases/tag/v0.28.0
 [0.28.1]: https://github.com/karma-yrb/srs/releases/tag/v0.28.1
 [0.29.0]: https://github.com/karma-yrb/srs/releases/tag/v0.29.0
+[0.30.0]: https://github.com/karma-yrb/srs/releases/tag/v0.30.0

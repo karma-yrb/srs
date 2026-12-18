@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.30.0",
+    "date": "2026-12-18",
+    "summary": "extraire les crédits CPAM d’un extrait et suggérer le rattachement.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "virements: extraire les crédits CPAM d’un extrait et suggérer le rattachement"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.29.0",
     "date": "2026-12-18",
     "summary": "Thème 2 Pastel vivant appliqué à toute l’app web.",
