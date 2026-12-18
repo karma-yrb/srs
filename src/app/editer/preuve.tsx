@@ -47,11 +47,18 @@ const PARCOURS_OPTIONS = PROOF_TYPES.map((type) => {
       ...parcoursTheme('soins'),
     };
   }
-  if (type === 'releve_cpam' || type === 'releve_mutuelle') {
+  if (type === 'releve_cpam') {
     return {
       value: type,
-      label: type === 'releve_cpam' ? '2 · CPAM' : '2 · Mutuelle',
+      label: '2 · CPAM',
       ...parcoursTheme('remboursements'),
+    };
+  }
+  if (type === 'releve_mutuelle') {
+    return {
+      value: type,
+      label: '2 · Mutuelle',
+      ...parcoursTheme('mutuelle'),
     };
   }
   return {

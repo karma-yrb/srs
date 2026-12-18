@@ -28,7 +28,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E8F1F0",
+        "backgroundColor": "#DDF4EC",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -43,8 +43,8 @@
       "shortName": "SRS",
       "lang": "fr",
       "description": "Suivi des remboursements CPAM, mutuelle et virements bancaires.",
-      "themeColor": "#0F6B5C",
-      "backgroundColor": "#F4F7F6",
+      "themeColor": "#1F8A72",
+      "backgroundColor": "#F4F1F8",
       "display": "standalone",
       "orientation": "any",
       "startUrl": "/srs/",

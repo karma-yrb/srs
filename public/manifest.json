@@ -25,7 +25,7 @@
   "scope": "/srs/",
   "display": "standalone",
   "orientation": "any",
-  "theme_color": "#0F6B5C",
-  "background_color": "#F4F7F6",
+  "theme_color": "#1F8A72",
+  "background_color": "#F4F1F8",
   "lang": "fr"
 }

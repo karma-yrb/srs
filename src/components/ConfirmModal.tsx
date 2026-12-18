@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
   dangerButton: {
     backgroundColor: colors.dangerSoft,
     borderWidth: 1,
-    borderColor: '#F0B4B4',
+    borderColor: colors.dangerBorder,
   },
   editButton: {
     backgroundColor: colors.editSoft,

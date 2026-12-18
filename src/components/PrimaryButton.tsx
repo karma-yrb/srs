@@ -6,6 +6,8 @@ type PrimaryButtonProps = {
   onPress: () => void;
   disabled?: boolean;
   variant?: 'primary' | 'secondary' | 'danger';
+  /** Couleur d’étape (sinon accent menthe). */
+  tint?: string;
 };
 
 export function PrimaryButton({
@@ -13,6 +15,7 @@ export function PrimaryButton({
   onPress,
   disabled = false,
   variant = 'primary',
+  tint,
 }: PrimaryButtonProps) {
   return (
     <Pressable
@@ -22,7 +25,11 @@ export function PrimaryButton({
       style={({ pressed }) => [
         styles.base,
         variant === 'primary' && styles.primary,
+        variant === 'primary' && tint ? { backgroundColor: tint } : null,
         variant === 'secondary' && styles.secondary,
+        variant === 'secondary' && tint
+          ? { borderColor: tint, backgroundColor: colors.surface }
+          : null,
         variant === 'danger' && styles.danger,
         (pressed || disabled) && styles.pressed,
         disabled && styles.disabled,
@@ -32,6 +39,7 @@ export function PrimaryButton({
         style={[
           styles.label,
           variant === 'secondary' && styles.secondaryLabel,
+          variant === 'secondary' && tint ? { color: tint } : null,
           variant === 'danger' && styles.dangerLabel,
         ]}
       >

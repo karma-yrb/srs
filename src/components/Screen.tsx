@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandWithVersion } from '@/components/BrandWithVersion';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { colors } from '@/theme/colors';
+import { pastelBackgroundStyle } from '@/theme/pastelBackground';
 
 type ScreenProps = {
   title: string;
@@ -49,7 +50,7 @@ export function Screen({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: colors.background,
+    ...pastelBackgroundStyle,
   },
   scroll: {
     flex: 1,

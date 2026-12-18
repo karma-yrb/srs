@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
   chip: {
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surfaceMuted,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 8,

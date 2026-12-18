@@ -155,6 +155,7 @@ export default function PreuvesScreen() {
       <ActiveBeneficiaryPicker />
       <PrimaryButton
         label="Ajouter une preuve"
+        tint={colors.iconPreuves}
         onPress={() => router.push('/preuves/ajouter')}
       />
 
@@ -167,19 +168,19 @@ export default function PreuvesScreen() {
       ) : null}
 
       <View style={styles.statsRow}>
-        <View style={styles.stat}>
+        <View style={[styles.stat, styles.statWait]}>
           <Text style={styles.statValue}>{pendingValidation.length}</Text>
           <Text style={styles.statLabel}>À valider</Text>
         </View>
-        <View style={styles.stat}>
+        <View style={[styles.stat, styles.statClassify]}>
           <Text style={styles.statValue}>{linesToClassify.length}</Text>
           <Text style={styles.statLabel}>À classer</Text>
         </View>
-        <View style={styles.stat}>
+        <View style={[styles.stat, styles.statDone]}>
           <Text style={styles.statValue}>{registeredLines.length}</Text>
           <Text style={styles.statLabel}>Classées</Text>
         </View>
-        <View style={styles.stat}>
+        <View style={[styles.stat, styles.statBatch]}>
           <Text style={styles.statValue}>{batches.length}</Text>
           <Text style={styles.statLabel}>Lots</Text>
         </View>
@@ -341,12 +342,26 @@ const styles = StyleSheet.create({
   stat: {
     flexGrow: 1,
     flexBasis: 70,
-    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
     borderRadius: 14,
     padding: 12,
     gap: 4,
+  },
+  statWait: {
+    backgroundColor: colors.summaryWait,
+    borderColor: colors.summaryWaitBorder,
+  },
+  statClassify: {
+    backgroundColor: colors.iconRemboursementsSoft,
+    borderColor: colors.editBorder,
+  },
+  statDone: {
+    backgroundColor: colors.summaryReste,
+    borderColor: colors.summaryResteBorder,
+  },
+  statBatch: {
+    backgroundColor: colors.iconBanqueSoft,
+    borderColor: '#A9D0EE',
   },
   statValue: {
     fontSize: 20,

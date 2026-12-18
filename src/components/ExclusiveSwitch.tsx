@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   optionPressed: {
-    backgroundColor: 'rgba(15, 107, 92, 0.08)',
+    backgroundColor: 'rgba(31, 138, 114, 0.08)',
   },
   optionLabel: {
     fontSize: 13,

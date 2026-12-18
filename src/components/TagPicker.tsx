@@ -6,6 +6,7 @@ import {
   type TagEntry,
 } from '@/domain/careTags';
 import { colors } from '@/theme/colors';
+import { tagSwatch } from '@/theme/categoryTheme';
 
 type TagPickerProps = {
   label?: string;
@@ -82,18 +83,28 @@ export function TagPicker({
 
       {selected.length > 0 ? (
         <View style={styles.row}>
-          {selected.map((entry) => (
-            <Pressable
-              key={entry.id}
-              accessibilityRole="button"
-              onPress={() => toggleId(entry.id)}
-              style={[styles.chip, styles.chipSelected]}
-            >
-              <Text style={[styles.chipLabel, styles.chipLabelSelected]}>
-                {entry.label} ×
-              </Text>
-            </Pressable>
-          ))}
+          {selected.map((entry) => {
+            const swatch = tagSwatch(entry.label);
+            return (
+              <Pressable
+                key={entry.id}
+                accessibilityRole="button"
+                onPress={() => toggleId(entry.id)}
+                style={[
+                  styles.chip,
+                  {
+                    borderColor: swatch.tint,
+                    backgroundColor: swatch.soft,
+                    borderWidth: 2,
+                  },
+                ]}
+              >
+                <Text style={[styles.chipLabel, { color: swatch.tint }]}>
+                  {entry.label} ×
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
       ) : null}
 
@@ -135,16 +146,27 @@ export function TagPicker({
         <View style={styles.row}>
           {suggestions
             .filter((entry) => !selectedIds.includes(entry.id))
-            .map((entry) => (
-              <Pressable
-                key={entry.id}
-                accessibilityRole="button"
-                onPress={() => toggleId(entry.id)}
-                style={styles.chip}
-              >
-                <Text style={styles.chipLabel}>{entry.label}</Text>
-              </Pressable>
-            ))}
+            .map((entry) => {
+              const swatch = tagSwatch(entry.label);
+              return (
+                <Pressable
+                  key={entry.id}
+                  accessibilityRole="button"
+                  onPress={() => toggleId(entry.id)}
+                  style={[
+                    styles.chip,
+                    {
+                      borderColor: swatch.border,
+                      backgroundColor: swatch.soft,
+                    },
+                  ]}
+                >
+                  <Text style={[styles.chipLabel, { color: swatch.tint }]}>
+                    {entry.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           {canCreate ? (
             <Pressable
               accessibilityRole="button"

@@ -128,6 +128,7 @@ export default function RemboursementsScreen() {
           <PrimaryButton
             label="Ajouter relevé CPAM"
             variant="secondary"
+            tint={colors.iconRemboursements}
             onPress={() =>
               router.push({
                 pathname: '/preuves/ajouter',
@@ -140,6 +141,7 @@ export default function RemboursementsScreen() {
           <PrimaryButton
             label="Ajouter relevé mutuelle"
             variant="secondary"
+            tint={colors.iconMutuelle}
             onPress={() =>
               router.push({
                 pathname: '/preuves/ajouter',
@@ -150,7 +152,7 @@ export default function RemboursementsScreen() {
         </View>
       </View>
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>CPAM</Text>
+        <Text style={[styles.sectionTitle, styles.sectionCpam]}>CPAM</Text>
         <ListToolbar
           total={activeCpam.length}
           itemLabel="remboursement(s)"
@@ -168,9 +170,16 @@ export default function RemboursementsScreen() {
         <InfoCard
           key={item.id}
           title={careLabel(item.careExpenseId)}
-          meta={`${item.paymentDate ? formatDisplayDate(item.paymentDate) : 'Date à confirmer'}${item.reference ? ` · ${item.reference}` : ''}`}
+          date={
+            item.paymentDate
+              ? formatDisplayDate(item.paymentDate)
+              : 'Date à confirmer'
+          }
+          meta={item.reference}
           amount={centsToEuroLabel(item.amountCents)}
+          amountColor={colors.iconRemboursements}
           badge={`CPAM · ${item.status}`}
+          badgeTone={item.status === 'attendu' ? 'warning' : 'cpam'}
           selectable={cpamSelection.active}
           selected={cpamSelection.isSelected(item.id)}
           onToggleSelect={() => cpamSelection.toggle(item.id)}
@@ -189,7 +198,9 @@ export default function RemboursementsScreen() {
       ))}
 
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Mutuelle</Text>
+        <Text style={[styles.sectionTitle, styles.sectionMutuelle]}>
+          Mutuelle
+        </Text>
         <ListToolbar
           total={activeMutual.length}
           itemLabel="remboursement(s)"
@@ -207,9 +218,16 @@ export default function RemboursementsScreen() {
         <InfoCard
           key={item.id}
           title={careLabel(item.careExpenseId)}
-          meta={`${item.insurerName} · ${item.paymentDate ? formatDisplayDate(item.paymentDate) : 'Date à confirmer'}${item.reference ? ` · ${item.reference}` : ''}`}
+          date={
+            item.paymentDate
+              ? formatDisplayDate(item.paymentDate)
+              : 'Date à confirmer'
+          }
+          meta={`${item.insurerName}${item.reference ? ` · ${item.reference}` : ''}`}
           amount={centsToEuroLabel(item.amountCents)}
+          amountColor={colors.iconMutuelle}
           badge={`Mutuelle · ${item.status}`}
+          badgeTone={item.status === 'attendu' ? 'warning' : 'mutuelle'}
           selectable={mutualSelection.active}
           selected={mutualSelection.isSelected(item.id)}
           onToggleSelect={() => mutualSelection.toggle(item.id)}
@@ -245,5 +263,11 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     fontSize: 16,
     color: colors.text,
+  },
+  sectionCpam: {
+    color: colors.iconRemboursements,
+  },
+  sectionMutuelle: {
+    color: colors.iconMutuelle,
   },
 });

@@ -88,6 +88,7 @@ export default function SoinsScreen() {
       <ActiveBeneficiaryPicker />
       <PrimaryButton
         label="Ajouter un paiement de soin"
+        tint={colors.iconSoins}
         onPress={() =>
           router.push({
             pathname: '/preuves/ajouter',
@@ -136,10 +137,13 @@ export default function SoinsScreen() {
           <InfoCard
             key={care.id}
             title={care.label}
-            meta={`${formatDisplayDate(care.careDate)}${care.practitioner ? ` · ${care.practitioner}` : ''} · ${beneficiary ? beneficiaryDisplayName(beneficiary) : 'Bénéficiaire'}`}
+            date={formatDisplayDate(care.careDate)}
+            meta={`${care.practitioner ? `${care.practitioner} · ` : ''}${beneficiary ? beneficiaryDisplayName(beneficiary) : 'Bénéficiaire'}`}
             amount={amount.text}
             amountTone={amount.tone}
+            amountColor={colors.iconSoins}
             badge={careStatusLabel(care.status)}
+            badgeTone="soins"
             selectable={selection.active}
             selected={selection.isSelected(care.id)}
             onToggleSelect={() => selection.toggle(care.id)}

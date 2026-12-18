@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   CARE_EXPENSE_CATEGORY_OPTIONS,
@@ -5,6 +6,7 @@ import {
 } from '@/domain/careExpenseCategory';
 import type { TagEntry } from '@/domain/careTags';
 import { colors } from '@/theme/colors';
+import { categoryTheme, tagSwatch } from '@/theme/categoryTheme';
 
 type CareFilterBarProps = {
   categories: CareExpenseCategory[];
@@ -65,6 +67,7 @@ export function CareFilterBar({
       <View style={styles.row}>
         {CARE_EXPENSE_CATEGORY_OPTIONS.map((option) => {
           const selected = categories.includes(option.value);
+          const theme = categoryTheme(option.value);
           return (
             <Pressable
               key={option.value}
@@ -72,11 +75,17 @@ export function CareFilterBar({
               onPress={() =>
                 onCategoriesChange(toggleInList(categories, option.value))
               }
-              style={[styles.chip, selected && styles.chipSelected]}
+              style={[
+                styles.chip,
+                {
+                  borderColor: selected ? theme.tint : theme.border,
+                  backgroundColor: theme.soft,
+                  borderWidth: selected ? 2 : 1,
+                },
+              ]}
             >
-              <Text
-                style={[styles.chipLabel, selected && styles.chipLabelSelected]}
-              >
+              <Ionicons name={theme.icon} size={14} color={theme.tint} />
+              <Text style={[styles.chipLabel, { color: theme.tint }]}>
                 {option.label}
               </Text>
             </Pressable>
@@ -88,17 +97,25 @@ export function CareFilterBar({
         <View style={styles.row}>
           {frequentTags.map((entry) => {
             const selected = tagIds.includes(entry.id);
+            const swatch = tagSwatch(entry.label);
             return (
               <Pressable
                 key={entry.id}
                 accessibilityRole="button"
                 onPress={() => onTagIdsChange(toggleInList(tagIds, entry.id))}
-                style={[styles.chip, styles.tagChip, selected && styles.tagSelected]}
+                style={[
+                  styles.chip,
+                  {
+                    borderColor: selected ? swatch.tint : swatch.border,
+                    backgroundColor: swatch.soft,
+                    borderWidth: selected ? 2 : 1,
+                  },
+                ]}
               >
                 <Text
                   style={[
                     styles.chipLabel,
-                    styles.tagLabel,
+                    { color: swatch.tint },
                     selected && styles.tagLabelSelected,
                   ]}
                 >
@@ -138,39 +155,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chip: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     borderRadius: 999,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  chipSelected: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accentSoft,
-  },
-  tagChip: {
-    borderColor: colors.editBorder,
-    backgroundColor: colors.surface,
-  },
-  tagSelected: {
-    borderColor: colors.edit,
-    backgroundColor: colors.editSoft,
-    borderWidth: 2,
-  },
   chipLabel: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.text,
-  },
-  chipLabelSelected: {
-    color: colors.accent,
-  },
-  tagLabel: {
-    color: colors.textMuted,
   },
   tagLabelSelected: {
-    color: colors.edit,
     fontWeight: '700',
   },
 });

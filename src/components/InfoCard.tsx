@@ -13,7 +13,9 @@ type InfoCardProps = {
   /** Style du montant (ex. versé annoncé / payé non renseigné). */
   amountTone?: CareAmountTone;
   badge?: string;
-  badgeTone?: 'default' | 'warning';
+  badgeTone?: 'default' | 'warning' | 'cpam' | 'mutuelle' | 'banque' | 'soins';
+  /** Couleur du montant (étape du parcours). */
+  amountColor?: string;
   /** Actions collées sur la ligne titre/date/source (ou titre si pas de meta). */
   actions?: ReactNode;
   onPress?: () => void;
@@ -32,6 +34,7 @@ export function InfoCard({
   amountTone = 'paid',
   badge,
   badgeTone = 'default',
+  amountColor,
   actions,
   onPress,
   selectable = false,
@@ -42,6 +45,16 @@ export function InfoCard({
   const showMetaRow =
     Boolean(date) || Boolean(meta) || (Boolean(actions) && !selectable);
   const isWarningBadge = badgeTone === 'warning';
+  const badgePalette =
+    badgeTone === 'cpam'
+      ? { bg: colors.iconRemboursementsSoft, fg: colors.iconRemboursements }
+      : badgeTone === 'mutuelle'
+        ? { bg: colors.iconMutuelleSoft, fg: colors.iconMutuelle }
+        : badgeTone === 'banque'
+          ? { bg: colors.iconBanqueSoft, fg: colors.iconBanque }
+          : badgeTone === 'soins'
+            ? { bg: colors.iconSoinsSoft, fg: colors.iconSoins }
+            : null;
   const pressHandler = selectable ? onToggleSelect : onPress;
 
   const body = (
@@ -54,6 +67,7 @@ export function InfoCard({
           <Text
             style={[
               styles.amount,
+              amountColor ? { color: amountColor } : null,
               amountTone === 'announced' && styles.amountAnnounced,
               amountTone === 'missing' && styles.amountMissing,
             ]}
@@ -81,11 +95,18 @@ export function InfoCard({
         </View>
       ) : null}
       {badge ? (
-        <View style={[styles.badge, isWarningBadge && styles.badgeWarning]}>
+        <View
+          style={[
+            styles.badge,
+            isWarningBadge && styles.badgeWarning,
+            badgePalette ? { backgroundColor: badgePalette.bg } : null,
+          ]}
+        >
           <Text
             style={[
               styles.badgeText,
               isWarningBadge && styles.badgeWarningText,
+              badgePalette ? { color: badgePalette.fg } : null,
             ]}
           >
             {badge}

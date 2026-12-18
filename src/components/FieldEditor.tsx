@@ -68,7 +68,7 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   },
   readonly: {
-    backgroundColor: colors.background,
+    backgroundColor: colors.surfaceMuted,
     color: colors.textMuted,
   },
 });

@@ -4,7 +4,7 @@ import { colors } from '@/theme/colors';
 type NoticeBannerProps = {
   title: string;
   message: string;
-  tone?: 'info' | 'warning';
+  tone?: 'info' | 'warning' | 'mutuelle';
 };
 
 export function NoticeBanner({
@@ -13,15 +13,22 @@ export function NoticeBanner({
   tone = 'info',
 }: NoticeBannerProps) {
   const isWarning = tone === 'warning';
+  const isMutuelle = tone === 'mutuelle';
 
   return (
     <View
       style={[
         styles.banner,
-        isWarning ? styles.warning : styles.info,
+        isWarning ? styles.warning : isMutuelle ? styles.mutuelle : styles.info,
       ]}
     >
-      <Text style={[styles.title, isWarning && styles.warningTitle]}>
+      <Text
+        style={[
+          styles.title,
+          isWarning && styles.warningTitle,
+          isMutuelle && styles.mutuelleTitle,
+        ]}
+      >
         {title}
       </Text>
       <Text style={styles.message}>{message}</Text>
@@ -44,6 +51,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.warningSoft,
     borderColor: '#E8D7A0',
   },
+  mutuelle: {
+    backgroundColor: colors.iconMutuelleSoft,
+    borderColor: '#C9BFF0',
+  },
   title: {
     fontSize: 14,
     fontWeight: '700',
@@ -51,6 +62,9 @@ const styles = StyleSheet.create({
   },
   warningTitle: {
     color: colors.warning,
+  },
+  mutuelleTitle: {
+    color: colors.iconMutuelle,
   },
   message: {
     fontSize: 13,

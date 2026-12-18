@@ -7,6 +7,7 @@ export type NavIconName =
   | 'synthese'
   | 'soins'
   | 'remboursements'
+  | 'mutuelle'
   | 'banque'
   | 'preuves';
 
@@ -21,27 +22,32 @@ export const NAV_ICON_THEME: Record<NavIconName, NavIconTheme> = {
   synthese: {
     glyph: 'pie-chart',
     tint: colors.iconSynthese,
-    soft: '#D8F3EF',
+    soft: colors.iconSyntheseSoft,
   },
   soins: {
     glyph: 'medkit',
     tint: colors.iconSoins,
-    soft: '#E3EDFF',
+    soft: colors.iconSoinsSoft,
   },
   remboursements: {
     glyph: 'wallet',
     tint: colors.iconRemboursements,
-    soft: '#EAE6FF',
+    soft: colors.iconRemboursementsSoft,
+  },
+  mutuelle: {
+    glyph: 'medkit',
+    tint: colors.iconMutuelle,
+    soft: colors.iconMutuelleSoft,
   },
   banque: {
-    glyph: 'card',
+    glyph: 'cash',
     tint: colors.iconBanque,
-    soft: '#FFF1D6',
+    soft: colors.iconBanqueSoft,
   },
   preuves: {
     glyph: 'images',
     tint: colors.iconPreuves,
-    soft: '#FFE4DC',
+    soft: colors.iconPreuvesSoft,
   },
 };
 
@@ -74,16 +80,14 @@ export function NavIcon({
           width: box,
           height: box,
           borderRadius: size === 'side' ? 9 : 8,
-          backgroundColor:
-            badgeBackground ??
-            (focused ? config.soft : `${config.soft}99`),
+          backgroundColor: badgeBackground ?? (focused ? config.soft : `${config.soft}CC`),
         },
       ]}
     >
       <Ionicons
         name={config.glyph}
         size={iconSize}
-        color={focused ? config.tint : `${config.tint}CC`}
+        color={focused ? config.tint : `${config.tint}E6`}
       />
     </View>
   );

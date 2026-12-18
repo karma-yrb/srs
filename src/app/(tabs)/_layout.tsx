@@ -4,48 +4,73 @@ import { BrandWithVersion } from '@/components/BrandWithVersion';
 import { NavIcon, type NavIconName } from '@/components/NavIcon';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { colors } from '@/theme/colors';
+import { pastelBackgroundStyle } from '@/theme/pastelBackground';
 
 const NAV_ITEMS: {
   href: '/' | '/soins' | '/remboursements' | '/virements' | '/preuves';
   label: string;
   tabLabel: string;
   icon: NavIconName;
+  tint: string;
+  soft: string;
 }[] = [
-  { href: '/', label: 'Synthèse', tabLabel: 'Synthèse', icon: 'synthese' },
+  {
+    href: '/',
+    label: 'Synthèse',
+    tabLabel: 'Synthèse',
+    icon: 'synthese',
+    tint: colors.iconSynthese,
+    soft: colors.iconSyntheseSoft,
+  },
   {
     href: '/soins',
     label: '1 · Dépenses engagées',
     tabLabel: '1 Dépenses',
     icon: 'soins',
+    tint: colors.iconSoins,
+    soft: colors.iconSoinsSoft,
   },
   {
     href: '/remboursements',
     label: '2 · Remboursements annoncés',
     tabLabel: '2 Annoncés',
     icon: 'remboursements',
+    tint: colors.iconRemboursements,
+    soft: colors.iconRemboursementsSoft,
   },
   {
     href: '/virements',
     label: '3 · Virements reçus',
     tabLabel: '3 Virements',
     icon: 'banque',
+    tint: colors.iconBanque,
+    soft: colors.iconBanqueSoft,
   },
-  { href: '/preuves', label: 'Preuves', tabLabel: 'Preuves', icon: 'preuves' },
+  {
+    href: '/preuves',
+    label: 'Preuves',
+    tabLabel: 'Preuves',
+    icon: 'preuves',
+    tint: colors.iconPreuves,
+    soft: colors.iconPreuvesSoft,
+  },
 ];
 
 function TabLabel({
   label,
   focused,
+  tint,
 }: {
   label: string;
   focused: boolean;
+  tint: string;
 }) {
   return (
     <Text
       style={{
         fontSize: 10,
         fontWeight: focused ? '700' : '500',
-        color: focused ? colors.accent : colors.textMuted,
+        color: focused ? tint : colors.textMuted,
         textAlign: 'center',
       }}
       numberOfLines={1}
@@ -73,14 +98,16 @@ function SideNav() {
             <Pressable
               style={StyleSheet.flatten([
                 styles.sideItem,
-                focused && styles.sideItemFocused,
+                focused && {
+                  backgroundColor: item.soft,
+                },
               ])}
             >
               <NavIcon name={item.icon} focused={focused} size="side" />
               <Text
                 style={StyleSheet.flatten([
                   styles.sideItemLabel,
-                  focused && styles.sideItemLabelFocused,
+                  focused && { color: item.tint },
                 ])}
               >
                 {item.label}
@@ -115,7 +142,7 @@ export default function TabsLayout() {
                   paddingTop: 4,
                 },
             sceneStyle: {
-              backgroundColor: colors.background,
+              backgroundColor: 'transparent',
             },
           }}
         >
@@ -127,7 +154,11 @@ export default function TabsLayout() {
                 <NavIcon name="synthese" focused={focused} />
               ),
               tabBarLabel: ({ focused }) => (
-                <TabLabel label="Synthèse" focused={focused} />
+                <TabLabel
+                  label="Synthèse"
+                  focused={focused}
+                  tint={colors.iconSynthese}
+                />
               ),
             }}
           />
@@ -139,7 +170,11 @@ export default function TabsLayout() {
                 <NavIcon name="soins" focused={focused} />
               ),
               tabBarLabel: ({ focused }) => (
-                <TabLabel label="1 Dépenses" focused={focused} />
+                <TabLabel
+                  label="1 Dépenses"
+                  focused={focused}
+                  tint={colors.iconSoins}
+                />
               ),
             }}
           />
@@ -151,7 +186,11 @@ export default function TabsLayout() {
                 <NavIcon name="remboursements" focused={focused} />
               ),
               tabBarLabel: ({ focused }) => (
-                <TabLabel label="2 Annoncés" focused={focused} />
+                <TabLabel
+                  label="2 Annoncés"
+                  focused={focused}
+                  tint={colors.iconRemboursements}
+                />
               ),
             }}
           />
@@ -163,7 +202,11 @@ export default function TabsLayout() {
                 <NavIcon name="banque" focused={focused} />
               ),
               tabBarLabel: ({ focused }) => (
-                <TabLabel label="3 Virements" focused={focused} />
+                <TabLabel
+                  label="3 Virements"
+                  focused={focused}
+                  tint={colors.iconBanque}
+                />
               ),
             }}
           />
@@ -175,7 +218,11 @@ export default function TabsLayout() {
                 <NavIcon name="preuves" focused={focused} />
               ),
               tabBarLabel: ({ focused }) => (
-                <TabLabel label="Preuves" focused={focused} />
+                <TabLabel
+                  label="Preuves"
+                  focused={focused}
+                  tint={colors.iconPreuves}
+                />
               ),
             }}
           />
@@ -189,7 +236,7 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     flexDirection: 'row',
-    backgroundColor: colors.background,
+    ...pastelBackgroundStyle,
   },
   main: {
     flex: 1,
@@ -197,7 +244,7 @@ const styles = StyleSheet.create({
   },
   sideNav: {
     width: 240,
-    backgroundColor: colors.surface,
+    backgroundColor: 'rgba(255, 252, 250, 0.82)',
     borderRightWidth: 1,
     borderRightColor: colors.border,
     paddingTop: 28,
@@ -217,16 +264,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  sideItemFocused: {
-    backgroundColor: colors.accentSoft,
-  },
   sideItemLabel: {
     flex: 1,
     fontSize: 13,
     fontWeight: '600',
     color: colors.textMuted,
-  },
-  sideItemLabelFocused: {
-    color: colors.accent,
   },
 });

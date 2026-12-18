@@ -1,10 +1,11 @@
+import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import {
   careExpenseCategoryLabel,
   normalizeCareExpenseCategory,
 } from '@/domain/careExpenseCategory';
 import type { CareExpenseCategory } from '@/types/remboursement';
-import { colors } from '@/theme/colors';
+import { categoryTheme, tagSwatch } from '@/theme/categoryTheme';
 
 type CarePillsProps = {
   category?: CareExpenseCategory | null;
@@ -21,6 +22,7 @@ export function CarePills({
 }: CarePillsProps) {
   const normalized = normalizeCareExpenseCategory(category);
   const showCategory = showAutre || normalized !== 'autre' || Boolean(category);
+  const theme = categoryTheme(normalized);
 
   if (!showCategory && tagLabels.length === 0) {
     return null;
@@ -29,17 +31,32 @@ export function CarePills({
   return (
     <View style={styles.row}>
       {showCategory ? (
-        <View style={[styles.pill, styles.category]}>
-          <Text style={[styles.pillText, styles.categoryText]}>
+        <View
+          style={[
+            styles.pill,
+            { backgroundColor: theme.soft, borderColor: theme.border },
+          ]}
+        >
+          <Ionicons name={theme.icon} size={12} color={theme.tint} />
+          <Text style={[styles.pillText, { color: theme.tint }]}>
             {careExpenseCategoryLabel(normalized)}
           </Text>
         </View>
       ) : null}
-      {tagLabels.map((label) => (
-        <View key={label} style={styles.pill}>
-          <Text style={styles.pillText}>{label}</Text>
-        </View>
-      ))}
+      {tagLabels.map((label) => {
+        const swatch = tagSwatch(label);
+        return (
+          <View
+            key={label}
+            style={[
+              styles.pill,
+              { backgroundColor: swatch.soft, borderColor: swatch.border },
+            ]}
+          >
+            <Text style={[styles.pillText, { color: swatch.tint }]}>{label}</Text>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -51,23 +68,16 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 3,
-    backgroundColor: colors.editSoft,
     borderWidth: 1,
-    borderColor: colors.editBorder,
-  },
-  category: {
-    backgroundColor: colors.accentSoft,
-    borderColor: colors.accent,
   },
   pillText: {
     fontSize: 11,
     fontWeight: '600',
-    color: colors.edit,
-  },
-  categoryText: {
-    color: colors.accent,
   },
 });

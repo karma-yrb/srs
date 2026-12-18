@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
   },
   deleteChip: {
     backgroundColor: colors.dangerSoft,
-    borderColor: '#F5C2C2',
+    borderColor: colors.dangerBorder,
   },
   editLabel: {
     fontSize: 12,

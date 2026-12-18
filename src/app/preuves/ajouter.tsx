@@ -57,8 +57,8 @@ const PARCOURS_OPTIONS: {
   {
     value: 'releve_mutuelle',
     label: '2 · Mutuelle',
-    icon: 'remboursements',
-    ...pickTheme('remboursements'),
+    icon: 'mutuelle',
+    ...pickTheme('mutuelle'),
   },
   {
     value: 'virement_banque',
@@ -318,7 +318,7 @@ export default function AjouterPreuveScreen() {
         </>
       ) : (
         <NoticeBanner
-          tone="info"
+          tone="mutuelle"
           title="Import mutuelle via modèle Excel"
           message="Téléchargez le modèle SRS, conservez les en-têtes Date · Montant · Intitulé · Référence, remplacez les lignes d’exemple par vos remboursements, puis importez le .xlsx. Images et PDF ne sont pas acceptés pour la mutuelle."
         />

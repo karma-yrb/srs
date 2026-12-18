@@ -94,6 +94,7 @@ export default function VirementsScreen() {
       <ActiveBeneficiaryPicker />
       <PrimaryButton
         label="Ajouter un virement banque"
+        tint={colors.iconBanque}
         onPress={() =>
           router.push({
             pathname: '/preuves/ajouter',
@@ -120,9 +121,18 @@ export default function VirementsScreen() {
         <InfoCard
           key={transfer.id}
           title={transfer.label}
-          meta={`${formatDisplayDate(transfer.receivedAt)} · ${transfer.linkedReimbursementIds.length} lien(s)`}
+          date={formatDisplayDate(transfer.receivedAt)}
+          meta={`${transfer.linkedReimbursementIds.length} lien(s)`}
           amount={centsToEuroLabel(transfer.amountCents)}
+          amountColor={colors.iconBanque}
           badge={`Source · ${transfer.source}`}
+          badgeTone={
+            transfer.source === 'mutuelle'
+              ? 'mutuelle'
+              : transfer.source === 'cpam'
+                ? 'cpam'
+                : 'banque'
+          }
           selectable={selection.active}
           selected={selection.isSelected(transfer.id)}
           onToggleSelect={() => selection.toggle(transfer.id)}

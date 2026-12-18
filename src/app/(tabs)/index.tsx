@@ -104,15 +104,15 @@ export default function DashboardScreen() {
     >
       <ActiveBeneficiaryPicker />
       <View style={styles.summaryRow}>
-        <View style={styles.summaryCard}>
+        <View style={[styles.summaryCard, styles.summaryReste]}>
           <Text style={styles.summaryLabel}>Reste à charge</Text>
-          <Text style={styles.summaryValue}>
+          <Text style={[styles.summaryValue, styles.summaryResteValue]}>
             {centsToEuroLabel(remainingTotal)}
           </Text>
         </View>
-        <View style={styles.summaryCard}>
+        <View style={[styles.summaryCard, styles.summaryWait]}>
           <Text style={styles.summaryLabel}>En attente</Text>
-          <Text style={styles.summaryValue}>
+          <Text style={[styles.summaryValue, styles.summaryWaitValue]}>
             {awaitingCpam + awaitingMutual}
           </Text>
         </View>
@@ -230,12 +230,18 @@ const styles = StyleSheet.create({
   },
   summaryCard: {
     flex: 1,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
     borderWidth: 1,
     borderRadius: 16,
     padding: 16,
     gap: 6,
+  },
+  summaryReste: {
+    backgroundColor: colors.summaryReste,
+    borderColor: colors.summaryResteBorder,
+  },
+  summaryWait: {
+    backgroundColor: colors.summaryWait,
+    borderColor: colors.summaryWaitBorder,
   },
   summaryLabel: {
     fontSize: 13,
@@ -245,5 +251,11 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '700',
     color: colors.text,
+  },
+  summaryResteValue: {
+    color: colors.accent,
+  },
+  summaryWaitValue: {
+    color: colors.edit,
   },
 });

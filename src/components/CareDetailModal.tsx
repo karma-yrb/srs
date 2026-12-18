@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   amountBox: {
-    backgroundColor: colors.background,
+    backgroundColor: colors.summaryReste,
     borderRadius: 12,
     padding: 12,
     gap: 4,

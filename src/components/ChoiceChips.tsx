@@ -1,5 +1,7 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/theme/colors';
+import { categoryTheme, isCareExpenseCategory } from '@/theme/categoryTheme';
 
 type ChoiceChipsProps<T extends string> = {
   label: string;
@@ -20,15 +22,35 @@ export function ChoiceChips<T extends string>({
       <View style={styles.row}>
         {options.map((option) => {
           const selected = option.value === value;
+          const theme = isCareExpenseCategory(option.value)
+            ? categoryTheme(option.value)
+            : null;
           return (
             <Pressable
               key={option.value}
               accessibilityRole="button"
               onPress={() => onChange(option.value)}
-              style={[styles.chip, selected && styles.chipSelected]}
+              style={[
+                styles.chip,
+                theme
+                  ? {
+                      borderColor: selected ? theme.tint : theme.border,
+                      backgroundColor: theme.soft,
+                      borderWidth: selected ? 2 : 1,
+                    }
+                  : selected && styles.chipSelected,
+              ]}
             >
+              {theme ? (
+                <Ionicons name={theme.icon} size={14} color={theme.tint} />
+              ) : null}
               <Text
-                style={[styles.chipLabel, selected && styles.chipLabelSelected]}
+                style={[
+                  styles.chipLabel,
+                  theme
+                    ? { color: theme.tint }
+                    : selected && styles.chipLabelSelected,
+                ]}
               >
                 {option.label}
               </Text>
@@ -55,6 +77,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
