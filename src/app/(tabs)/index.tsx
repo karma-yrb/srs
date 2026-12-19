@@ -11,6 +11,7 @@ import { Screen } from '@/components/Screen';
 import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import { careMatchesFilters, resolveTagLabels } from '@/domain/careTags';
 import { careStatusLabel } from '@/domain/careStatus';
+import { remainingChargeSummary } from '@/domain/remainingChargeSummary';
 import { centsToEuroLabel } from '@/utils/money';
 import { useListSelection } from '@/hooks/useListSelection';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
@@ -52,13 +53,7 @@ export default function DashboardScreen() {
   );
   const selection = useListSelection(careIds);
 
-  const remainingTotal = filteredReconciliations.reduce((sum, item) => {
-    // Sans montant payé, le reste à charge n’est pas calculable (0 € trompeur).
-    if (item.careExpense.amountPaidCents <= 0) {
-      return sum;
-    }
-    return sum + item.remainingChargeCents;
-  }, 0);
+  const remaining = remainingChargeSummary(filteredReconciliations);
   const awaitingMutual = filteredReconciliations.filter(
     (item) => item.mutual?.status === 'attendu',
   ).length;
@@ -104,13 +99,20 @@ export default function DashboardScreen() {
     >
       <ActiveBeneficiaryPicker />
       <View style={styles.summaryRow}>
-        <View style={[styles.summaryCard, styles.summaryReste]}>
+        <View style={styles.summaryCard}>
           <Text style={styles.summaryLabel}>Reste à charge</Text>
-          <Text style={[styles.summaryValue, styles.summaryResteValue]}>
-            {centsToEuroLabel(remainingTotal)}
+          <Text
+            style={[
+              styles.summaryValue,
+              remaining.known
+                ? styles.summaryResteValue
+                : styles.summaryUnknownValue,
+            ]}
+          >
+            {remaining.text}
           </Text>
         </View>
-        <View style={[styles.summaryCard, styles.summaryWait]}>
+        <View style={styles.summaryCard}>
           <Text style={styles.summaryLabel}>En attente</Text>
           <Text style={[styles.summaryValue, styles.summaryWaitValue]}>
             {awaitingCpam + awaitingMutual}
@@ -123,6 +125,7 @@ export default function DashboardScreen() {
           title="Preuves à classer"
           meta={`${linesToClassify.length} ligne(s) OCR validée(s) sans soin`}
           badge="Action"
+          badgeTone="soins"
           onPress={() => router.push('/preuves')}
         />
       ) : null}
@@ -133,6 +136,10 @@ export default function DashboardScreen() {
         tagIds={filterTagIds}
         onTagIdsChange={setFilterTagIds}
         vocabulary={tagVocabulary}
+        collapsible
+        discrete
+        storageKey="srs.ui.synthese.filter.expanded"
+        defaultExpanded={false}
       />
 
       <ListToolbar
@@ -146,6 +153,7 @@ export default function DashboardScreen() {
         onSelectAll={selection.selectAll}
         onClearSelection={selection.clear}
         onDeleteSelected={askDeleteSelected}
+        splitCount
       />
 
       {filteredReconciliations.map((item) => {
@@ -170,11 +178,13 @@ export default function DashboardScreen() {
             meta={`${formatDisplayDate(item.careExpense.careDate)} · ${statusParts.join(' · ')}`}
             amount={amount.text}
             amountTone={amount.tone}
+            amountColor={colors.iconSynthese}
             badge={
               paidKnown
                 ? 'Reste à charge'
                 : careStatusLabel(item.careExpense.status)
             }
+            badgeTone="soins"
             selectable={selection.active}
             selected={selection.isSelected(item.careExpense.id)}
             onToggleSelect={() => selection.toggle(item.careExpense.id)}
@@ -188,6 +198,7 @@ export default function DashboardScreen() {
               category={item.careExpense.category}
               tagLabels={resolveTagLabels(tagVocabulary, item.careExpense.tags)}
               showAutre
+              discrete
             />
           </InfoCard>
         );
@@ -234,14 +245,8 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     gap: 6,
-  },
-  summaryReste: {
     backgroundColor: colors.summaryReste,
     borderColor: colors.summaryResteBorder,
-  },
-  summaryWait: {
-    backgroundColor: colors.summaryWait,
-    borderColor: colors.summaryWaitBorder,
   },
   summaryLabel: {
     fontSize: 13,
@@ -253,9 +258,14 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   summaryResteValue: {
-    color: colors.accent,
+    color: colors.iconSynthese,
+  },
+  summaryUnknownValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.textMuted,
   },
   summaryWaitValue: {
-    color: colors.edit,
+    color: colors.iconSynthese,
   },
 });

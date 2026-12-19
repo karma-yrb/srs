@@ -18,6 +18,11 @@ type ListToolbarProps = {
   onDeleteSelected: () => void;
   /** Masquer le bouton sélection (liste vide). */
   allowSelection?: boolean;
+  /**
+   * Compteur sur sa propre ligne ; actions de sélection sur une seule ligne
+   * (Synthèse).
+   */
+  splitCount?: boolean;
 };
 
 /**
@@ -36,65 +41,93 @@ export function ListToolbar({
   onClearSelection,
   onDeleteSelected,
   allowSelection = true,
+  splitCount = false,
 }: ListToolbarProps) {
+  const selectAllButton = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={allSelected ? 'Tout désélectionner' : 'Tout sélectionner'}
+      onPress={allSelected ? onClearSelection : onSelectAll}
+      style={({ pressed }) => [styles.chip, styles.neutralChip, pressed && styles.pressed]}
+    >
+      <Ionicons
+        name={allSelected ? 'checkbox-outline' : 'square-outline'}
+        size={14}
+        color={colors.edit}
+      />
+      <Text style={styles.editLabel}>
+        {splitCount
+          ? allSelected
+            ? 'Aucun'
+            : 'Tout sélectionner'
+          : allSelected
+            ? 'Aucun'
+            : 'Tout'}
+      </Text>
+    </Pressable>
+  );
+
+  const selectionActions = (
+    <View style={[styles.actions, splitCount && styles.actionsSingleLine]}>
+      <Text style={styles.selectedLabel} numberOfLines={1}>
+        {selectedCount} sélectionné{selectedCount > 1 ? 's' : ''}
+      </Text>
+      {selectAllButton}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Supprimer la sélection"
+        disabled={selectedCount === 0}
+        onPress={onDeleteSelected}
+        style={({ pressed }) => [
+          styles.chip,
+          styles.deleteChip,
+          selectedCount === 0 && styles.disabled,
+          pressed && selectedCount > 0 && styles.pressed,
+        ]}
+      >
+        <Ionicons name="trash" size={13} color={colors.danger} />
+        <Text style={styles.deleteLabel}>Supprimer</Text>
+      </Pressable>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Annuler la sélection"
+        onPress={onExitSelection}
+        style={({ pressed }) => [styles.chip, styles.neutralChip, pressed && styles.pressed]}
+      >
+        <Text style={styles.neutralLabel}>Annuler</Text>
+      </Pressable>
+    </View>
+  );
+
+  const enterButton =
+    allowSelection && total > 0 ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Sélection multiple"
+        onPress={onEnterSelection}
+        style={({ pressed }) => [styles.chip, styles.neutralChip, pressed && styles.pressed]}
+      >
+        <Ionicons name="checkbox-outline" size={14} color={colors.edit} />
+        <Text style={styles.editLabel}>Sélectionner</Text>
+      </Pressable>
+    ) : null;
+
+  if (splitCount) {
+    return (
+      <View style={styles.splitWrap}>
+        <View style={styles.splitCountRow}>
+          <CountChip count={total} label={itemLabel} />
+          {!selectionActive ? enterButton : null}
+        </View>
+        {selectionActive ? selectionActions : null}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.wrap}>
       <CountChip count={total} label={itemLabel} />
-      {selectionActive ? (
-        <View style={styles.actions}>
-          <Text style={styles.selectedLabel}>
-            {selectedCount} sélectionné{selectedCount > 1 ? 's' : ''}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={allSelected ? 'Tout désélectionner' : 'Tout sélectionner'}
-            onPress={allSelected ? onClearSelection : onSelectAll}
-            style={({ pressed }) => [styles.chip, styles.neutralChip, pressed && styles.pressed]}
-          >
-            <Ionicons
-              name={allSelected ? 'checkbox-outline' : 'square-outline'}
-              size={14}
-              color={colors.edit}
-            />
-            <Text style={styles.editLabel}>
-              {allSelected ? 'Aucun' : 'Tout'}
-            </Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Supprimer la sélection"
-            disabled={selectedCount === 0}
-            onPress={onDeleteSelected}
-            style={({ pressed }) => [
-              styles.chip,
-              styles.deleteChip,
-              selectedCount === 0 && styles.disabled,
-              pressed && selectedCount > 0 && styles.pressed,
-            ]}
-          >
-            <Ionicons name="trash" size={13} color={colors.danger} />
-            <Text style={styles.deleteLabel}>Supprimer</Text>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Annuler la sélection"
-            onPress={onExitSelection}
-            style={({ pressed }) => [styles.chip, styles.neutralChip, pressed && styles.pressed]}
-          >
-            <Text style={styles.neutralLabel}>Annuler</Text>
-          </Pressable>
-        </View>
-      ) : allowSelection && total > 0 ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Sélection multiple"
-          onPress={onEnterSelection}
-          style={({ pressed }) => [styles.chip, styles.neutralChip, pressed && styles.pressed]}
-        >
-          <Ionicons name="checkbox-outline" size={14} color={colors.edit} />
-          <Text style={styles.editLabel}>Sélectionner</Text>
-        </Pressable>
-      ) : null}
+      {selectionActive ? selectionActions : enterButton}
     </View>
   );
 }
@@ -106,6 +139,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
+  splitWrap: {
+    gap: 8,
+  },
+  splitCountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -113,10 +155,17 @@ const styles = StyleSheet.create({
     gap: 6,
     flex: 1,
   },
+  actionsSingleLine: {
+    flexWrap: 'nowrap',
+    flex: 0,
+    width: '100%',
+  },
   selectedLabel: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '600',
     color: colors.textMuted,
+    flexShrink: 1,
+    minWidth: 0,
   },
   chip: {
     flexDirection: 'row',
@@ -126,6 +175,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 8,
     borderWidth: 1,
+    flexShrink: 0,
   },
   neutralChip: {
     backgroundColor: colors.editSoft,

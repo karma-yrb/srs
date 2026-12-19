@@ -6,12 +6,15 @@ import {
 } from '@/domain/careExpenseCategory';
 import type { CareExpenseCategory } from '@/types/remboursement';
 import { categoryTheme, tagSwatch } from '@/theme/categoryTheme';
+import { colors } from '@/theme/colors';
 
 type CarePillsProps = {
   category?: CareExpenseCategory | null;
   tagLabels?: string[];
   /** Affiche la pastille catégorie même si `autre`. */
   showAutre?: boolean;
+  /** Pastilles neutres (Synthèse) : moins de couleurs simultanées. */
+  discrete?: boolean;
 };
 
 /** Pastilles catégorie + tags sous le titre d’un soin. */
@@ -19,10 +22,12 @@ export function CarePills({
   category,
   tagLabels = [],
   showAutre = false,
+  discrete = false,
 }: CarePillsProps) {
   const normalized = normalizeCareExpenseCategory(category);
   const showCategory = showAutre || normalized !== 'autre' || Boolean(category);
   const theme = categoryTheme(normalized);
+  const discreteTint = colors.textMuted;
 
   if (!showCategory && tagLabels.length === 0) {
     return null;
@@ -34,11 +39,22 @@ export function CarePills({
         <View
           style={[
             styles.pill,
-            { backgroundColor: theme.soft, borderColor: theme.border },
+            discrete
+              ? styles.pillDiscrete
+              : { backgroundColor: theme.soft, borderColor: theme.border },
           ]}
         >
-          <Ionicons name={theme.icon} size={12} color={theme.tint} />
-          <Text style={[styles.pillText, { color: theme.tint }]}>
+          <Ionicons
+            name={theme.icon}
+            size={12}
+            color={discrete ? discreteTint : theme.tint}
+          />
+          <Text
+            style={[
+              styles.pillText,
+              { color: discrete ? discreteTint : theme.tint },
+            ]}
+          >
             {careExpenseCategoryLabel(normalized)}
           </Text>
         </View>
@@ -50,10 +66,19 @@ export function CarePills({
             key={label}
             style={[
               styles.pill,
-              { backgroundColor: swatch.soft, borderColor: swatch.border },
+              discrete
+                ? styles.pillDiscrete
+                : { backgroundColor: swatch.soft, borderColor: swatch.border },
             ]}
           >
-            <Text style={[styles.pillText, { color: swatch.tint }]}>{label}</Text>
+            <Text
+              style={[
+                styles.pillText,
+                { color: discrete ? discreteTint : swatch.tint },
+              ]}
+            >
+              {label}
+            </Text>
           </View>
         );
       })}
@@ -79,5 +104,9 @@ const styles = StyleSheet.create({
   pillText: {
     fontSize: 11,
     fontWeight: '600',
+  },
+  pillDiscrete: {
+    backgroundColor: colors.surfaceMuted,
+    borderColor: colors.border,
   },
 });
