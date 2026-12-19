@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.37.0",
+    "date": "2026-12-19",
+    "summary": "replier le filtre, calmer les couleurs et stabiliser la sélection.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "synthese: replier le filtre, calmer les couleurs et stabiliser la sélection"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.36.0",
     "date": "2026-12-19",
     "summary": "purger CPAM, mutuelle et virements en gardant les dépenses.",

@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.37.0] — 2026-12-19
+
+replier le filtre, calmer les couleurs et stabiliser la sélection.
+
+### Fonctionnalités
+
+- synthese: replier le filtre, calmer les couleurs et stabiliser la sélection
+
 ## [0.36.0] — 2026-12-19
 
 purger CPAM, mutuelle et virements en gardant les dépenses.
@@ -681,3 +689,4 @@ déploiement GitHub Pages.
 [0.34.0]: https://github.com/karma-yrb/srs/releases/tag/v0.34.0
 [0.35.0]: https://github.com/karma-yrb/srs/releases/tag/v0.35.0
 [0.36.0]: https://github.com/karma-yrb/srs/releases/tag/v0.36.0
+[0.37.0]: https://github.com/karma-yrb/srs/releases/tag/v0.37.0
