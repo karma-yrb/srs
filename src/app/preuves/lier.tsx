@@ -26,7 +26,6 @@ import {
 import {
   findSiblingLinesByReference,
   formatReferenceMeta,
-  groupComparableAmountCents,
   groupLinesByReference,
 } from '@/domain/cpamMatching';
 import { careStatusLabel } from '@/domain/careStatus';
@@ -46,6 +45,7 @@ import {
 } from '@/domain/cpamLineRole';
 import {
   buildCpamLotCalculation,
+  cpamGroupLinkBannerMessage,
   cpamPrincipalAmountLabel,
   datesForCpamLine,
 } from '@/domain/cpamScreenDisplay';
@@ -362,9 +362,6 @@ export default function LierPreuveScreen() {
     );
   }
 
-  const comparable =
-    refGroup != null ? groupComparableAmountCents(refGroup) : null;
-
   return (
     <Screen
       title="Rattacher au soin"
@@ -436,11 +433,7 @@ export default function LierPreuveScreen() {
                 ? `Même opération consultation (${siblings.length + 1} lignes)`
                 : `Même réf CPAM (${siblings.length + 1} lignes)`
           }
-          message={`${refGroup.summaryLabel}. Codes : ${refGroup.natureCodes.join(', ') || '—'}. Versé net ${centsToEuroLabel(refGroup.totalVersedCents)}${
-            comparable != null && comparable > 0
-              ? ` · comparable PH/HD ou honoraires ${centsToEuroLabel(comparable)}`
-              : ''
-          }. Vous pouvez rattacher les ${batchLineIds.length} lignes sœurs d’un coup (création ou lien).`}
+          message={cpamGroupLinkBannerMessage(refGroup, batchLineIds.length)}
         />
       ) : null}
 

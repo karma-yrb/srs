@@ -2,6 +2,7 @@ import {
   isCpamInformationLine,
   isCpamInsuredLotLine,
 } from '@/domain/cpamLineRole';
+import type { CpamRefGroup } from '@/domain/cpamMatching';
 import type { ExtractedLine, ProofBatch } from '@/types/preuve';
 import type {
   BankTransfer,
@@ -361,4 +362,47 @@ export function cpamReimbursementAmountLabel(input: {
     }
   }
   return undefined;
+}
+
+type CpamGroupDisplay = Pick<
+  CpamRefGroup,
+  'totalVersedCents' | 'lines' | 'natureCodes' | 'summaryLabel'
+>;
+
+/**
+ * Montant principal d’une opération CPAM agrégée : le net signé,
+ * retenues comprises. Jamais le « comparable » (somme hors retenues).
+ */
+export function cpamGroupPrincipalAmountLabel(
+  group: Pick<CpamGroupDisplay, 'totalVersedCents' | 'lines'>,
+): string | undefined {
+  const netLabel = euroLabelIfPresent(group.totalVersedCents);
+  if (netLabel) {
+    return netLabel;
+  }
+  const anchor = group.lines[0];
+  return anchor ? cpamPrincipalAmountLabel(anchor) : undefined;
+}
+
+/** Meta de la carte opération à classer : codes du lot, sans second montant. */
+export function cpamGroupClassifyMeta(
+  group: Pick<CpamGroupDisplay, 'lines' | 'natureCodes'>,
+  information: boolean,
+): string {
+  const codes = group.natureCodes.join(', ') || '—';
+  return `${information ? 'Pour information' : 'Opération CPAM'} · ${group.lines.length} lignes · ${codes}`;
+}
+
+/**
+ * Bannière « même opération » au rattachement : versé net du lot,
+ * sans montant comparable qui contredirait le net.
+ */
+export function cpamGroupLinkBannerMessage(
+  group: CpamGroupDisplay,
+  batchLineCount: number,
+): string {
+  const codes = group.natureCodes.join(', ') || '—';
+  const net = euroLabelIfPresent(group.totalVersedCents);
+  const netClause = net ? ` Versé net ${net}.` : '';
+  return `${group.summaryLabel}. Codes : ${codes}.${netClause} Vous pouvez rattacher les ${batchLineCount} lignes sœurs d’un coup (création ou lien).`;
 }

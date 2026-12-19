@@ -6,10 +6,11 @@ import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import { isCpamInformationLine } from '@/domain/cpamLineRole';
 import {
   formatReferenceMeta,
-  groupComparableAmountCents,
   type CpamRefGroup,
 } from '@/domain/cpamMatching';
 import {
+  cpamGroupClassifyMeta,
+  cpamGroupPrincipalAmountLabel,
   cpamPrincipalAmountLabel,
   datesForCpamLine,
 } from '@/domain/cpamScreenDisplay';
@@ -37,23 +38,15 @@ export function ClassifyGroupCard({
 }: Props) {
   const anchor = group.lines[0];
   const hasDup = group.lines.some((line) => duplicateIds.has(line.id));
-  const comparable = groupComparableAmountCents(group);
   const information = group.lines.every((line) => isCpamInformationLine(line));
-  const amountLabel =
-    group.totalVersedCents !== 0
-      ? centsToEuroLabel(group.totalVersedCents)
-      : cpamPrincipalAmountLabel(anchor);
+  const amountLabel = cpamGroupPrincipalAmountLabel(group);
 
   return (
     <InfoCard
       key={`ref-${group.matchingKey}`}
       title={group.summaryLabel}
       date={formatDisplayDate(group.date)}
-      meta={`${information ? 'Pour information' : 'Opération CPAM'} · ${group.lines.length} lignes · ${group.natureCodes.join(', ') || '—'}${
-        comparable > 0
-          ? ` · comparable ${centsToEuroLabel(comparable)}`
-          : ''
-      }`}
+      meta={cpamGroupClassifyMeta(group, information)}
       amount={amountLabel}
       badge={
         hasDup
