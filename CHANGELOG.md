@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.37.2] — 2026-12-19
+
+afficher le net du lot sans le comparable hors retenues.
+
+### Correctifs
+
+- preuves: afficher le net du lot sans le comparable hors retenues
+
 ## [0.37.1] — 2026-12-19
 
 garder la sélection lisible et le détail utilisable sur mobile.
@@ -699,3 +707,4 @@ déploiement GitHub Pages.
 [0.36.0]: https://github.com/karma-yrb/srs/releases/tag/v0.36.0
 [0.37.0]: https://github.com/karma-yrb/srs/releases/tag/v0.37.0
 [0.37.1]: https://github.com/karma-yrb/srs/releases/tag/v0.37.1
+[0.37.2]: https://github.com/karma-yrb/srs/releases/tag/v0.37.2

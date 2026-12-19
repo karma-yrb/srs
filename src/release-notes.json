@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.37.2",
+    "date": "2026-12-19",
+    "summary": "afficher le net du lot sans le comparable hors retenues.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "preuves: afficher le net du lot sans le comparable hors retenues"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.37.1",
     "date": "2026-12-19",
     "summary": "garder la sélection lisible et le détail utilisable sur mobile.",
