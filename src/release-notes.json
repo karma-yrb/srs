@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.33.0",
+    "date": "2026-12-19",
+    "summary": "suggérer le virement bancaire sur le total de versement Ameli.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "cpam: suggérer le virement bancaire sur le total de versement Ameli"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.32.0",
     "date": "2026-12-19",
     "summary": "persister le lot de versement Ameli dans le snapshot.",
