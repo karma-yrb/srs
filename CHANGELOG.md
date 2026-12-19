@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.38.2] — 2026-12-19
+
+afficher le net du lot dans l’en-tête de rattachement.
+
+### Correctifs
+
+- preuves: afficher le net du lot dans l’en-tête de rattachement
+
 ## [0.38.1] — 2026-12-19
 
 republier main après le bump et aligner version.json.
@@ -726,3 +734,4 @@ déploiement GitHub Pages.
 [0.37.2]: https://github.com/karma-yrb/srs/releases/tag/v0.37.2
 [0.38.0]: https://github.com/karma-yrb/srs/releases/tag/v0.38.0
 [0.38.1]: https://github.com/karma-yrb/srs/releases/tag/v0.38.1
+[0.38.2]: https://github.com/karma-yrb/srs/releases/tag/v0.38.2

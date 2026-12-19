@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.38.2",
+    "date": "2026-12-19",
+    "summary": "afficher le net du lot dans l’en-tête de rattachement.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "preuves: afficher le net du lot dans l’en-tête de rattachement"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.38.1",
     "date": "2026-12-19",
     "summary": "republier main après le bump et aligner version.json.",
