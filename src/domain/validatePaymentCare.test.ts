@@ -81,4 +81,33 @@ describe('minimizeValidatedLine', () => {
     assert.equal(next.careExpenseId, 'care-new');
     assert.equal(next.label, 'Nouveau soin');
   });
+
+  it('conserve payé, base, taux, rôle et total de versement après purge', () => {
+    const source = line({
+      id: 'l5',
+      proofType: 'releve_cpam',
+      amountCents: 3000,
+      rawText: 'TELESEANCE',
+      paidCents: 5000,
+      baseCents: 5000,
+      ratePercent: 60,
+      section: 'remboursements',
+      role: 'versement_assure',
+      paymentDate: '2026-11-04',
+      paymentTotalCents: 900,
+    });
+    const next = minimizeValidatedLine(source, {
+      amountCents: 3000,
+      label: 'TELESEANCE (PSS)',
+    });
+    assert.equal(next.amountCents, 3000);
+    assert.equal(next.paidCents, 5000);
+    assert.equal(next.baseCents, 5000);
+    assert.equal(next.ratePercent, 60);
+    assert.equal(next.section, 'remboursements');
+    assert.equal(next.role, 'versement_assure');
+    assert.equal(next.paymentDate, '2026-11-04');
+    assert.equal(next.paymentTotalCents, 900);
+    assert.equal(next.rawText, undefined);
+  });
 });

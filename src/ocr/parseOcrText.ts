@@ -2,7 +2,7 @@ import {
   isCpamTiersPayantLine,
   stripCpamTiersPayantLines,
 } from '@/domain/cpamTiersPayant';
-import type { ProofType } from '@/types/preuve';
+import type { CpamPersistedLineFields, ProofType } from '@/types/preuve';
 
 export type ParsedOcrFields = {
   date?: string;
@@ -12,7 +12,7 @@ export type ParsedOcrFields = {
   /** Code nature CPAM (PH7, CS…) — classification, pas clé de matching. */
   natureCode?: string;
   confidence: number;
-};
+} & CpamPersistedLineFields;
 
 const DATE_PATTERNS = [
   /\b(\d{2})[./-](\d{2})[./-](\d{4})\b/,

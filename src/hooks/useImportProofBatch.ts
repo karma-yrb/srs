@@ -9,6 +9,10 @@ import {
   careCategoryLabel,
   type CareImportCategory,
 } from '@/domain/careCategory';
+import {
+  mergePaymentTotals,
+  pickCpamPersistedLineFields,
+} from '@/domain/cpamPersistedFields';
 import { countDuplicateDrafts } from '@/domain/duplicateProof';
 import { type ImportKind } from '@/import/detectImport';
 import {
@@ -21,6 +25,8 @@ import { runOcrOnImages } from '@/ocr/runOcr';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import type {
+  CpamPaymentTotal,
+  CpamPersistedLineFields,
   LineExtractionSource,
   ProofSourceKind,
   ProofType,
@@ -51,7 +57,36 @@ type LineDraft = {
   rawText?: string;
   confidence: number;
   ocrSource: LineExtractionSource;
-};
+} & CpamPersistedLineFields;
+
+function draftFromParsedRow(
+  proofType: ProofType,
+  row: {
+    date?: string;
+    amountCents?: number;
+    label?: string;
+    reference?: string;
+    natureCode?: string;
+    rawText?: string;
+    confidence: number;
+    ocrSource: LineExtractionSource;
+  } & CpamPersistedLineFields,
+  beneficiaryId: string,
+): LineDraft {
+  return {
+    proofType,
+    date: row.date,
+    amountCents: row.amountCents,
+    label: row.label,
+    reference: row.reference,
+    natureCode: row.natureCode,
+    beneficiaryId,
+    rawText: row.rawText,
+    confidence: row.confidence,
+    ocrSource: row.ocrSource,
+    ...pickCpamPersistedLineFields(row),
+  };
+}
 
 function uniqueSourceKind(kinds: PendingKind[]): ProofSourceKind | undefined {
   const set = new Set(kinds);
@@ -143,6 +178,7 @@ export function useImportProofBatch() {
 
       try {
         const drafts: LineDraft[] = [];
+        const paymentTotalLists: CpamPaymentTotal[][] = [];
         const imageFiles = files.filter((file) => file.kind === 'image');
         const excelFiles = files.filter((file) => file.kind === 'excel');
         const pdfFiles = files.filter((file) => file.kind === 'pdf');
@@ -162,30 +198,24 @@ export function useImportProofBatch() {
         };
 
         if (!isMutuelle && imageFiles.length > 0) {
-          const ocrResults = await runOcrOnImages(
+          const ocrParse = await runOcrOnImages(
             imageFiles.map((file) => file.uri),
             proofType,
             importCategory,
             cpamOptions,
           );
           const kept = filterRowsForActiveBeneficiary(
-            ocrResults,
+            ocrParse.rows,
             activeBeneficiary,
             beneficiaries,
           );
           for (const result of kept) {
-            drafts.push({
-              proofType,
-              date: result.date,
-              amountCents: result.amountCents,
-              label: result.label,
-              reference: result.reference,
-              natureCode: result.natureCode,
-              beneficiaryId: activeBeneficiaryId,
-              rawText: result.rawText,
-              confidence: result.confidence,
-              ocrSource: result.ocrSource,
-            });
+            drafts.push(
+              draftFromParsedRow(proofType, result, activeBeneficiaryId),
+            );
+          }
+          if (ocrParse.paymentTotals.length > 0) {
+            paymentTotalLists.push(ocrParse.paymentTotals);
           }
         }
 
@@ -274,12 +304,13 @@ export function useImportProofBatch() {
             const fileName = pdf.fileName ?? 'fichier PDF';
             try {
               const buffer = await fetchArrayBuffer(pdf.uri);
-              const rows = await parsePdfBuffer(
+              const parsedPdf = await parsePdfBuffer(
                 buffer,
                 proofType,
                 importCategory,
                 cpamOptions,
               );
+              const rows = parsedPdf.rows;
               if (rows.length === 0) {
                 fileFailures.push({
                   fileName,
@@ -302,18 +333,12 @@ export function useImportProofBatch() {
                 continue;
               }
               for (const row of kept) {
-                drafts.push({
-                  proofType,
-                  date: row.date,
-                  amountCents: row.amountCents,
-                  label: row.label,
-                  reference: row.reference,
-                  natureCode: row.natureCode,
-                  beneficiaryId: activeBeneficiaryId,
-                  rawText: row.rawText,
-                  confidence: row.confidence,
-                  ocrSource: row.ocrSource,
-                });
+                drafts.push(
+                  draftFromParsedRow(proofType, row, activeBeneficiaryId),
+                );
+              }
+              if (parsedPdf.paymentTotals.length > 0) {
+                paymentTotalLists.push(parsedPdf.paymentTotals);
               }
               successFileNames.push(fileName);
             } catch (err) {
@@ -389,6 +414,7 @@ export function useImportProofBatch() {
           }
         }
 
+        const paymentTotals = mergePaymentTotals(paymentTotalLists);
         const { lineIds } = createBatchWithLines({
           proofType,
           drafts,
@@ -396,6 +422,7 @@ export function useImportProofBatch() {
           sourceFileNames:
             sourceFileNames.length > 0 ? sourceFileNames : undefined,
           note: composeBatchNote(kinds, fileFailures),
+          paymentTotals: paymentTotals.length > 0 ? paymentTotals : undefined,
         });
 
         const firstLineId = lineIds[0];

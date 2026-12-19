@@ -1,3 +1,4 @@
+import { pickCpamPersistedLineFields } from '@/domain/cpamPersistedFields';
 import type { ExtractedLine, ProofType } from '@/types/preuve';
 
 export type ValidationLinePatch = Partial<
@@ -60,5 +61,6 @@ export function minimizeValidatedLine(
     validationStatus:
       cleanedPatch.validationStatus ??
       (careExpenseId ? 'classee' : 'a_classer'),
+    ...pickCpamPersistedLineFields(merged),
   };
 }

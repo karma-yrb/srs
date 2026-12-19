@@ -12,7 +12,16 @@ import {
   shouldDropCpamBlockClosedByTiersPayant,
   stripCpamTiersPayantLines,
 } from '@/domain/cpamTiersPayant';
+import {
+  pickCpamPersistedLineFields,
+  stampPaymentTotalCents,
+} from '@/domain/cpamPersistedFields';
 import type { ParsedOcrFields } from '@/ocr/parseOcrText';
+import type {
+  CpamLineRole,
+  CpamPaymentTotal,
+  CpamReleveSection,
+} from '@/types/preuve';
 
 export {
   isCpamTiersPayantLine,
@@ -34,8 +43,9 @@ export {
  * Clé de rapprochement = `réf` ; code nature = classification (PH7, G…).
  * Un relevé mensuel mélange consultations et pharmacie dans le même lot de
  * versement : pas de filtre Consultation / Pharmacie.
- * Champs structurés (parseur seulement, pas encore persistés) : montant payé,
- * base, taux, partie du relevé, rôle de ligne, totaux `le JJ/MM/AAAA : X euro(s)`.
+ * Champs structurés persistés à l’import : montant payé, base, taux, partie
+ * du relevé, rôle de ligne, date et total `le JJ/MM/AAAA : X euro(s)`.
+ * Les totaux restent hors des lignes à valider ; ils voyagent avec le lot.
  * « réglé le … au destinataire » ne crée ni ligne à valider ni virement.
  */
 
@@ -98,24 +108,7 @@ const CODE_WRAP_RE = new RegExp(
   'gi',
 );
 
-/** Partie du relevé Ameli. */
-export type CpamReleveSection = 'remboursements' | 'pour_information';
-
-/**
- * Rôle métier d’une ligne extraite.
- * `reglement_destinataire` n’est jamais émis : ces lignes restent ignorées.
- */
-export type CpamLineRole =
-  | 'versement_assure'
-  | 'retenue_prelevee'
-  | 'retenue_constatee'
-  | 'acte_information';
-
-/** Total de versement `le JJ/MM/AAAA : X euro(s)` — cible du rapprochement, pas une ligne à valider. */
-export type CpamPaymentTotal = {
-  date: string;
-  amountCents: number;
-};
+export type { CpamLineRole, CpamPaymentTotal, CpamReleveSection };
 
 export type CpamParsedReleve = {
   rows: CpamParsedRow[];
@@ -572,7 +565,7 @@ function parseLine(
  * Scanne le texte d’un relevé CPAM : lignes d’actes / retenues et totaux
  * de versement. Les totaux ne deviennent pas des lignes à valider.
  * Les règlements tiers payant et les sections « pour » des autres profils
- * sont ignorés. Rien n’est encore persisté dans le snapshot.
+ * sont ignorés. Les totaux et colonnes de calcul sont persistés à l’import.
  */
 export function parseCpamReleve(
   text: string,
@@ -770,7 +763,8 @@ export function parseCpamReleve(
 /**
  * Scanne le texte d’un relevé CPAM et renvoie une ligne SRS par acte
  * (label propre + montant versé signé + réf + code nature + colonnes de calcul).
- * Les totaux de versement restent hors de cette liste.
+ * Les totaux de versement restent hors de cette liste ; utiliser
+ * `parseCpamReleveForImport` pour les conserver avec le lot.
  */
 export function parseCpamReleveText(
   text: string,
@@ -779,16 +773,37 @@ export function parseCpamReleveText(
   return parseCpamReleve(text, options).rows;
 }
 
-/** Mapping vers ParsedOcrFields — conserve réf + code nature pour le rapprochement. */
-export function cpamRowsToOcrFields(rows: CpamParsedRow[]): ParsedOcrFields[] {
-  return rows.map((row) => ({
+/**
+ * Mapping vers ParsedOcrFields — conserve réf, code nature et champs de calcul.
+ * Les totaux de versement ne deviennent pas des lignes ; le montant du lot
+ * est tamponné sur les lignes dont la date de versement correspond.
+ */
+export function cpamRowsToOcrFields(
+  rows: CpamParsedRow[],
+  paymentTotals: CpamPaymentTotal[] = [],
+): ParsedOcrFields[] {
+  const stamped = stampPaymentTotalCents(rows, paymentTotals);
+  return stamped.map((row) => ({
     date: row.date,
     amountCents: row.amountCents,
     label: row.label,
     reference: row.reference,
     natureCode: row.natureCode ?? row.code,
     confidence: row.confidence,
+    ...pickCpamPersistedLineFields(row),
   }));
+}
+
+/** Parse + mapping d’import : lignes à valider et totaux de versement du lot. */
+export function parseCpamReleveForImport(
+  text: string,
+  options?: ParseCpamReleveOptions,
+): { rows: ParsedOcrFields[]; paymentTotals: CpamPaymentTotal[] } {
+  const releve = parseCpamReleve(text, options);
+  return {
+    rows: cpamRowsToOcrFields(releve.rows, releve.paymentTotals),
+    paymentTotals: releve.paymentTotals,
+  };
 }
 
 export function isKnownCpamCode(code: string): boolean {

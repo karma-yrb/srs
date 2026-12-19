@@ -7,6 +7,7 @@ import {
   cpamRowsToOcrFields,
   looksLikeCpamReleve,
   parseCpamReleve,
+  parseCpamReleveForImport,
   parseCpamReleveText,
 } from './parseCpamReleve';
 import {
@@ -397,13 +398,27 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
     assert.equal(verseLot16 + retenuesLot16, 2700);
     assert.equal(paymentTotals[1]?.amountCents, 2700);
 
-    const ocrFields = cpamRowsToOcrFields(rows);
+    const ocrFields = cpamRowsToOcrFields(rows, paymentTotals);
     assert.equal(
       ocrFields.some(
         (row) => row.amountCents === 900 || row.amountCents === 2700,
       ),
       false,
       'les totaux ne passent pas dans les champs OCR à valider',
+    );
+    const ocrTeleséance = ocrFields.find((row) => row.natureCode === 'PSS');
+    assert.equal(ocrTeleséance?.paidCents, 5000);
+    assert.equal(ocrTeleséance?.paymentDate, '2026-11-04');
+    assert.equal(ocrTeleséance?.paymentTotalCents, 900);
+    assert.equal(ocrTeleséance?.role, 'versement_assure');
+
+    const imported = parseCpamReleveForImport(text, {
+      activeFirstName: 'Alpha',
+    });
+    assert.deepEqual(imported.paymentTotals, paymentTotals);
+    assert.equal(
+      imported.rows.find((row) => row.natureCode === 'APS')?.paymentTotalCents,
+      2700,
     );
     assert.equal(
       rows.some((row) => (row.amountCents ?? 0) === 2669),

@@ -1,4 +1,8 @@
 import type { TagEntry } from '@/domain/careTags';
+import {
+  normalizePaymentTotals,
+  pickCpamPersistedLineFields,
+} from '@/domain/cpamPersistedFields';
 import type { ExtractedLine, ProofBatch } from '@/types/preuve';
 import type {
   BankTransfer,
@@ -32,8 +36,30 @@ export type AppSnapshot = {
 };
 
 export function minimizeLine(line: ExtractedLine): ExtractedLine {
-  const { rawText: _raw, ...rest } = line;
-  return rest;
+  const {
+    rawText: _raw,
+    paidCents: _paid,
+    baseCents: _base,
+    ratePercent: _rate,
+    section: _section,
+    role: _role,
+    paymentDate: _paymentDate,
+    paymentTotalCents: _paymentTotal,
+    ...rest
+  } = line;
+  return {
+    ...rest,
+    ...pickCpamPersistedLineFields(line),
+  };
+}
+
+function minimizeBatch(batch: ProofBatch): ProofBatch {
+  const paymentTotals = normalizePaymentTotals(batch.paymentTotals);
+  if (!paymentTotals) {
+    const { paymentTotals: _totals, ...rest } = batch;
+    return rest;
+  }
+  return { ...batch, paymentTotals };
 }
 
 export function buildSnapshot(input: {
@@ -55,7 +81,7 @@ export function buildSnapshot(input: {
     cpamReimbursements: input.cpamReimbursements,
     mutualReimbursements: input.mutualReimbursements,
     bankTransfers: input.bankTransfers,
-    batches: input.batches,
+    batches: input.batches.map(minimizeBatch),
     lines: input.lines.map(minimizeLine),
     tagVocabulary: input.tagVocabulary ?? [],
     updatedAt: new Date().toISOString(),
@@ -104,6 +130,7 @@ export function loadLocalSnapshot(): AppSnapshot | null {
       tagVocabulary: Array.isArray(stored.tagVocabulary)
         ? stored.tagVocabulary
         : [],
+      batches: stored.batches.map(minimizeBatch),
       lines: stored.lines.map(minimizeLine),
       updatedAt: stored.updatedAt ?? new Date().toISOString(),
     };

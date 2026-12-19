@@ -19,9 +19,48 @@ export type ExtractedLineValidationStatus =
 
 export type LineExtractionSource = 'native' | 'fallback' | 'excel' | 'pdf';
 
+/** Partie du relevé Ameli. */
+export type CpamReleveSection = 'remboursements' | 'pour_information';
+
+/**
+ * Rôle métier d’une ligne extraite.
+ * `reglement_destinataire` n’est jamais persisté : ces lignes restent ignorées.
+ */
+export type CpamLineRole =
+  | 'versement_assure'
+  | 'retenue_prelevee'
+  | 'retenue_constatee'
+  | 'acte_information';
+
+/** Total de versement `le JJ/MM/AAAA : X euro(s)` — lot Ameli, pas une ligne à valider. */
+export type CpamPaymentTotal = {
+  date: string;
+  amountCents: number;
+};
+
+/**
+ * Champs CPAM optionnels (schemaVersion 1). Absents des anciens snapshots
+ * et des imports Excel tabulaires / tickets.
+ */
+export type CpamPersistedLineFields = {
+  /** Colonne « montant payé », en centimes. */
+  paidCents?: number;
+  /** Colonne « base du remboursement », en centimes. */
+  baseCents?: number;
+  /** Colonne « taux », en points de pourcentage (60 = 60 %). */
+  ratePercent?: number;
+  section?: CpamReleveSection;
+  role?: CpamLineRole;
+  /** Date du total de versement du lot (`le JJ/MM/AAAA`). Distincte de `date` (acte). */
+  paymentDate?: string;
+  /** Montant du total de versement du lot, en centimes. */
+  paymentTotalCents?: number;
+};
+
 /**
  * Ligne extraite (OCR, Excel ou PDF), corrigible avant enregistrement.
- * Après validation : date / montant / intitulé (+ type, lien, réf, id bénéficiaire).
+ * Après validation : date / montant / intitulé (+ type, lien, réf, id bénéficiaire,
+ * et champs CPAM optionnels s’ils ont été extraits).
  * `rawText` n’existe que pendant `a_valider` (aide à la correction), puis est purgé.
  */
 export type ExtractedLine = {
@@ -46,7 +85,7 @@ export type ExtractedLine = {
   validationStatus: ExtractedLineValidationStatus;
   careExpenseId?: EntityId;
   ocrSource: LineExtractionSource;
-};
+} & CpamPersistedLineFields;
 
 export type ProofBatch = {
   id: EntityId;
@@ -56,6 +95,11 @@ export type ProofBatch = {
   sourceKind?: ProofSourceKind;
   sourceFileNames?: string[];
   note?: string;
+  /**
+   * Totaux de versement Ameli du lot d’import. Optionnel : anciens snapshots
+   * et imports hors relevé Ameli n’en ont pas.
+   */
+  paymentTotals?: CpamPaymentTotal[];
 };
 
 /** Libellés alignés sur le parcours menu (CPAM / mutuelle restent séparés). */

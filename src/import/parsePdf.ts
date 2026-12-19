@@ -8,9 +8,8 @@ import {
   stripCpamTiersPayantLines,
 } from '@/domain/cpamTiersPayant';
 import {
-  cpamRowsToOcrFields,
   looksLikeCpamReleve,
-  parseCpamReleveText,
+  parseCpamReleveForImport,
   type ParseCpamReleveOptions,
 } from '@/ocr/parseCpamReleve';
 import {
@@ -23,7 +22,12 @@ import {
   extractDate,
   parseOcrText,
 } from '@/ocr/parseOcrText';
-import type { LineExtractionSource, ProofType } from '@/types/preuve';
+import type {
+  CpamPaymentTotal,
+  CpamPersistedLineFields,
+  LineExtractionSource,
+  ProofType,
+} from '@/types/preuve';
 
 export type PdfParsedRow = {
   date?: string;
@@ -34,6 +38,11 @@ export type PdfParsedRow = {
   confidence: number;
   rawText: string;
   ocrSource: LineExtractionSource;
+} & CpamPersistedLineFields;
+
+export type PdfParseResult = {
+  rows: PdfParsedRow[];
+  paymentTotals: CpamPaymentTotal[];
 };
 
 type PdfjsTextItem = {
@@ -168,7 +177,7 @@ export async function parsePdfBuffer(
   proofType: ProofType,
   careCategory?: CareImportCategory,
   options?: ParseCpamReleveOptions,
-): Promise<PdfParsedRow[]> {
+): Promise<PdfParseResult> {
   const pdfjs = await loadPdfjs();
   const loadingTask = pdfjs.getDocument({
     data: data.slice(0),
@@ -188,18 +197,21 @@ export async function parsePdfBuffer(
 
   const fullText = pageTexts.join('\f');
   if (!fullText.trim()) {
-    return [];
+    return { rows: [], paymentTotals: [] };
   }
 
   if (proofType === 'virement_banque' && looksLikeBanqueReleve(fullText)) {
-    return parseBanqueReleveText(fullText).map((parsed) => ({
-      date: parsed.date,
-      amountCents: parsed.amountCents,
-      label: parsed.label,
-      confidence: Math.max(0.55, parsed.confidence),
-      rawText: banqueCreditRawSummary(parsed),
-      ocrSource: 'pdf' as const,
-    }));
+    return {
+      paymentTotals: [],
+      rows: parseBanqueReleveText(fullText).map((parsed) => ({
+        date: parsed.date,
+        amountCents: parsed.amountCents,
+        label: parsed.label,
+        confidence: Math.max(0.55, parsed.confidence),
+        rawText: banqueCreditRawSummary(parsed),
+        ocrSource: 'pdf' as const,
+      })),
+    };
   }
 
   // Relevé CPAM : parseur tabulaire (versé, codes PH7/HD7/HDR/FRT), pas l’heuristique générique.
@@ -209,20 +221,19 @@ export async function parsePdfBuffer(
   ) {
     // Conserver `\f` : le parseur CPAM retire en-têtes/pieds page par page.
     // Relevé mensuel : pas de filtre Consultation / Pharmacie.
-    const cpamRows = parseCpamReleveText(fullText, options);
-    if (cpamRows.length > 0) {
-      return cpamRowsToOcrFields(cpamRows).map((parsed) => ({
-        date: parsed.date,
-        amountCents: parsed.amountCents,
-        label: parsed.label,
-        reference: parsed.reference,
-        natureCode: parsed.natureCode,
-        confidence: Math.max(0.55, parsed.confidence),
-        rawText: [parsed.date, parsed.label, parsed.reference, parsed.natureCode]
-          .filter(Boolean)
-          .join(' · '),
-        ocrSource: 'pdf' as const,
-      }));
+    const parsedReleve = parseCpamReleveForImport(fullText, options);
+    if (parsedReleve.rows.length > 0) {
+      return {
+        paymentTotals: parsedReleve.paymentTotals,
+        rows: parsedReleve.rows.map((parsed) => ({
+          ...parsed,
+          confidence: Math.max(0.55, parsed.confidence),
+          rawText: [parsed.date, parsed.label, parsed.reference, parsed.natureCode]
+            .filter(Boolean)
+            .join(' · '),
+          ocrSource: 'pdf' as const,
+        })),
+      };
     }
   }
 
@@ -265,7 +276,10 @@ export async function parsePdfBuffer(
   }
 
   if (!careCategory || !careCategoryAppliesToProofType(proofType)) {
-    return results;
+    return { rows: results, paymentTotals: [] };
   }
-  return filterRowsByCareCategory(results, careCategory);
+  return {
+    rows: filterRowsByCareCategory(results, careCategory),
+    paymentTotals: [],
+  };
 }

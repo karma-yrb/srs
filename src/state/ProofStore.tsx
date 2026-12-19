@@ -47,6 +47,10 @@ import {
   applyProofSideEffectsForLines,
   type ProofSideEffectState,
 } from '@/domain/proofSideEffects';
+import {
+  normalizePaymentTotals,
+  pickCpamPersistedLineFields,
+} from '@/domain/cpamPersistedFields';
 import { minimizeValidatedLine } from '@/domain/validatePaymentCare';
 import {
   buildSnapshot,
@@ -60,6 +64,8 @@ import {
   type SyncStatus,
 } from '@/state/useSnapshotSync';
 import type {
+  CpamPaymentTotal,
+  CpamPersistedLineFields,
   ExtractedLine,
   LineExtractionSource,
   ProofBatch,
@@ -167,7 +173,7 @@ type DraftLineInput = {
   rawText?: string;
   confidence: number;
   ocrSource: LineExtractionSource;
-};
+} & CpamPersistedLineFields;
 
 export type CareExpensePatch = Partial<
   Pick<
@@ -271,6 +277,7 @@ type ProofStoreValue = {
     sourceKind?: ProofSourceKind;
     sourceFileNames?: string[];
     note?: string;
+    paymentTotals?: CpamPaymentTotal[];
   }) => { batchId: string; lineIds: string[] };
   updateLine: (lineId: string, patch: LineEditablePatch) => void;
   deleteLine: (lineId: string) => void;
@@ -594,8 +601,10 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       sourceKind?: ProofSourceKind;
       sourceFileNames?: string[];
       note?: string;
+      paymentTotals?: CpamPaymentTotal[];
     }) => {
       const batchId = createId('batch');
+      const paymentTotals = normalizePaymentTotals(input.paymentTotals);
       const batch: ProofBatch = {
         id: batchId,
         proofType: input.proofType,
@@ -603,6 +612,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         sourceKind: input.sourceKind,
         sourceFileNames: input.sourceFileNames,
         note: input.note,
+        ...(paymentTotals ? { paymentTotals } : {}),
       };
       const createdLines: ExtractedLine[] = input.drafts.map((draft) => ({
         id: createId('line'),
@@ -618,6 +628,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         confidence: draft.confidence,
         validationStatus: 'a_valider',
         ocrSource: draft.ocrSource,
+        ...pickCpamPersistedLineFields(draft),
       }));
 
       setBatches((prev) => [batch, ...prev]);
@@ -782,6 +793,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
           careExpenseId: line.careExpenseId,
           ocrSource: line.ocrSource,
           validationStatus: 'ignoree' as const,
+          ...pickCpamPersistedLineFields(line),
         };
       }),
     );

@@ -48,7 +48,7 @@ Sur l’écran **Valider l’extraction** :
 ## Minimisation des données
 
 - Pendant la validation : le texte source peut être affiché pour aider à corriger.
-- **Après validation** : pas de `rawText`, pas d’URI / octets d’image, d’Excel ou de PDF — uniquement date, montant, intitulé, type, lien soin, **id bénéficiaire** (et référence opérationnelle si utile).
+- **Après validation** : pas de `rawText`, pas d’URI / octets d’image, d’Excel ou de PDF — uniquement date, montant, intitulé, type, lien soin, **id bénéficiaire** (et référence opérationnelle si utile). Pour un relevé Ameli, les colonnes de calcul et le lot de versement (champs optionnels) restent aussi.
 - Les aperçus locaux sur l’écran d’ajout sont jetés dès la navigation vers la validation.
 
 ## Formats
@@ -70,8 +70,9 @@ Pour `releve_cpam`, un parseur dédié (`src/ocr/parseCpamReleve.ts`) lit le tab
 - sections **`pour [prénom] né(e) le …`** : ne garder que le bloc du **bénéficiaire actif** ; les autres « pour » sont ignorés ;
 - **multi-pages** : ne garder que le corps sous « Voici le détail des versements… » (re-coupé à chaque page) ; en-têtes/pieds (n° page, logo, assuré social, NIR, « Pour toute démarche », adresses) ignorés ; un acte page N + « réglé le » page N+1 reste le même bloc ;
 - **codes Ameli** : quantité / coefficient dans les parenthèses (`2 HD7`, `AMI 1.5`, `B 136.0`) ; `PFT` = participation forfaitaire à retenir ; franchises différées `PHARMACIE pour … né(e) le` sous « vos remboursements » ;
-- champs structurés du parseur (pas encore persistés dans le snapshot) : **montant payé**, **base**, **taux**, **partie** (`remboursements` / `pour information`), **rôle** (versement à l’assuré, retenue prélevée, retenue constatée, acte d’information) ;
-- totaux `le JJ/MM/AAAA : X euro(s)` extraits comme date + montant de versement, hors des lignes à valider ;
+- champs structurés persistés à l’import (`schemaVersion: 1`, optionnels) : **montant payé**, **base**, **taux**, **partie** (`remboursements` / `pour information`), **rôle** (versement à l’assuré, retenue prélevée, retenue constatée, acte d’information), **date de versement** et **total du lot** ;
+- totaux `le JJ/MM/AAAA : X euro(s)` enregistrés sur le lot d’import, hors des lignes à valider ; les lignes « vos remboursements » portent la date et le montant du total ;
+- les snapshots antérieurs, sans ces champs, restent lisibles ; les montants déjà saisis ne sont pas réécrits ;
 - PII (nom, adresse, date de naissance) **ignorées** ;
 - **pas de filtre** Consultation / Pharmacie : le relevé mensuel mélange les deux familles dans le même lot de versement ;
 - retenues **négatives** conservées (validation et import Excel CPAM).
