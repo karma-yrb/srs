@@ -117,9 +117,51 @@ export function ListToolbar({
       <View style={styles.splitWrap}>
         <View style={styles.splitCountRow}>
           <CountChip count={total} label={itemLabel} />
-          {!selectionActive ? enterButton : null}
+          {selectionActive ? (
+            <Text
+              style={styles.selectedLabel}
+              accessibilityLabel={`${selectedCount} sélectionné${
+                selectedCount > 1 ? 's' : ''
+              }`}
+            >
+              {selectedCount} sélectionné{selectedCount > 1 ? 's' : ''}
+            </Text>
+          ) : (
+            enterButton
+          )}
         </View>
-        {selectionActive ? selectionActions : null}
+        {selectionActive ? (
+          <View style={styles.actionsSingleLine}>
+            {selectAllButton}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Supprimer la sélection"
+              disabled={selectedCount === 0}
+              onPress={onDeleteSelected}
+              style={({ pressed }) => [
+                styles.chip,
+                styles.deleteChip,
+                selectedCount === 0 && styles.disabled,
+                pressed && selectedCount > 0 && styles.pressed,
+              ]}
+            >
+              <Ionicons name="trash" size={13} color={colors.danger} />
+              <Text style={styles.deleteLabel}>Supprimer</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Annuler la sélection"
+              onPress={onExitSelection}
+              style={({ pressed }) => [
+                styles.chip,
+                styles.neutralChip,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.neutralLabel}>Annuler</Text>
+            </Pressable>
+          </View>
+        ) : null}
       </View>
     );
   }
@@ -140,7 +182,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   splitWrap: {
-    gap: 8,
+    gap: 10,
   },
   splitCountRow: {
     flexDirection: 'row',
@@ -156,16 +198,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   actionsSingleLine: {
+    flexDirection: 'row',
     flexWrap: 'nowrap',
-    flex: 0,
-    width: '100%',
+    alignItems: 'center',
+    gap: 6,
   },
   selectedLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: colors.textMuted,
-    flexShrink: 1,
-    minWidth: 0,
+    flexShrink: 0,
   },
   chip: {
     flexDirection: 'row',

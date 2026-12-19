@@ -7,6 +7,7 @@ import {
   type CarePresenceStep,
 } from '@/domain/carePresence';
 import { careStatusLabel } from '@/domain/careStatus';
+import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { centsToEuroLabel } from '@/utils/money';
 import { colors } from '@/theme/colors';
 import type { CareReconciliation } from '@/types/remboursement';
@@ -37,6 +38,8 @@ export function CareDetailModal({
   onEdit,
   onDelete,
 }: CareDetailModalProps) {
+  const { isWide } = useLayoutMode();
+
   if (!item) {
     return null;
   }
@@ -61,8 +64,11 @@ export function CareDetailModal({
           onPress={onClose}
         />
         <View style={styles.card} accessibilityRole="summary">
-          <View style={styles.titleRow}>
-            <Text style={styles.title} numberOfLines={2}>
+          <View style={[styles.titleRow, !isWide && styles.titleRowStacked]}>
+            <Text
+              style={[styles.title, !isWide && styles.titleStacked]}
+              numberOfLines={2}
+            >
               {item.careExpense.label}
             </Text>
             <EntityActions onEdit={onEdit} onDelete={onDelete} />
@@ -151,9 +157,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(27, 43, 40, 0.45)',
     justifyContent: 'center',
+    alignItems: 'center',
     padding: 20,
   },
   card: {
+    width: '100%',
+    maxWidth: 560,
     backgroundColor: colors.surface,
     borderRadius: 18,
     borderWidth: 1,
@@ -167,12 +176,20 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 10,
   },
+  titleRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'stretch',
+  },
   title: {
     flex: 1,
     minWidth: 0,
     fontSize: 18,
     fontWeight: '700',
     color: colors.text,
+  },
+  titleStacked: {
+    flex: 0,
+    width: '100%',
   },
   meta: {
     fontSize: 13,
