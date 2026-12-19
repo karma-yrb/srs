@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.36.0",
+    "date": "2026-12-19",
+    "summary": "purger CPAM, mutuelle et virements en gardant les dépenses.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "donnees: purger CPAM, mutuelle et virements en gardant les dépenses"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.35.0",
     "date": "2026-12-19",
     "summary": "sommer les lignes rattachées au lieu d’écraser le montant CPAM.",
