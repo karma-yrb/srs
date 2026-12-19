@@ -76,3 +76,98 @@ describe('parseExcelBuffer montants', () => {
     );
   });
 });
+
+describe('parseExcelBuffer virement_banque', () => {
+  it('extrait les crédits CPAM d’un tableau Date / Crédit / Libellé', () => {
+    const buffer = workbookBuffer([
+      ['Date', 'Crédit', 'Libellé'],
+      ['05/11/2026', 9, 'VIREMENT DE CPAM 77'],
+      ['18/11/2026', 61, 'VIREMENT INSTANTANE A Remboursements CPAM'],
+      ['02/10/2026', 23.1, 'COTISATION TRIMESTRIELLE'],
+    ]);
+    const rows = parseExcelBuffer(buffer, 'virement_banque');
+    assert.equal(rows.length, 2);
+    assert.deepEqual(
+      rows.map((row) => row.amountCents),
+      [900, 6100],
+    );
+    assert.equal(rows[0]?.date, '2026-11-05');
+    assert.equal(rows[1]?.date, '2026-11-18');
+    assert.equal(
+      rows.some((row) => /cotisation/i.test(row.label ?? '')),
+      false,
+    );
+  });
+
+  it('lit les dates JJ/MM tabulaires et déduit l’année', () => {
+    const year = new Date().getFullYear();
+    const buffer = workbookBuffer([
+      ['Date', 'Crédit', 'Libellé'],
+      ['05/11', 9, 'VIREMENT DE CPAM 77'],
+      ['18/11', 61, 'VIREMENT INSTANTANE A Remboursements CPAM'],
+      ['02/10', 23.1, 'COTISATION TRIMESTRIELLE'],
+    ]);
+    const rows = parseExcelBuffer(buffer, 'virement_banque');
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0]?.date, `${year}-11-05`);
+    assert.equal(rows[1]?.date, `${year}-11-18`);
+    assert.equal(rows[0]?.amountCents, 900);
+    assert.equal(
+      rows.some((row) => /cotisation/i.test(row.label ?? '')),
+      false,
+    );
+  });
+
+  it('replie sur les colonnes si le layout Banque Postale est détecté mais vide', () => {
+    const buffer = workbookBuffer([
+      ['Libellé', 'Date', 'Crédit'],
+      ['VIREMENT DE CPAM 77', '05/11/2026', 9],
+      ['VIREMENT INSTANTANE A Remboursements CPAM', '18/11/2026', 61],
+      ['COTISATION TRIMESTRIELLE', '02/10/2026', 23.1],
+    ]);
+    const rows = parseExcelBuffer(buffer, 'virement_banque');
+    assert.equal(rows.length, 2);
+    assert.deepEqual(
+      rows.map((row) => row.amountCents),
+      [900, 6100],
+    );
+    assert.equal(rows[0]?.date, '2026-11-05');
+    assert.equal(
+      rows.some((row) => /cotisation/i.test(`${row.label} ${row.rawText}`)),
+      false,
+    );
+  });
+
+  it('conserve le layout Banque Postale aplati', () => {
+    const buffer = workbookBuffer([
+      [
+        '05/11  VIREMENT DE CPAM 77                                                    9,00',
+      ],
+      [
+        '       263080008402 263080008402 REFERENCE : 0189309600000400',
+      ],
+      [
+        '17/11  VIREMENT DE CPAM 77                                                   27,00',
+      ],
+      [
+        '18/11  VIREMENT INSTANTANE A                                                 61,00',
+      ],
+      ['       ASSURE ALPHA Remboursements CPAM'],
+      [
+        '02/10  COTISATION TRIMESTRIELLE                                               23,10',
+      ],
+    ]);
+    const rows = parseExcelBuffer(buffer, 'virement_banque');
+    assert.equal(rows.length, 3);
+    assert.deepEqual(
+      rows.map((row) => row.amountCents),
+      [900, 2700, 6100],
+    );
+    assert.equal(rows[0]?.label, 'Virement CPAM 77');
+    assert.equal(rows[2]?.label, 'Virement instantané · Remboursements CPAM');
+    assert.equal(
+      rows.some((row) => /cotisation/i.test(row.label ?? '')),
+      false,
+    );
+  });
+});

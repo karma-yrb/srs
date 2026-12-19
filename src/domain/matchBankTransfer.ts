@@ -14,7 +14,7 @@ import type {
   CpamReimbursement,
   MutualReimbursement,
 } from '@/types/remboursement';
-import { daysBetweenIso } from '@/utils/date';
+import { daysBetweenIso, formatDisplayDate } from '@/utils/date';
 import { centsToEuroLabel } from '@/utils/money';
 
 export type BankTransferSuggestionKind =
@@ -208,7 +208,7 @@ export function suggestBankTransferMatches(input: {
       title: `Relevé CPAM · ${centsToEuroLabel(item.amountCents)}`,
       detail: [
         care?.label,
-        item.paymentDate,
+        item.paymentDate ? formatDisplayDate(item.paymentDate) : undefined,
         'montant identique, date proche',
       ]
         .filter(Boolean)
@@ -243,7 +243,11 @@ export function suggestBankTransferMatches(input: {
     suggestions.push({
       kind: 'cpam_line',
       title: `Ligne relevé CPAM · ${centsToEuroLabel(cpamLine.amountCents)}`,
-      detail: [cpamLine.label, cpamLine.date, 'montant identique']
+      detail: [
+        cpamLine.label,
+        cpamLine.date ? formatDisplayDate(cpamLine.date) : undefined,
+        'montant identique',
+      ]
         .filter(Boolean)
         .join(' · '),
       careIds: care ? [care.id] : [],

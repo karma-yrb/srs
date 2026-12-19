@@ -174,14 +174,50 @@ function amountFromCell(raw: string): number | undefined {
   return Math.round(abs * 100);
 }
 
-function dateFromCell(raw: string): string | undefined {
+function inferYearFromText(text: string, fallbackYear: number): number {
+  const full = text.match(/\b\d{2}[./-]\d{2}[./-](20\d{2})\b/);
+  if (full?.[1]) {
+    return Number(full[1]);
+  }
+  const iso = text.match(/\b(20\d{2})-\d{2}-\d{2}\b/);
+  if (iso?.[1]) {
+    return Number(iso[1]);
+  }
+  const year = text.match(/\b(20\d{2})\b/);
+  if (year?.[1]) {
+    return Number(year[1]);
+  }
+  return fallbackYear;
+}
+
+function dateFromJjMm(raw: string, year: number): string | undefined {
+  const match = raw.trim().match(/^(\d{1,2})[/.-](\d{1,2})$/);
+  if (!match) {
+    return undefined;
+  }
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  if (month < 1 || month > 12 || day < 1 || day > 31 || year < 2000) {
+    return undefined;
+  }
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function dateFromCell(raw: string, fallbackYear?: number): string | undefined {
   if (!raw) {
     return undefined;
   }
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
     return raw;
   }
-  return extractDate(raw);
+  const full = extractDate(raw);
+  if (full) {
+    return full;
+  }
+  if (fallbackYear != null) {
+    return dateFromJjMm(raw, fallbackYear);
+  }
+  return undefined;
 }
 
 /**
@@ -224,13 +260,15 @@ export function parseExcelBuffer(
     return [];
   }
 
-  if (proofType === 'virement_banque') {
-    const flat = rows
-      .map((row) => (row ?? []).map(cellToString).filter(Boolean).join('  '))
-      .filter(Boolean)
-      .join('\n');
-    if (looksLikeBanqueReleve(flat)) {
-      return parseBanqueReleveText(flat).map((parsed) => ({
+  const flat = rows
+    .map((row) => (row ?? []).map(cellToString).filter(Boolean).join('  '))
+    .filter(Boolean)
+    .join('\n');
+
+  if (proofType === 'virement_banque' && looksLikeBanqueReleve(flat)) {
+    const bankRows = parseBanqueReleveText(flat);
+    if (bankRows.length > 0) {
+      return bankRows.map((parsed) => ({
         date: parsed.date,
         amountCents: parsed.amountCents,
         label: parsed.label,
@@ -239,12 +277,19 @@ export function parseExcelBuffer(
         ocrSource: 'excel' as const,
       }));
     }
+    // Layout BP reconnu mais parse vide (tableau Date / Crédit / Libellé) :
+    // repli sur le parseur colonnes ci-dessous.
   }
 
   const headerCells = (rows[0] ?? []).map(cellToString);
   const normalizedHeaders = headerCells.map(normalizeHeader);
   const dateCol = findColumnIndex(normalizedHeaders, DATE_HEADERS);
-  const amountCol = findColumnIndex(normalizedHeaders, AMOUNT_HEADERS);
+  const creditCol =
+    proofType === 'virement_banque'
+      ? findColumnIndex(normalizedHeaders, ['credit', 'crédit'])
+      : undefined;
+  const amountCol =
+    creditCol ?? findColumnIndex(normalizedHeaders, AMOUNT_HEADERS);
   const labelCol = findColumnIndex(normalizedHeaders, LABEL_HEADERS);
   const refCol = findColumnIndex(normalizedHeaders, REF_HEADERS);
   const codeCol = findColumnIndex(normalizedHeaders, CODE_HEADERS);
@@ -262,6 +307,10 @@ export function parseExcelBuffer(
 
   const dataRows = hasHeaders ? rows.slice(1) : rows;
   const results: ExcelParsedRow[] = [];
+  const bankYear =
+    proofType === 'virement_banque'
+      ? inferYearFromText(flat, new Date().getFullYear())
+      : undefined;
 
   for (const row of dataRows) {
     const cells = (row ?? []).map(cellToString);
@@ -283,7 +332,7 @@ export function parseExcelBuffer(
       const codeRaw = codeCol != null ? cells[codeCol] ?? '' : '';
       const beneficiaryRaw =
         beneficiaryCol != null ? cells[beneficiaryCol] ?? '' : '';
-      const date = dateFromCell(dateRaw);
+      const date = dateFromCell(dateRaw, bankYear);
       const amountCents = amountFromCell(amountRaw);
       const reference = refRaw ? extractReference(refRaw) ?? refRaw : undefined;
       const label =

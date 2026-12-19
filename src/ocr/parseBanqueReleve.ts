@@ -22,6 +22,10 @@ export type ParseBanqueReleveOptions = {
 const DATE_LINE_RE =
   /^(\d{2})[./](\d{2})(?:[./](\d{2}|\d{4}))?\s+(.+?)\s+(\d{1,3}(?:[\s\u00a0\u202f]\d{3})*[.,]\d{2})\s*$/;
 
+/** Tableau aplati Date · Crédit · Libellé (montant entier ou décimal, JJ/MM ou JJ/MM/AAAA). */
+const DATE_AMOUNT_LABEL_RE =
+  /^(\d{2})[./](\d{2})(?:[./](\d{2}|\d{4}))?\s+(\d{1,3}(?:[\s\u00a0\u202f]\d{3})*(?:[.,]\d{1,2})?)\s+(.+?)\s*$/;
+
 const YEAR_IN_TEXT_RE = /\b(20\d{2})\b/;
 const FULL_DATE_RE = /\b\d{2}[./-]\d{2}[./-](20\d{2})\b/;
 
@@ -37,9 +41,10 @@ export function looksLikeBanqueReleve(text: string): boolean {
     return true;
   }
   // Plusieurs lignes JJ/MM + montant crédit, typique d’un extrait.
-  const dated = text
-    .split(/\n+/)
-    .filter((line) => DATE_LINE_RE.test(line.trim())).length;
+  const dated = text.split(/\n+/).filter((line) => {
+    const trimmed = line.replace(/[\u00a0\u202f]/g, ' ').trim();
+    return DATE_LINE_RE.test(trimmed) || DATE_AMOUNT_LABEL_RE.test(trimmed);
+  }).length;
   return dated >= 2;
 }
 
@@ -95,6 +100,32 @@ function parseCreditCents(raw: string): number | undefined {
   return Math.round(value * 100);
 }
 
+function matchOperationLine(
+  line: string,
+): Pick<RawOp, 'day' | 'month' | 'yearRaw' | 'head' | 'amountRaw'> | null {
+  const layout = line.match(DATE_LINE_RE);
+  if (layout) {
+    return {
+      day: layout[1],
+      month: layout[2],
+      yearRaw: layout[3],
+      head: layout[4].trim(),
+      amountRaw: layout[5],
+    };
+  }
+  const tabular = line.match(DATE_AMOUNT_LABEL_RE);
+  if (tabular) {
+    return {
+      day: tabular[1],
+      month: tabular[2],
+      yearRaw: tabular[3],
+      head: tabular[5].trim(),
+      amountRaw: tabular[4],
+    };
+  }
+  return null;
+}
+
 function sanitizeCpamLabel(combined: string): string {
   const hay = normalizeSearchText(combined);
   if (/\bvirement instantane\b/.test(hay)) {
@@ -126,17 +157,13 @@ function collectOperations(text: string): RawOp[] {
     if (!line) {
       continue;
     }
-    const match = line.match(DATE_LINE_RE);
+    const match = matchOperationLine(line);
     if (match) {
       if (current) {
         ops.push(current);
       }
       current = {
-        day: match[1],
-        month: match[2],
-        yearRaw: match[3],
-        head: match[4].trim(),
-        amountRaw: match[5],
+        ...match,
         extra: [],
       };
       continue;

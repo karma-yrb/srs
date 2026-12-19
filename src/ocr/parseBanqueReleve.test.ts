@@ -107,4 +107,36 @@ describe('parseBanqueReleveText', () => {
     const rows = parseBanqueReleveText(extractSection('C'));
     assert.equal(rows[0].date.startsWith('2026-'), true);
   });
+
+  it('extrait un tableau aplati Date / Crédit / Libellé, cotisation ignorée', () => {
+    const text = [
+      'Date  Crédit  Libellé',
+      '05/11/2026  9  VIREMENT DE CPAM 77',
+      '18/11/2026  61  VIREMENT INSTANTANE A Remboursements CPAM',
+      '02/10/2026  23,10  COTISATION TRIMESTRIELLE',
+    ].join('\n');
+    assert.equal(looksLikeBanqueReleve(text), true);
+    const rows = parseBanqueReleveText(text, { defaultYear: 2026 });
+    assert.equal(rows.length, 2);
+    assert.deepEqual(
+      rows.map((row) => row.amountCents),
+      [900, 6100],
+    );
+    assert.equal(rows[0].date, '2026-11-05');
+    assert.equal(
+      rows.some((row) => /cotisation/i.test(row.label)),
+      false,
+    );
+  });
+
+  it('lit les dates JJ/MM d’un tableau aplati', () => {
+    const text = [
+      '05/11  9  VIREMENT DE CPAM 77',
+      '18/11  61,00  VIREMENT INSTANTANE A Remboursements CPAM',
+    ].join('\n');
+    const rows = parseBanqueReleveText(text, { defaultYear: 2026 });
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0].date, '2026-11-05');
+    assert.equal(rows[1].date, '2026-11-18');
+  });
 });

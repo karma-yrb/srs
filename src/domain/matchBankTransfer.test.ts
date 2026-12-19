@@ -77,6 +77,34 @@ describe('suggestBankTransferMatches', () => {
       suggestions.some((item) => item.reimbursementIds.includes('cpam-27')),
       false,
     );
+    assert.match(suggestions[0]?.detail ?? '', /04\/11\/2026/);
+    assert.equal((suggestions[0]?.detail ?? '').includes('2026-11-04'), false);
+  });
+
+  it('affiche la date de suggestion en JJ/MM/AAAA', () => {
+    const cares = [care({ id: 'care-9', label: 'Acte annoncé 9 €' })];
+    const suggestions = suggestBankTransferMatches({
+      line: line({
+        id: 'vir-9',
+        date: '2026-11-05',
+        amountCents: 900,
+        label: 'Virement CPAM 77',
+      }),
+      cares,
+      cpamReimbursements: [
+        {
+          id: 'cpam-9',
+          careExpenseId: 'care-9',
+          amountCents: 900,
+          paymentDate: '2026-11-04',
+          status: 'attendu',
+        },
+      ],
+      bankTransfers: [],
+      allLines: [],
+    });
+    assert.match(suggestions[0]?.detail ?? '', /Acte annoncé 9 € · 04\/11\/2026/);
+    assert.equal(/\d{4}-\d{2}-\d{2}/.test(suggestions[0]?.detail ?? ''), false);
   });
 
   it('propose un total groupé si le virement couvre plusieurs actes', () => {

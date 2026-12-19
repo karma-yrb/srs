@@ -75,11 +75,12 @@ Pour `releve_cpam`, un parseur dédié (`src/ocr/parseCpamReleve.ts`) lit le tab
 
 ### Extrait bancaire (virements CPAM)
 
-Pour `virement_banque`, un parseur dédié (`src/ocr/parseBanqueReleve.ts`) lit un extrait type Banque Postale (date JJ/MM, libellé, crédit) :
+Pour `virement_banque`, un parseur dédié (`src/ocr/parseBanqueReleve.ts`) lit un extrait type Banque Postale (date JJ/MM, libellé, crédit) **et** un tableau Date / Crédit / Libellé (dates JJ/MM ou JJ/MM/AAAA) :
 
 - ne garde que les crédits **VIREMENT DE CPAM** ou **VIREMENT INSTANTANE** + **Remboursements CPAM** ;
 - ignore cotisations, virements perso, remises de chèques ;
 - stocke **date, montant, intitulé** seulement (pas de références bancaires ni de noms) ;
+- Excel : si le layout Banque Postale est reconnu mais le parse dédié est vide, repli sur les colonnes du tableur ;
 - N lignes possibles (3, 4, 5…) ;
 - à la validation : suggestions (modal interne) — d’abord lignes / totaux du relevé CPAM déjà importé, sinon heuristique soin (ex. 23 € → ~16,10 €), sinon libellé probable. Pas d’auto-lien. Un virement peut regrouper plusieurs actes.
 
