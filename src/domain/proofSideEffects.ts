@@ -9,6 +9,10 @@ import {
   statusFromProofLine,
 } from './carePaidFromProof';
 import { advanceCareStatus, statusFromProofType } from './careStatus';
+import {
+  isCpamDestinatairePayment,
+  isCpamInformationLine,
+} from '@/domain/cpamLineRole';
 import type { ExtractedLine } from '@/types/preuve';
 import type {
   BankTransfer,
@@ -68,6 +72,11 @@ function upsertCpam(
   createId: CreateIdFn,
 ): CpamReimbursement[] {
   if (line.proofType !== 'releve_cpam' || line.amountCents == null) {
+    return prev;
+  }
+  // Pour information / retenue constatée / réglé au destinataire :
+  // ce n’est pas un remboursement versé à l’assuré.
+  if (isCpamInformationLine(line) || isCpamDestinatairePayment(line)) {
     return prev;
   }
   const existing = prev.find((item) => item.careExpenseId === careExpenseId);
@@ -141,6 +150,9 @@ function applyBankTransfer(
   createId: CreateIdFn,
 ): ProofSideEffectState {
   if (line.proofType !== 'virement_banque' || line.amountCents == null) {
+    return state;
+  }
+  if (isCpamDestinatairePayment(line)) {
     return state;
   }
 
@@ -220,6 +232,9 @@ export function applyGroupedBankTransfer(params: {
   const createId = params.createId ?? defaultCreateId;
   const { line } = params;
   if (line.proofType !== 'virement_banque' || line.amountCents == null) {
+    return params.state;
+  }
+  if (isCpamDestinatairePayment(line)) {
     return params.state;
   }
 

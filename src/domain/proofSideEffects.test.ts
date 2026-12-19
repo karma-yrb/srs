@@ -256,4 +256,40 @@ describe('applyProofSideEffects', () => {
     assert.equal(next.cpamReimbursements.every((item) => item.status === 'recu'), true);
     assert.equal(next.careExpenses.every((item) => item.status === 'cpam_vire'), true);
   });
+
+  it('ne crée pas de remboursement CPAM depuis une ligne pour information', () => {
+    const state = emptyState([care({ id: 'care-1', status: 'paye' })]);
+    const next = applyProofSideEffects({
+      line: line({
+        id: 'l-info',
+        proofType: 'releve_cpam',
+        amountCents: 829,
+        date: '2026-11-01',
+        section: 'pour_information',
+        role: 'acte_information',
+      }),
+      careExpenseId: 'care-1',
+      state,
+      createId,
+    });
+    assert.equal(next.cpamReimbursements.length, 0);
+    assert.equal(next.careExpenses[0].status, 'paye');
+  });
+
+  it('ne crée pas de virement depuis un réglé au destinataire', () => {
+    const state = emptyState([care({ id: 'care-1' })]);
+    const next = applyProofSideEffects({
+      line: line({
+        id: 'l-dest',
+        proofType: 'virement_banque',
+        amountCents: 2669,
+        label: 'réglé le 04/11/2026 au destinataire PHARMACIE : 26,69 euro(s)',
+        date: '2026-11-04',
+      }),
+      careExpenseId: 'care-1',
+      state,
+      createId,
+    });
+    assert.equal(next.bankTransfers.length, 0);
+  });
 });

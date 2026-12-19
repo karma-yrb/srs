@@ -1,4 +1,5 @@
 import { advanceCareStatus, statusFromProofType } from '@/domain/careStatus';
+import { isCpamInformationLine } from '@/domain/cpamLineRole';
 import type { ExtractedLine } from '@/types/preuve';
 import type { CareExpense, CareStatus } from '@/types/remboursement';
 import { normalizeSearchText } from '@/utils/text';
@@ -66,6 +67,9 @@ function sameCareDate(care: CareExpense, line: ExtractedLine): boolean {
 export function statusFromProofLine(line: ExtractedLine): CareStatus | null {
   if (line.proofType === 'paiement_soin') {
     return paymentAmountCents(line) != null ? 'paye' : null;
+  }
+  if (isCpamInformationLine(line)) {
+    return null;
   }
   return statusFromProofType(line.proofType);
 }

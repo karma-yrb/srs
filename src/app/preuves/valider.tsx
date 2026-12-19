@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { ActionWithHelp } from '@/components/ActionWithHelp';
 import { BankTransferSuggestionList } from '@/components/preuves/BankTransferSuggestionList';
+import { CpamCalculationAccordion } from '@/components/preuves/CpamCalculationAccordion';
+import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import { ChoiceChips } from '@/components/ChoiceChips';
 import { FieldEditor } from '@/components/FieldEditor';
 import { InfoModal } from '@/components/InfoModal';
@@ -16,7 +18,16 @@ import {
   suggestCareExpenseCategory,
 } from '@/domain/careExpenseCategory';
 import { suggestTagLabelsFromLine } from '@/domain/careTags';
+import {
+  isCpamDestinatairePayment,
+  isCpamInformationLine,
+} from '@/domain/cpamLineRole';
 import { formatReferenceMeta } from '@/domain/cpamMatching';
+import {
+  buildCpamLotCalculation,
+  cpamPrincipalAmountLabel,
+  datesForCpamLine,
+} from '@/domain/cpamScreenDisplay';
 import {
   suggestBankTransferMatches,
   type BankTransferSuggestion,
@@ -43,11 +54,7 @@ import {
   toInputDate,
   toStorageDate,
 } from '@/utils/date';
-import {
-  centsToEuroLabel,
-  centsToInput,
-  euroInputToCents,
-} from '@/utils/money';
+import { centsToInput, euroInputToCents } from '@/utils/money';
 
 type ValidationContinueMode =
   | 'create_care'
@@ -202,6 +209,9 @@ export default function ValiderOcrScreen() {
   }, [activeBeneficiaryId, amountCents, date, label, line, lines, reference]);
 
   const isVirement = line?.proofType === 'virement_banque';
+  const isCpamLine = line?.proofType === 'releve_cpam';
+  const isInformationLine = line ? isCpamInformationLine(line) : false;
+  const isDestinataireLine = line ? isCpamDestinatairePayment(line) : false;
   const bankSuggestions = useMemo(() => {
     if (!line || line.proofType !== 'virement_banque') {
       return [];
@@ -255,6 +265,31 @@ export default function ValiderOcrScreen() {
     currentLine.proofType,
   );
   const isCurrentVirement = currentLine.proofType === 'virement_banque';
+  const isCurrentCpam = currentLine.proofType === 'releve_cpam';
+  const isCurrentInformation =
+    isCpamInformationLine(currentLine) || isCpamDestinatairePayment(currentLine);
+  const cpamDates = isCurrentCpam
+    ? datesForCpamLine({
+        line: currentLine,
+        bankTransfers,
+        pendingBankLines: lines,
+      })
+    : isCurrentVirement
+      ? { bankCreditDate: toStorageDate(date) || currentLine.date }
+      : {};
+  const cpamCalculation = isCurrentCpam
+    ? buildCpamLotCalculation({
+        line: currentLine,
+        allLines: lines,
+        batches,
+      })
+    : null;
+  const principalAmountLabel = cpamPrincipalAmountLabel(currentLine);
+  const dateFieldLabel = isCurrentVirement
+    ? 'Date du crédit bancaire (JJ/MM/AAAA)'
+    : isCurrentCpam
+      ? 'Date de l’acte (JJ/MM/AAAA)'
+      : DATE_FIELD_LABEL;
   const hasMoreInBatch =
     nextPendingValidationInBatch(lines, currentLine.batchId, currentLine.id) !=
     null;
@@ -489,7 +524,11 @@ export default function ValiderOcrScreen() {
           ? 'Corrigez les infos et la catégorie, puis Valider pour créer le soin.'
           : isVirement
             ? 'Virement CPAM reçu : vérifiez date, montant et intitulé, puis confirmez une suggestion.'
-            : 'Corrigez date, montant et intitulé, puis validez.'
+            : isInformationLine || isDestinataireLine
+              ? 'Ligne pour information : enregistrez-la sans la traiter comme un remboursement reçu.'
+              : isCpamLine
+                ? 'Vérifiez la date de l’acte, le montant versé et le détail du calcul, puis validez.'
+                : 'Corrigez date, montant et intitulé, puis validez.'
       }
     >
       {partialImportMessage ? (
@@ -519,9 +558,7 @@ export default function ValiderOcrScreen() {
           {sourceLabel}
           {` · ${Math.round(currentLine.confidence * 100)}%`}
           {lotLabel}
-          {currentLine.amountCents != null
-            ? ` · ${centsToEuroLabel(currentLine.amountCents)}`
-            : ''}
+          {principalAmountLabel ? ` · ${principalAmountLabel}` : ''}
         </Text>
         {formatReferenceMeta(currentLine.reference, currentLine.natureCode) ? (
           <Text style={styles.metaText}>
@@ -530,7 +567,24 @@ export default function ValiderOcrScreen() {
         ) : null}
       </View>
 
-      {isMissingExtractedAmount(amountCents) ? (
+      {isCurrentCpam || isCurrentVirement ? (
+        <CpamDatesBlock dates={cpamDates} />
+      ) : null}
+
+      {isCurrentInformation ? (
+        <NoticeBanner
+          tone="info"
+          title="Pour information"
+          message="Cette ligne explique un acte déjà réglé, une retenue constatée, ou un règlement au professionnel. Elle ne se valide pas comme un remboursement reçu, et elle ne devient pas un virement."
+        />
+      ) : null}
+
+      {cpamCalculation ? (
+        <CpamCalculationAccordion calculation={cpamCalculation} />
+      ) : null}
+
+      {isMissingExtractedAmount(amountCents) &&
+      cpamPrincipalAmountLabel(currentLine) == null ? (
         <NoticeBanner
           tone="warning"
           title="Montant manquant"
@@ -543,7 +597,7 @@ export default function ValiderOcrScreen() {
       ) : null}
 
       <FieldEditor
-        label={DATE_FIELD_LABEL}
+        label={dateFieldLabel}
         value={date}
         onChangeText={setDate}
         placeholder="JJ/MM/AAAA"
@@ -562,6 +616,9 @@ export default function ValiderOcrScreen() {
         <BankTransferSuggestionList
           suggestions={bankSuggestions}
           onConfirm={askConfirmBankSuggestion}
+          allLines={lines}
+          batches={batches}
+          bankCreditDate={toStorageDate(date) || currentLine.date}
         />
       ) : (
         <>
@@ -607,7 +664,44 @@ export default function ValiderOcrScreen() {
         />
       ) : null}
 
-      {createsCareOnValidate ? (
+      {isCurrentInformation ? (
+        <ActionWithHelp
+          hint="Enregistre la ligne pour information, sans remboursement reçu."
+          infoAccessibilityLabel="Aide : enregistrer pour information"
+          onInfoPress={() =>
+            setActionHelp({
+              title: 'Enregistrer pour information',
+              message:
+                'La ligne est conservée comme information (texte source effacé). Elle ne crée ni remboursement reçu ni virement.',
+            })
+          }
+        >
+          <PrimaryButton
+            label="Enregistrer pour information"
+            onPress={() => {
+              void confirm({
+                title: 'Enregistrer pour information ?',
+                message:
+                  'Cette ligne n’est pas un remboursement versé à l’assuré. Elle sera conservée pour information, sans rattachement silencieux et sans virement reçu.',
+                tone: 'primary',
+                confirmLabel: 'Enregistrer',
+              }).then((ok) => {
+                if (!ok) {
+                  return;
+                }
+                confirmLineValidation(currentLine.id, {
+                  date: toStorageDate(date) || undefined,
+                  amountCents,
+                  label: label || undefined,
+                  reference: reference || undefined,
+                  validationStatus: 'classee',
+                });
+                continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+              });
+            }}
+          />
+        </ActionWithHelp>
+      ) : createsCareOnValidate ? (
         <>
           <ActionWithHelp
             hint="Crée directement le soin de référence (date, montant, intitulé, catégorie, tags)."

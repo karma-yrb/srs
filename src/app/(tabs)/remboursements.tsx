@@ -7,6 +7,11 @@ import { InfoCard } from '@/components/InfoCard';
 import { ListToolbar } from '@/components/ListToolbar';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
+import {
+  cpamReimbursementAmountLabel,
+  datesForCpamReimbursement,
+} from '@/domain/cpamScreenDisplay';
 import { centsToEuroLabel } from '@/utils/money';
 import { useListSelection } from '@/hooks/useListSelection';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
@@ -19,6 +24,8 @@ export default function RemboursementsScreen() {
     activeCareExpenses,
     cpamReimbursements,
     mutualReimbursements,
+    bankTransfers,
+    lines,
     deleteCpamReimbursement,
     deleteCpamReimbursements,
     deleteMutualReimbursement,
@@ -166,36 +173,56 @@ export default function RemboursementsScreen() {
           onDeleteSelected={askDeleteSelectedCpam}
         />
       </View>
-      {activeCpam.map((item) => (
-        <InfoCard
-          key={item.id}
-          title={careLabel(item.careExpenseId)}
-          date={
-            item.paymentDate
-              ? formatDisplayDate(item.paymentDate)
-              : 'Date à confirmer'
-          }
-          meta={item.reference}
-          amount={centsToEuroLabel(item.amountCents)}
-          amountColor={colors.iconRemboursements}
-          badge={`CPAM · ${item.status}`}
-          badgeTone={item.status === 'attendu' ? 'warning' : 'cpam'}
-          selectable={cpamSelection.active}
-          selected={cpamSelection.isSelected(item.id)}
-          onToggleSelect={() => cpamSelection.toggle(item.id)}
-          actions={
-            <EntityActions
-              onEdit={() =>
-                router.push({
-                  pathname: '/editer/remboursement',
-                  params: { kind: 'cpam', id: item.id },
-                })
-              }
-              onDelete={() => askDeleteCpam(item.id)}
-            />
-          }
-        />
-      ))}
+      {activeCpam.map((item) => {
+        const care = activeCareExpenses.find(
+          (entry) => entry.id === item.careExpenseId,
+        );
+        const dates = datesForCpamReimbursement({
+          reimbursement: item,
+          care,
+          lines,
+          transfers: bankTransfers,
+        });
+        const amountLabel = cpamReimbursementAmountLabel({
+          reimbursement: item,
+          lines,
+        });
+        return (
+          <InfoCard
+            key={item.id}
+            title={careLabel(item.careExpenseId)}
+            date={
+              dates.ameliPaymentDate
+                ? formatDisplayDate(dates.ameliPaymentDate)
+                : dates.actDate
+                  ? formatDisplayDate(dates.actDate)
+                  : 'Date à confirmer'
+            }
+            meta={item.reference}
+            amount={amountLabel}
+            amountTone={amountLabel ? 'paid' : 'missing'}
+            amountColor={colors.iconRemboursements}
+            badge={`CPAM · ${item.status}`}
+            badgeTone={item.status === 'attendu' ? 'warning' : 'cpam'}
+            selectable={cpamSelection.active}
+            selected={cpamSelection.isSelected(item.id)}
+            onToggleSelect={() => cpamSelection.toggle(item.id)}
+            actions={
+              <EntityActions
+                onEdit={() =>
+                  router.push({
+                    pathname: '/editer/remboursement',
+                    params: { kind: 'cpam', id: item.id },
+                  })
+                }
+                onDelete={() => askDeleteCpam(item.id)}
+              />
+            }
+          >
+            <CpamDatesBlock dates={dates} />
+          </InfoCard>
+        );
+      })}
 
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, styles.sectionMutuelle]}>
@@ -224,7 +251,11 @@ export default function RemboursementsScreen() {
               : 'Date à confirmer'
           }
           meta={`${item.insurerName}${item.reference ? ` · ${item.reference}` : ''}`}
-          amount={centsToEuroLabel(item.amountCents)}
+          amount={
+            item.amountCents !== 0
+              ? centsToEuroLabel(item.amountCents)
+              : undefined
+          }
           amountColor={colors.iconMutuelle}
           badge={`Mutuelle · ${item.status}`}
           badgeTone={item.status === 'attendu' ? 'warning' : 'mutuelle'}

@@ -2,11 +2,17 @@ import { router } from 'expo-router';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { PrimaryButton } from '@/components/PrimaryButton';
+import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
+import { isCpamInformationLine } from '@/domain/cpamLineRole';
 import {
   formatReferenceMeta,
   groupComparableAmountCents,
   type CpamRefGroup,
 } from '@/domain/cpamMatching';
+import {
+  cpamPrincipalAmountLabel,
+  datesForCpamLine,
+} from '@/domain/cpamScreenDisplay';
 import { PROOF_TYPE_LABELS, type ExtractedLine } from '@/types/preuve';
 import { formatDisplayDate } from '@/utils/date';
 import { centsToEuroLabel } from '@/utils/money';
@@ -32,18 +38,23 @@ export function ClassifyGroupCard({
   const anchor = group.lines[0];
   const hasDup = group.lines.some((line) => duplicateIds.has(line.id));
   const comparable = groupComparableAmountCents(group);
+  const information = group.lines.every((line) => isCpamInformationLine(line));
+  const amountLabel =
+    group.totalVersedCents !== 0
+      ? centsToEuroLabel(group.totalVersedCents)
+      : cpamPrincipalAmountLabel(anchor);
 
   return (
     <InfoCard
       key={`ref-${group.matchingKey}`}
       title={group.summaryLabel}
       date={formatDisplayDate(group.date)}
-      meta={`Opération CPAM · ${group.lines.length} lignes · ${group.natureCodes.join(', ') || '—'}${
+      meta={`${information ? 'Pour information' : 'Opération CPAM'} · ${group.lines.length} lignes · ${group.natureCodes.join(', ') || '—'}${
         comparable > 0
           ? ` · comparable ${centsToEuroLabel(comparable)}`
           : ''
       }`}
-      amount={centsToEuroLabel(group.totalVersedCents)}
+      amount={amountLabel}
       badge={
         hasDup
           ? `Doublon · opération (${group.lines.length})`
@@ -65,16 +76,19 @@ export function ClassifyGroupCard({
         />
       }
     >
-      <PrimaryButton
-        label="Rattacher l’opération à un soin"
-        variant="secondary"
-        onPress={() =>
-          router.push({
-            pathname: '/preuves/lier',
-            params: { lineId: anchor.id },
-          })
-        }
-      />
+      <CpamDatesBlock dates={datesForCpamLine({ line: anchor })} />
+      {information ? null : (
+        <PrimaryButton
+          label="Rattacher l’opération à un soin"
+          variant="secondary"
+          onPress={() =>
+            router.push({
+              pathname: '/preuves/lier',
+              params: { lineId: anchor.id },
+            })
+          }
+        />
+      )}
     </InfoCard>
   );
 }
@@ -97,19 +111,30 @@ export function ClassifyLineCard({
   onToggleSelect,
   onDelete,
 }: LineProps) {
+  const information = isCpamInformationLine(line);
+  const amountLabel =
+    line.proofType === 'releve_cpam'
+      ? cpamPrincipalAmountLabel(line)
+      : line.amountCents != null && line.amountCents !== 0
+        ? centsToEuroLabel(line.amountCents)
+        : undefined;
+
   return (
     <InfoCard
       key={line.id}
       title={line.label ?? 'Ligne OCR'}
       date={formatDisplayDate(line.date)}
       meta={`${PROOF_TYPE_LABELS[line.proofType]}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''} · conf. ${Math.round(line.confidence * 100)}%`}
-      amount={
-        line.amountCents != null
-          ? centsToEuroLabel(line.amountCents)
-          : undefined
+      amount={amountLabel}
+      amountTone={amountLabel ? 'paid' : 'missing'}
+      badge={
+        isDup
+          ? 'Doublon · à classer'
+          : information
+            ? 'Pour information'
+            : 'À classer'
       }
-      badge={isDup ? 'Doublon · à classer' : 'À classer'}
-      badgeTone={isDup ? 'warning' : 'default'}
+      badgeTone={isDup ? 'warning' : information ? 'cpam' : 'default'}
       selectable={selectable}
       selected={selected}
       onToggleSelect={onToggleSelect}
@@ -125,16 +150,21 @@ export function ClassifyLineCard({
         />
       }
     >
-      <PrimaryButton
-        label="Rattacher à un soin"
-        variant="secondary"
-        onPress={() =>
-          router.push({
-            pathname: '/preuves/lier',
-            params: { lineId: line.id },
-          })
-        }
-      />
+      {line.proofType === 'releve_cpam' ? (
+        <CpamDatesBlock dates={datesForCpamLine({ line })} />
+      ) : null}
+      {information ? null : (
+        <PrimaryButton
+          label="Rattacher à un soin"
+          variant="secondary"
+          onPress={() =>
+            router.push({
+              pathname: '/preuves/lier',
+              params: { lineId: line.id },
+            })
+          }
+        />
+      )}
     </InfoCard>
   );
 }

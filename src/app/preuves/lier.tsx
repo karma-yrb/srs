@@ -34,6 +34,17 @@ import { firstSearchParam } from '@/domain/createCareMeta';
 import { suggestCareMatchesDetailed } from '@/domain/matchCare';
 import { suggestBankTransferMatches } from '@/domain/matchBankTransfer';
 import { BankTransferSuggestionList } from '@/components/preuves/BankTransferSuggestionList';
+import { CpamCalculationAccordion } from '@/components/preuves/CpamCalculationAccordion';
+import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
+import {
+  isCpamDestinatairePayment,
+  isCpamInformationLine,
+} from '@/domain/cpamLineRole';
+import {
+  buildCpamLotCalculation,
+  cpamPrincipalAmountLabel,
+  datesForCpamLine,
+} from '@/domain/cpamScreenDisplay';
 import {
   batchValidationProgress,
   nextPendingValidationInBatch,
@@ -45,6 +56,25 @@ import { PROOF_TYPE_LABELS } from '@/types/preuve';
 import type { CareExpenseCategory } from '@/types/remboursement';
 import { formatDisplayDate } from '@/utils/date';
 import { centsToEuroLabel } from '@/utils/money';
+
+function askLinkConfirm(
+  confirm: ReturnType<typeof useConfirm>,
+  title: string,
+  message: string,
+  onConfirm: () => void,
+) {
+  void confirm({
+    title,
+    message,
+    tone: 'primary',
+    confirmLabel: 'Confirmer',
+    cancelLabel: 'Annuler',
+  }).then((ok) => {
+    if (ok) {
+      onConfirm();
+    }
+  });
+}
 
 function parsePipeParam(raw: string | string[] | undefined): string[] {
   const value = firstSearchParam(raw);
@@ -262,6 +292,9 @@ export default function LierPreuveScreen() {
     : false;
 
   const canBatchLink = Boolean(refGroup && batchLineIds.length > 1);
+  const informationLine = Boolean(
+    line && (isCpamInformationLine(line) || isCpamDestinatairePayment(line)),
+  );
 
   if (!line) {
     return (
@@ -300,6 +333,15 @@ export default function LierPreuveScreen() {
     finishAfterIds(ids);
   }
 
+  function confirmLink(careId: string, batch: boolean) {
+    askLinkConfirm(
+      confirm,
+      batch ? 'Rattacher l’opération à ce soin ?' : 'Rattacher cette ligne à ce soin ?',
+      'Le rattachement n’est appliqué qu’après votre confirmation. Aucun lien n’est créé en silence.',
+      () => (batch ? linkBatch(careId) : linkOne(careId)),
+    );
+  }
+
   const comparable =
     refGroup != null ? groupComparableAmountCents(refGroup) : null;
 
@@ -329,10 +371,34 @@ export default function LierPreuveScreen() {
         <Text style={styles.summaryTitle}>{line.label ?? 'Ligne OCR'}</Text>
         <Text style={styles.summaryMeta}>
           {PROOF_TYPE_LABELS[line.proofType]}
-          {line.amountCents != null
-            ? ` · ${centsToEuroLabel(line.amountCents)}`
+          {cpamPrincipalAmountLabel(line)
+            ? ` · ${cpamPrincipalAmountLabel(line)}`
             : ''}
         </Text>
+        {line.proofType === 'releve_cpam' ? (
+          <CpamDatesBlock
+            dates={datesForCpamLine({
+              line,
+              bankTransfers,
+              pendingBankLines: lines,
+            })}
+          />
+        ) : null}
+        {line.proofType === 'virement_banque' && line.date ? (
+          <CpamDatesBlock dates={{ bankCreditDate: line.date }} />
+        ) : null}
+        {line.proofType === 'releve_cpam'
+          ? (() => {
+              const calculation = buildCpamLotCalculation({
+                line,
+                allLines: lines,
+                batches,
+              });
+              return calculation ? (
+                <CpamCalculationAccordion calculation={calculation} />
+              ) : null;
+            })()
+          : null}
         {formatReferenceMeta(line.reference, line.natureCode) ? (
           <Text style={styles.summaryMeta}>
             {formatReferenceMeta(line.reference, line.natureCode)}
@@ -387,6 +453,20 @@ export default function LierPreuveScreen() {
         />
       ) : null}
 
+      {informationLine ? (
+        <>
+          <NoticeBanner
+            tone="info"
+            title="Pour information"
+            message="Cette ligne ne se rattache pas comme un remboursement reçu et ne devient pas un virement."
+          />
+          <PrimaryButton
+            label="Retour aux preuves"
+            onPress={() => router.replace('/(tabs)/preuves')}
+          />
+        </>
+      ) : (
+        <>
       <Text style={styles.section}>Nouveau soin</Text>
       <ChoiceChips
         label="Catégorie"
@@ -409,6 +489,9 @@ export default function LierPreuveScreen() {
       {line.proofType === 'virement_banque' ? (
         <BankTransferSuggestionList
           suggestions={bankSuggestions}
+          allLines={lines}
+          batches={batches}
+          bankCreditDate={line.date}
           onConfirm={(suggestion) => {
             if (
               suggestion.confirmable === false ||
@@ -452,9 +535,7 @@ export default function LierPreuveScreen() {
           <View key={`suggest-${item.care.id}`} style={styles.suggestBlock}>
             <Pressable
               style={styles.careRow}
-              onPress={() =>
-                canBatchLink ? linkBatch(item.care.id) : linkOne(item.care.id)
-              }
+              onPress={() => confirmLink(item.care.id, canBatchLink)}
             >
               <View style={styles.careMain}>
                 <Text style={styles.careDate}>
@@ -491,7 +572,7 @@ export default function LierPreuveScreen() {
               <PrimaryButton
                 label={`Rattacher les ${batchLineIds.length} lignes de l’opération`}
                 variant="secondary"
-                onPress={() => linkBatch(item.care.id)}
+                onPress={() => confirmLink(item.care.id, true)}
               />
             ) : null}
           </View>
@@ -503,7 +584,7 @@ export default function LierPreuveScreen() {
         <Pressable
           key={care.id}
           style={styles.careRow}
-          onPress={() => (canBatchLink ? linkBatch(care.id) : linkOne(care.id))}
+          onPress={() => confirmLink(care.id, canBatchLink)}
         >
           <View style={styles.careMain}>
             <Text style={styles.careDate}>
@@ -532,28 +613,49 @@ export default function LierPreuveScreen() {
       {canBatchLink ? (
         <PrimaryButton
           label={`Créer un soin et rattacher l’opération (${batchLineIds.length} lignes)`}
-          onPress={() => {
-            createCareFromLine(line.id, createOptions(true));
-            finishAfterIds(batchLineIds);
-          }}
+          onPress={() =>
+            askLinkConfirm(
+              confirm,
+              'Créer un soin et rattacher l’opération ?',
+              'Le soin et le rattachement ne sont créés qu’après votre confirmation.',
+              () => {
+                createCareFromLine(line.id, createOptions(true));
+                finishAfterIds(batchLineIds);
+              },
+            )
+          }
         />
       ) : (
         <PrimaryButton
           label="Créer un soin depuis cette ligne"
-          onPress={() => {
-            createCareFromLine(line.id, createOptions());
-            finishAfterIds([line.id]);
-          }}
+          onPress={() =>
+            askLinkConfirm(
+              confirm,
+              'Créer un soin depuis cette ligne ?',
+              'Le soin n’est créé qu’après votre confirmation.',
+              () => {
+                createCareFromLine(line.id, createOptions());
+                finishAfterIds([line.id]);
+              },
+            )
+          }
         />
       )}
       {!canBatchLink ? null : (
         <PrimaryButton
           label="Créer un soin depuis cette ligne seule"
           variant="secondary"
-          onPress={() => {
-            createCareFromLine(line.id, createOptions(false));
-            finishAfterIds([line.id]);
-          }}
+          onPress={() =>
+            askLinkConfirm(
+              confirm,
+              'Créer un soin depuis cette ligne seule ?',
+              'Le soin n’est créé qu’après votre confirmation.',
+              () => {
+                createCareFromLine(line.id, createOptions(false));
+                finishAfterIds([line.id]);
+              },
+            )
+          }
         />
       )}
       <PrimaryButton
@@ -565,6 +667,8 @@ export default function LierPreuveScreen() {
         variant="secondary"
         onPress={() => finishAfterIds([line.id])}
       />
+        </>
+      )}
     </Screen>
   );
 }

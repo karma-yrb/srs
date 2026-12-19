@@ -3,7 +3,13 @@ import { Text, StyleSheet } from 'react-native';
 import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { ListToolbar } from '@/components/ListToolbar';
+import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
+import { isCpamInformationLine } from '@/domain/cpamLineRole';
 import { formatReferenceMeta } from '@/domain/cpamMatching';
+import {
+  cpamPrincipalAmountLabel,
+  datesForCpamLine,
+} from '@/domain/cpamScreenDisplay';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS, type ExtractedLine } from '@/types/preuve';
 import { formatDisplayDate } from '@/utils/date';
@@ -58,19 +64,29 @@ export function PendingValidationList({
       ) : (
         lines.map((line) => {
           const isDup = duplicateIds.has(line.id);
+          const information = isCpamInformationLine(line);
+          const amountLabel =
+            line.proofType === 'releve_cpam'
+              ? cpamPrincipalAmountLabel(line)
+              : line.amountCents != null && line.amountCents !== 0
+                ? centsToEuroLabel(line.amountCents)
+                : undefined;
           return (
             <InfoCard
               key={line.id}
               title={line.label ?? 'Extraction OCR'}
               date={formatDisplayDate(line.date)}
               meta={`${PROOF_TYPE_LABELS[line.proofType]}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''} · source ${line.ocrSource}`}
-              amount={
-                line.amountCents != null
-                  ? centsToEuroLabel(line.amountCents)
-                  : undefined
+              amount={amountLabel}
+              amountTone={amountLabel ? 'paid' : 'missing'}
+              badge={
+                isDup
+                  ? 'Doublon · à corriger'
+                  : information
+                    ? 'Pour information'
+                    : 'À corriger'
               }
-              badge={isDup ? 'Doublon · à corriger' : 'À corriger'}
-              badgeTone={isDup ? 'warning' : 'default'}
+              badgeTone={isDup ? 'warning' : information ? 'cpam' : 'default'}
               selectable={selection.active}
               selected={selection.isSelected(line.id)}
               onToggleSelect={() => selection.toggle(line.id)}
@@ -87,7 +103,13 @@ export function PendingValidationList({
                   }
                 />
               }
-            />
+            >
+              {line.proofType === 'releve_cpam' ? (
+                <CpamDatesBlock dates={datesForCpamLine({ line })} />
+              ) : line.proofType === 'virement_banque' && line.date ? (
+                <CpamDatesBlock dates={{ bankCreditDate: line.date }} />
+              ) : null}
+            </InfoCard>
           );
         })
       )}

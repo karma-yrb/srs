@@ -474,6 +474,36 @@ describe('suggestBankTransferMatches · total de versement Ameli', () => {
     );
   });
 
+  it('ne suggère pas une ligne pour information comme virement reçu', () => {
+    const suggestions = suggestBankTransferMatches({
+      line: line({
+        id: 'vir-info',
+        date: '2026-11-05',
+        amountCents: 829,
+        label: 'Virement CPAM 77',
+      }),
+      cares: [],
+      cpamReimbursements: [],
+      bankTransfers: [],
+      allLines: [
+        line({
+          id: 'ph-info',
+          proofType: 'releve_cpam',
+          date: '2026-11-01',
+          amountCents: 829,
+          label: 'PHARMACIE',
+          section: 'pour_information',
+          role: 'acte_information',
+          validationStatus: 'validee',
+        }),
+      ],
+    });
+    assert.equal(
+      suggestions.some((item) => item.kind === 'cpam_line'),
+      false,
+    );
+  });
+
   it('laisse les lots en attente si le crédit bancaire est absent', () => {
     const { batch, lines } = novemberLotFixture();
     const statuses = matchAmeliLotsToBankCredits({

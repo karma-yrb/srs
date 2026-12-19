@@ -7,6 +7,8 @@ import { InfoCard } from '@/components/InfoCard';
 import { ListToolbar } from '@/components/ListToolbar';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
+import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
+import { datesForBankTransfer } from '@/domain/cpamScreenDisplay';
 import { centsToEuroLabel } from '@/utils/money';
 import { useListSelection } from '@/hooks/useListSelection';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
@@ -18,8 +20,10 @@ export default function VirementsScreen() {
   const {
     bankTransfers,
     activeCareExpenses,
+    careExpenses,
     cpamReimbursements,
     mutualReimbursements,
+    lines,
     deleteBankTransfer,
     deleteBankTransfers,
   } = useProofStore();
@@ -117,38 +121,52 @@ export default function VirementsScreen() {
       {visibleTransfers.length === 0 ? (
         <Text style={styles.empty}>Aucun virement pour ce bénéficiaire.</Text>
       ) : null}
-      {visibleTransfers.map((transfer) => (
-        <InfoCard
-          key={transfer.id}
-          title={transfer.label}
-          date={formatDisplayDate(transfer.receivedAt)}
-          meta={`${transfer.linkedReimbursementIds.length} lien(s)`}
-          amount={centsToEuroLabel(transfer.amountCents)}
-          amountColor={colors.iconBanque}
-          badge={`Source · ${transfer.source}`}
-          badgeTone={
-            transfer.source === 'mutuelle'
-              ? 'mutuelle'
-              : transfer.source === 'cpam'
-                ? 'cpam'
-                : 'banque'
-          }
-          selectable={selection.active}
-          selected={selection.isSelected(transfer.id)}
-          onToggleSelect={() => selection.toggle(transfer.id)}
-          actions={
-            <EntityActions
-              onEdit={() =>
-                router.push({
-                  pathname: '/editer/virement',
-                  params: { transferId: transfer.id },
-                })
-              }
-              onDelete={() => askDelete(transfer.id, transfer.label)}
-            />
-          }
-        />
-      ))}
+      {visibleTransfers.map((transfer) => {
+        const dates = datesForBankTransfer({
+          transfer,
+          reimbursements: cpamReimbursements,
+          cares: careExpenses,
+          lines,
+        });
+        return (
+          <InfoCard
+            key={transfer.id}
+            title={transfer.label}
+            date={formatDisplayDate(transfer.receivedAt)}
+            meta={`${transfer.linkedReimbursementIds.length} lien(s)`}
+            amount={
+              transfer.amountCents !== 0
+                ? centsToEuroLabel(transfer.amountCents)
+                : undefined
+            }
+            amountColor={colors.iconBanque}
+            badge={`Source · ${transfer.source}`}
+            badgeTone={
+              transfer.source === 'mutuelle'
+                ? 'mutuelle'
+                : transfer.source === 'cpam'
+                  ? 'cpam'
+                  : 'banque'
+            }
+            selectable={selection.active}
+            selected={selection.isSelected(transfer.id)}
+            onToggleSelect={() => selection.toggle(transfer.id)}
+            actions={
+              <EntityActions
+                onEdit={() =>
+                  router.push({
+                    pathname: '/editer/virement',
+                    params: { transferId: transfer.id },
+                  })
+                }
+                onDelete={() => askDelete(transfer.id, transfer.label)}
+              />
+            }
+          >
+            <CpamDatesBlock dates={dates} />
+          </InfoCard>
+        );
+      })}
     </Screen>
   );
 }

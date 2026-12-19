@@ -15,7 +15,13 @@ import {
 } from '@/components/preuves/ClassifyGroupCard';
 import { PendingValidationList } from '@/components/preuves/PendingValidationList';
 import { buildClassifyRows } from '@/domain/buildClassifyRows';
+import { isCpamInformationLine } from '@/domain/cpamLineRole';
 import { formatReferenceMeta, type CpamRefGroup } from '@/domain/cpamMatching';
+import {
+  cpamPrincipalAmountLabel,
+  datesForCpamLine,
+} from '@/domain/cpamScreenDisplay';
+import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import { findDuplicateLines } from '@/domain/duplicateProof';
 import { useListSelection } from '@/hooks/useListSelection';
 import { useConfirm } from '@/state/ConfirmDialog';
@@ -304,11 +310,15 @@ export default function PreuvesScreen() {
               date={formatDisplayDate(line.date)}
               meta={`${PROOF_TYPE_LABELS[line.proofType]}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''}${careLabel(line.careExpenseId) ? ` · ${careLabel(line.careExpenseId)}` : ''}`}
               amount={
-                line.amountCents != null
-                  ? centsToEuroLabel(line.amountCents)
-                  : undefined
+                line.proofType === 'releve_cpam'
+                  ? cpamPrincipalAmountLabel(line)
+                  : line.amountCents != null && line.amountCents !== 0
+                    ? centsToEuroLabel(line.amountCents)
+                    : undefined
               }
-              badge="Classée"
+              badge={
+                isCpamInformationLine(line) ? 'Pour information' : 'Classée'
+              }
               selectable={registeredSelection.active}
               selected={registeredSelection.isSelected(line.id)}
               onToggleSelect={() => registeredSelection.toggle(line.id)}
@@ -325,7 +335,13 @@ export default function PreuvesScreen() {
                   }
                 />
               }
-            />
+            >
+              {line.proofType === 'releve_cpam' ? (
+                <CpamDatesBlock dates={datesForCpamLine({ line })} />
+              ) : line.proofType === 'virement_banque' && line.date ? (
+                <CpamDatesBlock dates={{ bankCreditDate: line.date }} />
+              ) : null}
+            </InfoCard>
           ))
         )}
       </CollapsibleSection>

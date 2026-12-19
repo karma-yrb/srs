@@ -8,6 +8,10 @@
 
 import { careJourneyPresence, type CareMatchContext } from '@/domain/matchCare';
 import { groupLinesByReference } from '@/domain/cpamMatching';
+import {
+  isCpamDestinatairePayment,
+  isCpamInformationLine,
+} from '@/domain/cpamLineRole';
 import type {
   CpamPaymentTotal,
   ExtractedLine,
@@ -39,6 +43,9 @@ export type BankTransferSuggestion = {
   suggestedSource?: 'cpam';
   /** false : écart à vérifier, aucun rattachement. Défaut : confirmation requise. */
   confirmable?: boolean;
+  /** Lot Ameli associé, pour afficher dates et détail de calcul. */
+  lotDate?: string;
+  lotAmountCents?: number;
 };
 
 export type AmeliLotBankMatchStatus = 'en_attente' | 'a_confirmer' | 'ecart';
@@ -329,6 +336,9 @@ function unmatchedCpamLines(input: {
     if (line.amountCents == null || line.amountCents <= 0) {
       return false;
     }
+    if (isCpamInformationLine(line) || isCpamDestinatairePayment(line)) {
+      return false;
+    }
     return dateNear(input.transferDate, line.date);
   });
 }
@@ -424,6 +434,8 @@ export function suggestBankTransferMatches(input: {
         careIds: single ? [single.careExpenseId] : [],
         reimbursementIds: single ? [single.id] : [],
         confirmable: true,
+        lotDate: lot.date,
+        lotAmountCents: lot.amountCents,
       });
     }
 
@@ -441,6 +453,8 @@ export function suggestBankTransferMatches(input: {
           careIds: [],
           reimbursementIds: [],
           confirmable: false,
+          lotDate: lot.date,
+          lotAmountCents: lot.amountCents,
         });
       }
     }
@@ -531,7 +545,12 @@ export function suggestBankTransferMatches(input: {
     }
 
     const groups = groupLinesByReference(
-      input.allLines.filter((line) => line.proofType === 'releve_cpam'),
+      input.allLines.filter(
+        (line) =>
+          line.proofType === 'releve_cpam' &&
+          !isCpamInformationLine(line) &&
+          !isCpamDestinatairePayment(line),
+      ),
     );
     for (const group of groups) {
       const total =
