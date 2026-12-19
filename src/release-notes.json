@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.30.2",
+    "date": "2026-12-19",
+    "summary": "importer un relevé Ameli sans amputer le lot de versement.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "cpam: importer un relevé Ameli sans amputer le lot de versement"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.30.1",
     "date": "2026-12-19",
     "summary": "lire les extraits Excel tabulaires CPAM.",
