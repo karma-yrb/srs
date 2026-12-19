@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.32.0] — 2026-12-19
+
+persister le lot de versement Ameli dans le snapshot.
+
+### Fonctionnalités
+
+- cpam: persister le lot de versement Ameli dans le snapshot
+
 ## [0.31.0] — 2026-12-19
 
 extraire payé, base, taux, partie, rôle et totaux de versement.
@@ -636,3 +644,4 @@ déploiement GitHub Pages.
 [0.30.1]: https://github.com/karma-yrb/srs/releases/tag/v0.30.1
 [0.30.2]: https://github.com/karma-yrb/srs/releases/tag/v0.30.2
 [0.31.0]: https://github.com/karma-yrb/srs/releases/tag/v0.31.0
+[0.32.0]: https://github.com/karma-yrb/srs/releases/tag/v0.32.0

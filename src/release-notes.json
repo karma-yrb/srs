@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.32.0",
+    "date": "2026-12-19",
+    "summary": "persister le lot de versement Ameli dans le snapshot.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "cpam: persister le lot de versement Ameli dans le snapshot"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.31.0",
     "date": "2026-12-19",
     "summary": "extraire payé, base, taux, partie, rôle et totaux de versement.",
