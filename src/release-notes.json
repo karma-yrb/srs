@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.37.1",
+    "date": "2026-12-19",
+    "summary": "garder la sélection lisible et le détail utilisable sur mobile.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "synthese: garder la sélection lisible et le détail utilisable sur mobile"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.37.0",
     "date": "2026-12-19",
     "summary": "replier le filtre, calmer les couleurs et stabiliser la sélection.",
