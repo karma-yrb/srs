@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.38.1",
+    "date": "2026-12-19",
+    "summary": "republier main après le bump et aligner version.json.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "ci: republier main après le bump et aligner version.json"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.38.0",
     "date": "2026-12-19",
     "summary": "détecter une nouvelle version et recharger sur la même page.",
