@@ -4,7 +4,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import {
+  cpamRowsToOcrFields,
   looksLikeCpamReleve,
+  parseCpamReleve,
   parseCpamReleveText,
 } from './parseCpamReleve';
 import {
@@ -175,7 +177,7 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
     assert.ok(seance);
     assert.equal(seance?.amountCents, 3000);
 
-    // Franchises différées (négatives), pas les totaux « le JJ/MM : X euro(s) ».
+    // Franchises différées (négatives). Les totaux restent hors des lignes à valider.
     assert.ok(
       alpha.some(
         (row) =>
@@ -187,7 +189,7 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
     assert.equal(
       alpha.some((row) => row.amountCents === 900 || row.amountCents === 2700),
       false,
-      'totaux de virement assuré exclus',
+      'totaux de versement hors des lignes à valider',
     );
 
     // Blocs réglé le hors pharmacie exclus (APC / PFT / biologie / AMI / MAU).
@@ -300,6 +302,136 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
       ),
       'retenue −1,00 € du lot du 16 novembre',
     );
+  });
+
+  it('fixture Ameli nov 2026 : colonnes, partie, rôle et totaux de versement', () => {
+    const text = readFileSync(
+      join(fixtureDir, 'releve-cpam-ameli-novembre-2026.txt'),
+      'utf8',
+    );
+    const releve = parseCpamReleve(text, { activeFirstName: 'Alpha' });
+    const { rows, paymentTotals } = releve;
+
+    const teleséance = rows.find((row) => row.natureCode === 'PSS');
+    assert.ok(teleséance);
+    assert.equal(teleséance?.paidCents, 5000);
+    assert.equal(teleséance?.baseCents, 5000);
+    assert.equal(teleséance?.ratePercent, 60);
+    assert.equal(teleséance?.amountCents, 3000);
+    assert.equal(teleséance?.section, 'remboursements');
+    assert.equal(teleséance?.role, 'versement_assure');
+    assert.equal(teleséance?.paymentDate, '2026-11-04');
+
+    const seance = rows.find((row) => row.natureCode === 'APS');
+    assert.ok(seance);
+    assert.equal(seance?.paidCents, 5000);
+    assert.equal(seance?.baseCents, 5000);
+    assert.equal(seance?.ratePercent, 60);
+    assert.equal(seance?.section, 'remboursements');
+    assert.equal(seance?.role, 'versement_assure');
+    assert.equal(seance?.paymentDate, '2026-11-16');
+
+    const retenueLot4 = rows.find(
+      (row) =>
+        row.reference === '8954-2630880004861' && row.amountCents === -1200,
+    );
+    assert.ok(retenueLot4);
+    assert.equal(retenueLot4?.section, 'remboursements');
+    assert.equal(retenueLot4?.role, 'retenue_prelevee');
+    assert.equal(retenueLot4?.paymentDate, '2026-11-04');
+
+    const pharmacieInfo = rows.find(
+      (row) =>
+        row.natureCode === 'PH7' &&
+        row.date === '2026-11-01' &&
+        row.amountCents === 829,
+    );
+    assert.ok(pharmacieInfo);
+    assert.equal(pharmacieInfo?.paidCents, 1276);
+    assert.equal(pharmacieInfo?.baseCents, 1276);
+    assert.equal(pharmacieInfo?.ratePercent, 65);
+    assert.equal(pharmacieInfo?.section, 'pour_information');
+    assert.equal(pharmacieInfo?.role, 'acte_information');
+    assert.equal(pharmacieInfo?.paymentDate, undefined);
+
+    const franchiseConstatee = rows.find(
+      (row) => row.natureCode === 'FRT' && row.amountCents === -1100,
+    );
+    assert.ok(franchiseConstatee);
+    assert.equal(franchiseConstatee?.section, 'pour_information');
+    assert.equal(franchiseConstatee?.role, 'retenue_constatee');
+
+    const urgence = rows.find((row) => row.natureCode === 'UPH');
+    assert.ok(urgence);
+    assert.equal(urgence?.baseCents, 600);
+    assert.equal(urgence?.ratePercent, 65);
+    assert.equal(urgence?.amountCents, 390);
+    assert.equal(urgence?.paidCents, undefined);
+
+    assert.deepEqual(paymentTotals, [
+      { date: '2026-11-04', amountCents: 900 },
+      { date: '2026-11-16', amountCents: 2700 },
+    ]);
+
+    const lot4 = rows.filter((row) => row.paymentDate === '2026-11-04');
+    const verseLot4 = lot4
+      .filter((row) => row.role === 'versement_assure')
+      .reduce((sum, row) => sum + row.amountCents, 0);
+    const retenuesLot4 = lot4
+      .filter((row) => row.role === 'retenue_prelevee')
+      .reduce((sum, row) => sum + row.amountCents, 0);
+    assert.equal(verseLot4, 3000);
+    assert.equal(retenuesLot4, -2100);
+    assert.equal(verseLot4 + retenuesLot4, 900);
+    assert.equal(paymentTotals[0]?.amountCents, 900);
+
+    const lot16 = rows.filter((row) => row.paymentDate === '2026-11-16');
+    const verseLot16 = lot16
+      .filter((row) => row.role === 'versement_assure')
+      .reduce((sum, row) => sum + row.amountCents, 0);
+    const retenuesLot16 = lot16
+      .filter((row) => row.role === 'retenue_prelevee')
+      .reduce((sum, row) => sum + row.amountCents, 0);
+    assert.equal(verseLot16, 3000);
+    assert.equal(retenuesLot16, -300);
+    assert.equal(verseLot16 + retenuesLot16, 2700);
+    assert.equal(paymentTotals[1]?.amountCents, 2700);
+
+    const ocrFields = cpamRowsToOcrFields(rows);
+    assert.equal(
+      ocrFields.some(
+        (row) => row.amountCents === 900 || row.amountCents === 2700,
+      ),
+      false,
+      'les totaux ne passent pas dans les champs OCR à valider',
+    );
+    assert.equal(
+      rows.some((row) => (row.amountCents ?? 0) === 2669),
+      false,
+      'réglé au destinataire 26,69 € ne crée ni ligne ni virement',
+    );
+    assert.equal(
+      rows.some((row) => (row.amountCents ?? 0) === 1452),
+      false,
+      'réglé au destinataire 14,52 € absent',
+    );
+  });
+
+  it('extrait payé, base et taux sur un acte hors fixture mensuelle', () => {
+    const text = `
+Nature des prestations montant payé base du rembours. taux montant versé
+maladie
+réf 0010 2601150099999
+15/01/2026 GENERALISTE (G) 30,00 25,00 70 % 16,50
+`;
+    const rows = parseCpamReleveText(text);
+    const generaliste = rows.find((row) => row.natureCode === 'G');
+    assert.ok(generaliste);
+    assert.equal(generaliste?.paidCents, 3000);
+    assert.equal(generaliste?.baseCents, 2500);
+    assert.equal(generaliste?.ratePercent, 70);
+    assert.equal(generaliste?.amountCents, 1650);
+    assert.equal(generaliste?.role, 'versement_assure');
   });
 });
 

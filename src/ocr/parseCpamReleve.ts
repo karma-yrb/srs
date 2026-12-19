@@ -34,6 +34,9 @@ export {
  * Clé de rapprochement = `réf` ; code nature = classification (PH7, G…).
  * Un relevé mensuel mélange consultations et pharmacie dans le même lot de
  * versement : pas de filtre Consultation / Pharmacie.
+ * Champs structurés (parseur seulement, pas encore persistés) : montant payé,
+ * base, taux, partie du relevé, rôle de ligne, totaux `le JJ/MM/AAAA : X euro(s)`.
+ * « réglé le … au destinataire » ne crée ni ligne à valider ni virement.
  */
 
 export type ParseCpamReleveOptions = {
@@ -59,9 +62,12 @@ const PERIOD_RE = /p[eé]riode\s+du\b/i;
 const ADDRESS_RE =
   /^\s*(?:m\.|mme|mlle|monsieur|madame)\b|\b\d{5}\s+[A-ZÀ-Ü]/i;
 const REGIME_RE = /^\s*(maladie|maternité|maternite|accident|invalidit)/i;
-/** Totaux « le JJ/MM/AAAA : X euro(s) » (virements assuré, pas un acte). */
+/** Totaux « le JJ/MM/AAAA : X euro(s) » (versement annoncé à l’assuré, pas un acte). */
 const VIREMENT_TOTAL_RE =
-  /^le\s+(\d{2})\/(\d{2})\/(\d{4})\s*:\s*-?\d+[.,]\d{2}\s*euro/i;
+  /^le\s+(\d{2})\/(\d{2})\/(\d{4})\s*:\s*(-?\d+[.,]\d{2})\s*(?:euro|€)/i;
+const SECTION_REMBOURSEMENTS_RE = /vos\s+remboursements\s+de\s+soins/i;
+const SECTION_POUR_INFORMATION_RE = /^pour\s+information\b/i;
+const TAUX_RE = /(\d+)\s*%/;
 /**
  * Franchise / participation différée sous « vos remboursements de soins » :
  * `24/09/2026 PHARMACIE pour ALPHA né(e) le 01/01/90 (2614464117) -1,00`
@@ -92,11 +98,45 @@ const CODE_WRAP_RE = new RegExp(
   'gi',
 );
 
+/** Partie du relevé Ameli. */
+export type CpamReleveSection = 'remboursements' | 'pour_information';
+
+/**
+ * Rôle métier d’une ligne extraite.
+ * `reglement_destinataire` n’est jamais émis : ces lignes restent ignorées.
+ */
+export type CpamLineRole =
+  | 'versement_assure'
+  | 'retenue_prelevee'
+  | 'retenue_constatee'
+  | 'acte_information';
+
+/** Total de versement `le JJ/MM/AAAA : X euro(s)` — cible du rapprochement, pas une ligne à valider. */
+export type CpamPaymentTotal = {
+  date: string;
+  amountCents: number;
+};
+
+export type CpamParsedReleve = {
+  rows: CpamParsedRow[];
+  paymentTotals: CpamPaymentTotal[];
+};
+
 export type CpamParsedRow = ParsedOcrFields & {
   amountCents: number;
   label: string;
   /** @deprecated Utiliser natureCode — alias pour filtres legacy. */
   code?: string;
+  /** Colonne « montant payé », en centimes. */
+  paidCents?: number;
+  /** Colonne « base du remboursement », en centimes. */
+  baseCents?: number;
+  /** Colonne « taux », en points de pourcentage (60 = 60 %). */
+  ratePercent?: number;
+  section?: CpamReleveSection;
+  role?: CpamLineRole;
+  /** Date du total de versement du lot, une fois `le JJ/MM/AAAA` lu. */
+  paymentDate?: string;
 };
 
 function toIsoDate(day: string, month: string, year: string): string | undefined {
@@ -227,10 +267,11 @@ function isSkippableMetaLine(line: string): boolean {
   ) {
     return true;
   }
+  if (SECTION_REMBOURSEMENTS_RE.test(line) || SECTION_POUR_INFORMATION_RE.test(line)) {
+    return true;
+  }
   if (
-    /assurance\s+maladie|pour\s+information|t[eé]l[eé]transmis|vos\s+remboursements\s+de\s+soins|^a\s+noter\s*:/i.test(
-      line,
-    )
+    /assurance\s+maladie|t[eé]l[eé]transmis|^a\s+noter\s*:/i.test(line)
   ) {
     return true;
   }
@@ -256,6 +297,107 @@ function extractAmounts(text: string): number[] {
     }
   }
   return cents;
+}
+
+function parseRatePercent(text: string): number | undefined {
+  const match = text.match(TAUX_RE);
+  if (!match) {
+    return undefined;
+  }
+  const rate = Number(match[1]);
+  if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+    return undefined;
+  }
+  return rate;
+}
+
+/**
+ * Colonnes après le code nature : payé, base, taux, versé.
+ * Un seul montant avant le taux (ex. UPH sans « payé ») est lu comme base.
+ */
+function calculationFromTail(tail: string): {
+  paidCents?: number;
+  baseCents?: number;
+  ratePercent?: number;
+} {
+  const ratePercent = parseRatePercent(tail);
+  const percentAt = tail.search(TAUX_RE);
+  const beforeRate = percentAt >= 0 ? tail.slice(0, percentAt) : tail;
+  const amounts = extractAmounts(beforeRate).filter((cents) => cents >= 0);
+  if (amounts.length >= 2) {
+    return {
+      paidCents: amounts[0],
+      baseCents: amounts[1],
+      ratePercent,
+    };
+  }
+  if (amounts.length === 1) {
+    if (ratePercent != null) {
+      return { baseCents: amounts[0], ratePercent };
+    }
+    return { paidCents: amounts[0] };
+  }
+  return { ratePercent };
+}
+
+function calculationFromActeGroups(groups: {
+  paye?: string;
+  base?: string;
+  taux?: string;
+}): {
+  paidCents?: number;
+  baseCents?: number;
+  ratePercent?: number;
+} {
+  const paidCents = groups.paye ? parseEuroToCents(groups.paye) : undefined;
+  const baseCents = groups.base ? parseEuroToCents(groups.base) : undefined;
+  const ratePercent = groups.taux ? Number(groups.taux) : undefined;
+  return {
+    paidCents,
+    baseCents,
+    ratePercent:
+      ratePercent != null && Number.isFinite(ratePercent) ? ratePercent : undefined,
+  };
+}
+
+function inferLineRole(
+  line: string,
+  amountCents: number,
+  section: CpamReleveSection,
+): CpamLineRole {
+  if (/(?:franchise|participation\s+forfaitaire)\s+[aà]\s+retenir/i.test(line)) {
+    return 'retenue_constatee';
+  }
+  if (DEFERRED_FRANCHISE_RE.test(line) || amountCents < 0) {
+    return section === 'pour_information'
+      ? 'retenue_constatee'
+      : 'retenue_prelevee';
+  }
+  return section === 'pour_information' ? 'acte_information' : 'versement_assure';
+}
+
+function parsePaymentTotal(line: string): CpamPaymentTotal | null {
+  const match = line.match(VIREMENT_TOTAL_RE);
+  if (!match) {
+    return null;
+  }
+  const date = toIsoDate(match[1], match[2], match[3]);
+  const amountCents = parseEuroToCents(match[4]);
+  if (!date || amountCents == null) {
+    return null;
+  }
+  return { date, amountCents };
+}
+
+function stampLotPaymentDate(
+  rows: CpamParsedRow[],
+  paymentDate: string,
+): void {
+  for (const row of rows) {
+    if (row.section === 'remboursements' && !row.paymentDate) {
+      row.paymentDate = paymentDate;
+    }
+  }
 }
 
 function rowWithCode(
@@ -285,7 +427,8 @@ function parseActeLoose(
   );
   const natureCode = canonCode(match.groups.code);
   const label = cleanNatureLabel(match.groups.rest ?? '', natureCode);
-  const amounts = extractAmounts(match.groups.tail ?? '');
+  const tail = match.groups.tail ?? '';
+  const amounts = extractAmounts(tail);
   // Heuristique : dernier montant = versé.
   const paidOut = amounts.length > 0 ? amounts[amounts.length - 1] : undefined;
   if (paidOut == null || !date) {
@@ -298,6 +441,7 @@ function parseActeLoose(
     reference: currentRef,
     natureCode,
     confidence: amounts.length >= 3 ? 0.9 : 0.75,
+    ...calculationFromTail(tail),
   });
 }
 
@@ -383,6 +527,7 @@ function parseLine(
       reference: currentRef,
       natureCode,
       confidence: 0.95,
+      ...calculationFromActeGroups(acte.groups),
     });
   }
 
@@ -424,24 +569,24 @@ function parseLine(
 }
 
 /**
- * Scanne le texte d’un relevé CPAM et renvoie une ligne SRS par acte
- * (label propre + montant versé signé + réf + code nature).
+ * Scanne le texte d’un relevé CPAM : lignes d’actes / retenues et totaux
+ * de versement. Les totaux ne deviennent pas des lignes à valider.
  * Les règlements tiers payant et les sections « pour » des autres profils
- * sont ignorés.
+ * sont ignorés. Rien n’est encore persisté dans le snapshot.
  */
-export function parseCpamReleveText(
+export function parseCpamReleve(
   text: string,
   options?: ParseCpamReleveOptions,
-): CpamParsedRow[] {
+): CpamParsedReleve {
   if (!text.trim()) {
-    return [];
+    return { rows: [], paymentTotals: [] };
   }
 
   // Multi-pages PDF : `\f` conservé jusqu’ici pour retirer chrome page par page.
   const prepared = prepareAmeliReleveText(text);
   const normalized = normalizeCpamText(prepared || text);
   if (!looksLikeCpamReleve(normalized) && !looksLikeCpamReleve(text)) {
-    return [];
+    return { rows: [], paymentTotals: [] };
   }
 
   const activeFirstName = options?.activeFirstName?.trim() || undefined;
@@ -519,13 +664,26 @@ export function parseCpamReleveText(
   let acceptingBeneficiary = !hasPourSections || !activeFirstName;
 
   const rows: CpamParsedRow[] = [];
+  const paymentTotals: CpamPaymentTotal[] = [];
   let currentRef: string | undefined;
   let lastActeDate: string | undefined;
   let pastHeader = false;
+  let currentSection: CpamReleveSection = 'remboursements';
   /** Index de début du groupe courant (depuis la dernière `réf` / dernier règlement). */
   let groupStartIndex = 0;
 
   for (const line of lines) {
+    if (SECTION_REMBOURSEMENTS_RE.test(line)) {
+      currentSection = 'remboursements';
+      pastHeader = true;
+      continue;
+    }
+    if (SECTION_POUR_INFORMATION_RE.test(line)) {
+      currentSection = 'pour_information';
+      pastHeader = true;
+      continue;
+    }
+
     if (!pastHeader) {
       if (
         COLUMN_HEADER_RE.test(line) ||
@@ -540,6 +698,15 @@ export function parseCpamReleveText(
       if (COLUMN_HEADER_RE.test(line) && !DATE_FR_RE.test(line) && !REF_RE.test(line)) {
         continue;
       }
+    }
+
+    const paymentTotal = parsePaymentTotal(line);
+    if (paymentTotal && currentSection === 'remboursements') {
+      // Total du compte, y compris si le filtre bénéficiaire a sauté des actes.
+      // Jamais une ligne à valider, jamais un virement.
+      paymentTotals.push(paymentTotal);
+      stampLotPaymentDate(rows, paymentTotal.date);
+      continue;
     }
 
     const pourPrenom = extractCpamPourPrenom(line);
@@ -568,8 +735,8 @@ export function parseCpamReleveText(
       continue;
     }
 
-    // « réglé le … au destinataire » : jamais une ligne à valider ; hors pharmacie,
-    // le bloc d’actes qu’il clôture est retiré en entier (ex. MAU).
+    // « réglé le … au destinataire » : jamais une ligne à valider ni un virement ;
+    // hors pharmacie, le bloc d’actes qu’il clôture est retiré en entier (ex. MAU).
     if (isCpamTiersPayantLine(line)) {
       const group = rows.slice(groupStartIndex);
       if (shouldDropCpamBlockClosedByTiersPayant(group)) {
@@ -587,6 +754,8 @@ export function parseCpamReleveText(
     if (!parsed) {
       continue;
     }
+    parsed.section = currentSection;
+    parsed.role = inferLineRole(line, parsed.amountCents, currentSection);
     // Toute ligne datée (acte ou franchise différée) sert de report de date
     // pour les wraps suivants (FRT sans date, PHARMACIE pour … sans date).
     if (parsed.date) {
@@ -595,7 +764,19 @@ export function parseCpamReleveText(
     rows.push(parsed);
   }
 
-  return rows;
+  return { rows, paymentTotals };
+}
+
+/**
+ * Scanne le texte d’un relevé CPAM et renvoie une ligne SRS par acte
+ * (label propre + montant versé signé + réf + code nature + colonnes de calcul).
+ * Les totaux de versement restent hors de cette liste.
+ */
+export function parseCpamReleveText(
+  text: string,
+  options?: ParseCpamReleveOptions,
+): CpamParsedRow[] {
+  return parseCpamReleve(text, options).rows;
 }
 
 /** Mapping vers ParsedOcrFields — conserve réf + code nature pour le rapprochement. */

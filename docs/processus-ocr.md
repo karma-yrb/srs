@@ -66,10 +66,12 @@ Pour `releve_cpam`, un parseur dédié (`src/ocr/parseCpamReleve.ts`) lit le tab
 - **intitulé** propre (`PHARMACIE (PH7)`, `HONOR. DISPENS. (HD7)`, …) ;
 - **montant** = colonne **montant versé** (pas le payé, pas le total « réglé le ») ;
 - codes **PH7 / HD7 / HDR / FRT** (FRT négatif, date héritée de la ligne précédente) ;
-- lignes **réglé le …** : jamais une ligne à valider ; sous un acte **hors pharmacie** (ex. MAJO ACTE UNIQUE / MAU), le **bloc entier** est exclu ; sous un groupe pharmacie, les actes restent ;
+- lignes **réglé le …** : jamais une ligne à valider ni un virement ; sous un acte **hors pharmacie** (ex. MAJO ACTE UNIQUE / MAU), le **bloc entier** est exclu ; sous un groupe pharmacie, les actes restent ;
 - sections **`pour [prénom] né(e) le …`** : ne garder que le bloc du **bénéficiaire actif** ; les autres « pour » sont ignorés ;
 - **multi-pages** : ne garder que le corps sous « Voici le détail des versements… » (re-coupé à chaque page) ; en-têtes/pieds (n° page, logo, assuré social, NIR, « Pour toute démarche », adresses) ignorés ; un acte page N + « réglé le » page N+1 reste le même bloc ;
-- **codes Ameli** : quantité / coefficient dans les parenthèses (`2 HD7`, `AMI 1.5`, `B 136.0`) ; `PFT` = participation forfaitaire à retenir ; franchises différées `PHARMACIE pour … né(e) le` sous « vos remboursements » ; totaux `le JJ/MM/AAAA : X euro(s)` exclus ;
+- **codes Ameli** : quantité / coefficient dans les parenthèses (`2 HD7`, `AMI 1.5`, `B 136.0`) ; `PFT` = participation forfaitaire à retenir ; franchises différées `PHARMACIE pour … né(e) le` sous « vos remboursements » ;
+- champs structurés du parseur (pas encore persistés dans le snapshot) : **montant payé**, **base**, **taux**, **partie** (`remboursements` / `pour information`), **rôle** (versement à l’assuré, retenue prélevée, retenue constatée, acte d’information) ;
+- totaux `le JJ/MM/AAAA : X euro(s)` extraits comme date + montant de versement, hors des lignes à valider ;
 - PII (nom, adresse, date de naissance) **ignorées** ;
 - **pas de filtre** Consultation / Pharmacie : le relevé mensuel mélange les deux familles dans le même lot de versement ;
 - retenues **négatives** conservées (validation et import Excel CPAM).
