@@ -21,6 +21,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # Le bump auto-release pousse un commit suivant : reconstruire main
+      # pour ne pas republier le SHA d’avant bump par-dessus 0.x.y.
+      - name: Use latest main
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git checkout --force origin/main
+          echo "Build SHA $(git rev-parse --short HEAD)"
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -58,6 +67,21 @@ jobs:
           EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
         run: node scripts/assert-supabase-env-in-bundle.mjs dist
+
+      - name: Rebuild if main moved during the build
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+            echo "main a avancé, reconstruction de $(git rev-parse --short origin/main)"
+            git checkout --force origin/main
+            npm ci
+            npm run build:web
+            node scripts/assert-supabase-env-in-bundle.mjs dist
+          fi
 
       # SPA fallback for client routes + disable Jekyll (Expo _expo assets).
       - name: Prepare Pages artifact

@@ -355,6 +355,7 @@ function main() {
     'app.json',
     'src/version.ts',
     'src/release-notes.json',
+    'public/version.json',
     'CHANGELOG.md',
   ]);
   const status = run('git', ['status', '--porcelain']);
