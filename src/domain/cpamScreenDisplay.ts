@@ -394,6 +394,25 @@ export function cpamGroupClassifyMeta(
 }
 
 /**
+ * Montant de l’en-tête de rattachement : net du lot (retenues comprises)
+ * dès que l’opération a plusieurs lignes, sinon montant de la ligne.
+ * Jamais le comparable hors retenues, jamais un 0,00 € trompeur.
+ */
+export function cpamLinkHeaderAmountLabel(
+  line: Parameters<typeof cpamPrincipalAmountLabel>[0],
+  group?: Pick<CpamGroupDisplay, 'totalVersedCents' | 'lines'> | null,
+): string | undefined {
+  if (
+    line.proofType === 'releve_cpam' &&
+    group != null &&
+    group.lines.length > 1
+  ) {
+    return cpamGroupPrincipalAmountLabel(group);
+  }
+  return cpamPrincipalAmountLabel(line);
+}
+
+/**
  * Bannière « même opération » au rattachement : versé net du lot,
  * sans montant comparable qui contredirait le net.
  */

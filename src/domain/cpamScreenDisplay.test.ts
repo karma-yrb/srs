@@ -8,6 +8,7 @@ import {
   cpamGroupClassifyMeta,
   cpamGroupLinkBannerMessage,
   cpamGroupPrincipalAmountLabel,
+  cpamLinkHeaderAmountLabel,
   cpamPrincipalAmountCents,
   cpamReimbursementAmountLabel,
   datesForCpamLine,
@@ -260,6 +261,32 @@ describe('affichage opération CPAM agrégée', () => {
     assert.doesNotMatch(banner, /0,00/);
   });
 
+  it('affiche le net 7,96 € dans l’en-tête de rattachement, pas la 1re ligne 7,80 €', () => {
+    const firstLine = group.lines[0];
+    assert.equal(firstLine.amountCents, 780);
+    assert.equal(
+      cpamLinkHeaderAmountLabel(firstLine, group),
+      centsToEuroLabel(796),
+    );
+    assert.notEqual(
+      cpamLinkHeaderAmountLabel(firstLine, group),
+      centsToEuroLabel(780),
+    );
+    assert.doesNotMatch(
+      cpamLinkHeaderAmountLabel(firstLine, group) ?? '',
+      /7,80|8,46|comparable|0,00/,
+    );
+    const lierSource = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '../app/preuves/lier.tsx'),
+      'utf8',
+    );
+    assert.match(lierSource, /cpamLinkHeaderAmountLabel\(line, refGroup\)/);
+    assert.doesNotMatch(
+      lierSource,
+      /summaryMeta[\s\S]{0,200}cpamPrincipalAmountLabel\(line\)/,
+    );
+  });
+
   it('n’affiche pas 0,00 € si le net du lot est nul', () => {
     const zeroGroup = groupLinesByReference([
       excelCpamLine({
@@ -284,6 +311,14 @@ describe('affichage opération CPAM agrégée', () => {
     );
     assert.doesNotMatch(
       cpamGroupLinkBannerMessage(zeroGroup, 2),
+      /0,00|comparable/,
+    );
+    assert.equal(
+      cpamLinkHeaderAmountLabel(zeroGroup.lines[0], zeroGroup),
+      centsToEuroLabel(780),
+    );
+    assert.doesNotMatch(
+      cpamLinkHeaderAmountLabel(zeroGroup.lines[0], zeroGroup) ?? '',
       /0,00|comparable/,
     );
   });

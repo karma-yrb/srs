@@ -46,7 +46,7 @@ import {
 import {
   buildCpamLotCalculation,
   cpamGroupLinkBannerMessage,
-  cpamPrincipalAmountLabel,
+  cpamLinkHeaderAmountLabel,
   datesForCpamLine,
 } from '@/domain/cpamScreenDisplay';
 import {
@@ -388,8 +388,8 @@ export default function LierPreuveScreen() {
         <Text style={styles.summaryTitle}>{line.label ?? 'Ligne OCR'}</Text>
         <Text style={styles.summaryMeta}>
           {PROOF_TYPE_LABELS[line.proofType]}
-          {cpamPrincipalAmountLabel(line)
-            ? ` · ${cpamPrincipalAmountLabel(line)}`
+          {cpamLinkHeaderAmountLabel(line, refGroup)
+            ? ` · ${cpamLinkHeaderAmountLabel(line, refGroup)}`
             : ''}
         </Text>
         {line.proofType === 'releve_cpam' ? (
