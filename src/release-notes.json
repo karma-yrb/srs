@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.38.0",
+    "date": "2026-12-19",
+    "summary": "détecter une nouvelle version et recharger sur la même page.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "pwa: détecter une nouvelle version et recharger sur la même page"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.37.2",
     "date": "2026-12-19",
     "summary": "afficher le net du lot sans le comparable hors retenues.",

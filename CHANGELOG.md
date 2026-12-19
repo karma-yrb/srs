@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.38.0] — 2026-12-19
+
+détecter une nouvelle version et recharger sur la même page.
+
+### Fonctionnalités
+
+- pwa: détecter une nouvelle version et recharger sur la même page
+
 ## [0.37.2] — 2026-12-19
 
 afficher le net du lot sans le comparable hors retenues.
@@ -708,3 +716,4 @@ déploiement GitHub Pages.
 [0.37.0]: https://github.com/karma-yrb/srs/releases/tag/v0.37.0
 [0.37.1]: https://github.com/karma-yrb/srs/releases/tag/v0.37.1
 [0.37.2]: https://github.com/karma-yrb/srs/releases/tag/v0.37.2
+[0.38.0]: https://github.com/karma-yrb/srs/releases/tag/v0.38.0
