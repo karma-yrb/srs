@@ -20,6 +20,25 @@
     <link rel="icon" type="image/png" href="/srs/favicon.png" />
     <link rel="apple-touch-icon" href="/srs/apple-touch-icon.png" />
     <title>%WEB_TITLE%</title>
+    <script>
+      (function () {
+        try {
+          var key = 'srs.pwa.reloadHref';
+          var saved = sessionStorage.getItem(key);
+          if (!saved) {
+            return;
+          }
+          sessionStorage.removeItem(key);
+          if (saved.indexOf('/srs') !== 0 || saved.indexOf('//') === 0 || saved.indexOf('://') !== -1) {
+            return;
+          }
+          var current = location.pathname + location.search + location.hash;
+          if (saved !== current) {
+            location.replace(saved);
+          }
+        } catch (e) {}
+      })();
+    </script>
     <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       html,

@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
+import { PwaUpdateBanner } from '@/components/PwaUpdateBanner';
 import { AuthProvider } from '@/state/AuthStore';
 import { ConfirmDialogProvider } from '@/state/ConfirmDialog';
 import { ProofStoreProvider } from '@/state/ProofStore';
@@ -25,6 +26,7 @@ export default function RootLayout() {
               <Stack.Screen name="profils" options={{ headerShown: false }} />
               <Stack.Screen name="notes" options={{ headerShown: false }} />
             </Stack>
+            <PwaUpdateBanner />
           </View>
         </ConfirmDialogProvider>
       </ProofStoreProvider>

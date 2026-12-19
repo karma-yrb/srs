@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Bump semver + aligne package.json, app.json, src/version.ts et CHANGELOG.md.
+ * Bump semver + aligne package.json, app.json, src/version.ts, public/version.json et CHANGELOG.md.
  *
  * Préférer en général : npm run release -- --push
  * (déduit patch/minor/major depuis les Conventional Commits).
@@ -119,6 +119,13 @@ function groupNotes(notes) {
   return sections;
 }
 
+function updatePublicVersionJson(next) {
+  writeFileSync(
+    join(root, 'public/version.json'),
+    `${JSON.stringify({ version: next }, null, 2)}\n`,
+  );
+}
+
 function updateVersionTs(next) {
   const path = join(root, 'src/version.ts');
   let source = readFileSync(path, 'utf8');
@@ -172,10 +179,11 @@ writeJson('app.json', app);
 
 updateChangelog(next, date, summary, sections);
 updateVersionTs(next);
+updatePublicVersionJson(next);
 const generatedNotes = writeReleaseNotesJson();
 
 console.log(`Version ${prev} → ${next}`);
 console.log(
-  `Fichiers mis à jour : package.json, app.json, src/version.ts, CHANGELOG.md, src/release-notes.json (${generatedNotes.length} notes)`,
+  `Fichiers mis à jour : package.json, app.json, src/version.ts, public/version.json, CHANGELOG.md, src/release-notes.json (${generatedNotes.length} notes)`,
 );
 console.log('Ensuite : relire les notes, commit détaillé, push main.');

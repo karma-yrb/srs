@@ -8,7 +8,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "build:web": "node scripts/copy-pdf-worker.mjs && expo export --platform web",
+    "build:web": "node scripts/copy-pdf-worker.mjs && expo export --platform web && node scripts/write-web-release-files.mjs",
     "assert:supabase-env": "node scripts/assert-supabase-env-in-bundle.mjs dist",
     "postinstall": "node scripts/copy-pdf-worker.mjs",
     "typecheck": "tsc --noEmit",

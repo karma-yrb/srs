@@ -58,7 +58,7 @@ OCR natif réel = **development build** (`npx expo run:ios|android` ou EAS `deve
 
 - Expo SDK 58 + Expo Router (`src/app/`)
 - React Native Web (`react-dom`, `react-native-web`, `@expo/metro-runtime`)
-- PWA : `public/manifest.json`, icônes, service worker léger `public/sw.js`
+- PWA : `public/manifest.json`, icônes, service worker léger `public/sw.js`, `public/version.json`
 - `expo-text-extractor` + `expo-document-picker` + `expo-image-picker` + `xlsx` + `pdfjs-dist`
 
 ## Structure
@@ -88,6 +88,7 @@ public/
   manifest.json
   logo192.png / logo512.png
   sw.js
+  version.json           # version déployée, lue sans cache
 ```
 
 ## Démarrage web (recommandé)
@@ -121,7 +122,7 @@ npm run build:web
 3. Sur mobile (Android Chrome) : menu → **Ajouter à l’écran d’accueil**.
 4. Sur iOS Safari : Partager → **Sur l’écran d’accueil**.
 
-Prérequis navigateur : `manifest.json` + icônes (déjà dans `public/`). Le service worker (`sw.js`) s’enregistre depuis `public/index.html` (cache réseau-first léger, pas de cache agressif).
+Prérequis navigateur : `manifest.json` + icônes (déjà dans `public/`). Le service worker (`sw.js`) s’enregistre depuis `public/index.html` (cache réseau-first léger, pas de cache agressif). L’app compare sa version à `/srs/version.json` : une nouvelle version affiche un bandeau interne pour recharger, puis revient sur la page en cours.
 
 ## Déploiement web (GitHub Pages)
 
@@ -198,7 +199,7 @@ Sur Preuves (file à classer + preuves enregistrées), Soins, Remboursements et 
 - Caméra web non proposée (bouton **Importer** : images + Excel + PDF)
 - Excel : première feuille ; en-têtes FR/EN reconnus (`date`, `montant`, `intitulé` / `libellé`, …) sinon heuristique cellule par cellule
 - PDF : couche texte uniquement (scans image-only = échec **par fichier** ; les autres PDF du lot restent importés)
-- Service worker minimal : utile pour l’installabilité / offline léger ; ne remplace pas une app native
+- Service worker minimal : utile pour l’installabilité / offline léger ; ne remplace pas une app native. Une mise à jour se propose dans l’app (pas de fenêtre système) et le rechargement conserve la route.
 - Persistance : snapshot local `srs.v1` (ProofStore complet) + sync cloud optionnelle Supabase (`app_snapshots` + magic link). Sans `EXPO_PUBLIC_SUPABASE_*`, sync désactivée. Setup : [docs/supabase-setup.md](docs/supabase-setup.md)
 
 ## Versioning produit
