@@ -20,6 +20,10 @@ import {
   suggestTagLabelsFromLine,
 } from '@/domain/careTags';
 import {
+  mergeAttachedCpamLines,
+  sumCpamAttachedAmountCents,
+} from '@/domain/cpamAttachedAmount';
+import {
   findSiblingLinesByReference,
   formatReferenceMeta,
   groupComparableAmountCents,
@@ -334,10 +338,26 @@ export default function LierPreuveScreen() {
   }
 
   function confirmLink(careId: string, batch: boolean) {
+    const attaching =
+      batch && batchLineIds.length > 0
+        ? lines.filter((item) => batchLineIds.includes(item.id))
+        : [line!];
+    const preview = sumCpamAttachedAmountCents(
+      careId,
+      mergeAttachedCpamLines({
+        careExpenseId: careId,
+        existingLines: lines,
+        attaching,
+      }),
+    );
+    const amountHint =
+      preview != null && preview !== 0
+        ? ` Le montant CPAM sera la somme des lignes rattachées, retenues négatives comprises : ${centsToEuroLabel(preview)}.`
+        : '';
     askLinkConfirm(
       confirm,
       batch ? 'Rattacher l’opération à ce soin ?' : 'Rattacher cette ligne à ce soin ?',
-      'Le rattachement n’est appliqué qu’après votre confirmation. Aucun lien n’est créé en silence.',
+      `Le rattachement n’est appliqué qu’après votre confirmation. Aucun lien n’est créé en silence.${amountHint}`,
       () => (batch ? linkBatch(careId) : linkOne(careId)),
     );
   }
@@ -617,7 +637,7 @@ export default function LierPreuveScreen() {
             askLinkConfirm(
               confirm,
               'Créer un soin et rattacher l’opération ?',
-              'Le soin et le rattachement ne sont créés qu’après votre confirmation.',
+              'Le soin et le rattachement ne sont créés qu’après votre confirmation. Le montant CPAM sera la somme des lignes rattachées, retenues négatives comprises.',
               () => {
                 createCareFromLine(line.id, createOptions(true));
                 finishAfterIds(batchLineIds);

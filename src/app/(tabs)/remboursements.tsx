@@ -8,6 +8,7 @@ import { ListToolbar } from '@/components/ListToolbar';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
+import { cpamAmountRecalcOffer } from '@/domain/cpamAttachedAmount';
 import {
   cpamReimbursementAmountLabel,
   datesForCpamReimbursement,
@@ -30,6 +31,7 @@ export default function RemboursementsScreen() {
     deleteCpamReimbursements,
     deleteMutualReimbursement,
     deleteMutualReimbursements,
+    recalculateCpamAmountFromLines,
   } = useProofStore();
   const confirm = useConfirm();
 
@@ -70,6 +72,20 @@ export default function RemboursementsScreen() {
       activeCareExpenses.find((item) => item.id === careExpenseId)?.label ??
       careExpenseId
     );
+  }
+
+  function askRecalcCpam(id: string, storedLabel: string, summedLabel: string) {
+    void confirm({
+      title: 'Recalculer le montant CPAM ?',
+      message: `Le montant enregistré ${storedLabel} sera remplacé par la somme des lignes encore rattachées (${summedLabel}), retenues négatives comprises. Le recalcul n’est appliqué qu’après votre confirmation.`,
+      tone: 'edit',
+      confirmLabel: 'Recalculer',
+      cancelLabel: 'Annuler',
+    }).then((ok) => {
+      if (ok) {
+        recalculateCpamAmountFromLines(id);
+      }
+    });
   }
 
   function askDeleteCpam(id: string) {
@@ -187,6 +203,10 @@ export default function RemboursementsScreen() {
           reimbursement: item,
           lines,
         });
+        const recalc = cpamAmountRecalcOffer({
+          reimbursement: item,
+          lines,
+        });
         return (
           <InfoCard
             key={item.id}
@@ -220,6 +240,27 @@ export default function RemboursementsScreen() {
             }
           >
             <CpamDatesBlock dates={dates} />
+            {recalc ? (
+              <>
+                <Text style={styles.recalcHint}>
+                  {recalc.sourceLineCount} lignes rattachées · somme{' '}
+                  {centsToEuroLabel(recalc.summedAmountCents)}. Le montant
+                  enregistré n’est pas réécrit tant que vous n’avez pas
+                  confirmé le recalcul.
+                </Text>
+                <PrimaryButton
+                  label="Recalculer depuis les lignes rattachées"
+                  variant="secondary"
+                  onPress={() =>
+                    askRecalcCpam(
+                      item.id,
+                      centsToEuroLabel(recalc.storedAmountCents),
+                      centsToEuroLabel(recalc.summedAmountCents),
+                    )
+                  }
+                />
+              </>
+            ) : null}
           </InfoCard>
         );
       })}
@@ -300,5 +341,10 @@ const styles = StyleSheet.create({
   },
   sectionMutuelle: {
     color: colors.iconMutuelle,
+  },
+  recalcHint: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.textMuted,
   },
 });

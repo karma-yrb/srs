@@ -143,6 +143,69 @@ describe('applyProofSideEffects', () => {
     assert.equal(next.careExpenses[0].status, 'cpam_vire');
   });
 
+  it('somme plusieurs lignes CPAM de la même réf au lieu d’écraser par la dernière', () => {
+    const state = emptyState([care({ id: 'care-1', status: 'paye' })]);
+    const amounts = [829, 729, -1100, 383, 66, -100, 390, 40, 232];
+    const next = applyProofSideEffectsForLines({
+      lines: amounts.map((amountCents, index) =>
+        line({
+          id: `ph-${index}`,
+          proofType: 'releve_cpam',
+          amountCents,
+          reference: '0010-2630710000373',
+          date: '2026-11-01',
+        }),
+      ),
+      careExpenseId: 'care-1',
+      state,
+      createId,
+    });
+    assert.equal(next.cpamReimbursements.length, 1);
+    assert.equal(next.cpamReimbursements[0].amountCents, 1469);
+    assert.notEqual(next.cpamReimbursements[0].amountCents, 232);
+  });
+
+  it('ajoute une retenue négative au montant déjà rattaché, sans le remplacer', () => {
+    const first = applyProofSideEffects({
+      line: line({
+        id: 'pss',
+        proofType: 'releve_cpam',
+        amountCents: 3000,
+        role: 'versement_assure',
+        section: 'remboursements',
+        reference: '0034-2630355019902',
+      }),
+      careExpenseId: 'care-1',
+      state: emptyState([care({ id: 'care-1' })]),
+      createId,
+    });
+    assert.equal(first.cpamReimbursements[0].amountCents, 3000);
+    const next = applyProofSideEffects({
+      line: line({
+        id: 'ret',
+        proofType: 'releve_cpam',
+        amountCents: -1200,
+        role: 'retenue_prelevee',
+        section: 'remboursements',
+        reference: '8954-1',
+      }),
+      careExpenseId: 'care-1',
+      state: first,
+      createId,
+      attachedLines: [
+        line({
+          id: 'pss',
+          proofType: 'releve_cpam',
+          amountCents: 3000,
+          role: 'versement_assure',
+          section: 'remboursements',
+          careExpenseId: 'care-1',
+        }),
+      ],
+    });
+    assert.equal(next.cpamReimbursements[0].amountCents, 1800);
+  });
+
   it('enchaîne plusieurs lignes sœurs sans écraser le montant', () => {
     const state = emptyState([
       care({ id: 'care-1', amountPaidCents: 0, status: 'cpam_annonce' }),

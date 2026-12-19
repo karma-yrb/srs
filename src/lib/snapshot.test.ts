@@ -270,4 +270,67 @@ describe('snapshot schemaVersion 1', () => {
       'un montant CPAM déjà saisi n’est pas réécrit',
     );
   });
+
+  it('ne réécrit pas au chargement un montant CPAM déjà écrasé à 2,32 €', () => {
+    const amounts = [829, 729, -1100, 383, 66, -100, 390, 40, 232];
+    const snapshot = {
+      schemaVersion: 1 as const,
+      beneficiaries: [{ id: 'ben-1', firstName: 'Alpha', lastName: 'Test' }],
+      activeBeneficiaryId: 'ben-1',
+      careExpenses: [
+        {
+          id: 'care-pharma',
+          beneficiaryId: 'ben-1',
+          label: 'Pharmacie',
+          careDate: '2026-11-01',
+          amountPaidCents: 0,
+          status: 'cpam_annonce' as const,
+        },
+      ],
+      cpamReimbursements: [
+        {
+          id: 'cpam-ecrase',
+          careExpenseId: 'care-pharma',
+          amountCents: 232,
+          status: 'attendu' as const,
+          reference: '0010-2630710000373',
+        },
+      ],
+      mutualReimbursements: [],
+      bankTransfers: [],
+      batches: [
+        {
+          id: 'batch-pharma',
+          proofType: 'releve_cpam' as const,
+          createdAt: '2026-11-20T08:00:00.000Z',
+        },
+      ],
+      lines: amounts.map((amountCents, index) => ({
+        id: `line-ph-${index}`,
+        batchId: 'batch-pharma',
+        proofType: 'releve_cpam' as const,
+        date: '2026-11-01',
+        amountCents,
+        label: `ligne ${index}`,
+        reference: '0010-2630710000373',
+        beneficiaryId: 'ben-1',
+        confidence: 0.9,
+        validationStatus: 'classee' as const,
+        careExpenseId: 'care-pharma',
+        ocrSource: 'pdf' as const,
+      })),
+      updatedAt: '2026-11-20T08:00:00.000Z',
+    };
+    const memory = installMemoryStorage();
+    memory.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(snapshot));
+    const loaded = loadLocalSnapshot();
+    assert.ok(loaded);
+    assert.equal(loaded?.schemaVersion, 1);
+    assert.equal(
+      loaded?.cpamReimbursements[0]?.amountCents,
+      232,
+      'un montant déjà écrasé reste tant que l’utilisateur n’a pas revalidé',
+    );
+    assert.equal(loaded?.lines.length, 9);
+  });
 });

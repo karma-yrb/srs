@@ -42,6 +42,7 @@ import {
 } from '@/domain/careExpenseCategory';
 import { resolveCareCategoryAndTags } from '@/domain/createCareMeta';
 import { reconcileCareExpense } from '@/domain/resteACharge';
+import { applyCpamAmountRecalc } from '@/domain/cpamAttachedAmount';
 import {
   applyGroupedBankTransfer,
   applyProofSideEffectsForLines,
@@ -331,6 +332,11 @@ type ProofStoreValue = {
   /** Suppression en lot de soins (+ remboursements liés). */
   deleteCareExpenses: (careIds: string[]) => void;
   updateCpamReimbursement: (id: string, patch: CpamPatch) => void;
+  /**
+   * Recalcule le montant CPAM depuis les lignes sources encore présentes.
+   * N’est appelé qu’après confirmation utilisateur, jamais au chargement.
+   */
+  recalculateCpamAmountFromLines: (id: string) => void;
   deleteCpamReimbursement: (id: string) => void;
   deleteCpamReimbursements: (ids: string[]) => void;
   updateMutualReimbursement: (id: string, patch: MutualPatch) => void;
@@ -502,12 +508,17 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const runProofSideEffects = useCallback(
-    (effectLines: ExtractedLine[], careExpenseId: string) => {
+    (
+      effectLines: ExtractedLine[],
+      careExpenseId: string,
+      attachedLines: ExtractedLine[],
+    ) => {
       const next = applyProofSideEffectsForLines({
         lines: effectLines,
         careExpenseId,
         state: sideEffectStateRef.current,
         createId,
+        attachedLines,
       });
       sideEffectStateRef.current = next;
       setCareExpenses(next.careExpenses);
@@ -895,18 +906,18 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       const siblingIds = collectLinkableSiblingIds(target, currentLines);
       const idSet = new Set<string>([lineId, ...siblingIds]);
       const targets = currentLines.filter((line) => idSet.has(line.id));
-      setLines((prev) =>
-        prev.map((line) =>
-          idSet.has(line.id)
-            ? {
-                ...line,
-                careExpenseId,
-                validationStatus: 'classee' as const,
-              }
-            : line,
-        ),
+      const attachedLines = currentLines.map((line) =>
+        idSet.has(line.id)
+          ? {
+              ...line,
+              careExpenseId,
+              validationStatus: 'classee' as const,
+            }
+          : line,
       );
-      runProofSideEffects(targets, careExpenseId);
+      linesRef.current = attachedLines;
+      setLines(attachedLines);
+      runProofSideEffects(targets, careExpenseId, attachedLines);
     },
     [collectLinkableSiblingIds, runProofSideEffects],
   );
@@ -929,18 +940,18 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         }
       }
       const targets = currentLines.filter((line) => idSet.has(line.id));
-      setLines((prev) =>
-        prev.map((line) =>
-          idSet.has(line.id)
-            ? {
-                ...line,
-                careExpenseId,
-                validationStatus: 'classee' as const,
-              }
-            : line,
-        ),
+      const attachedLines = currentLines.map((line) =>
+        idSet.has(line.id)
+          ? {
+              ...line,
+              careExpenseId,
+              validationStatus: 'classee' as const,
+            }
+          : line,
       );
-      runProofSideEffects(targets, careExpenseId);
+      linesRef.current = attachedLines;
+      setLines(attachedLines);
+      runProofSideEffects(targets, careExpenseId, attachedLines);
     },
     [collectLinkableSiblingIds, runProofSideEffects],
   );
@@ -1050,6 +1061,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         careExpenseId: careId,
         state: sideEffectStateRef.current,
         createId,
+        attachedLines: linkedLines,
       });
       sideEffectStateRef.current = afterEffects;
       setCareExpenses(afterEffects.careExpenses);
@@ -1214,6 +1226,30 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const recalculateCpamAmountFromLines = useCallback((id: string) => {
+    const current = sideEffectStateRef.current.cpamReimbursements.find(
+      (item) => item.id === id,
+    );
+    if (!current) {
+      return;
+    }
+    const nextItem = applyCpamAmountRecalc({
+      reimbursement: current,
+      lines: linesRef.current,
+    });
+    if (nextItem.amountCents === current.amountCents) {
+      return;
+    }
+    const nextCpam = sideEffectStateRef.current.cpamReimbursements.map((item) =>
+      item.id === id ? nextItem : item,
+    );
+    sideEffectStateRef.current = {
+      ...sideEffectStateRef.current,
+      cpamReimbursements: nextCpam,
+    };
+    setCpamReimbursements(nextCpam);
+  }, []);
+
   const deleteCpamReimbursement = useCallback((id: string) => {
     setCpamReimbursements((prev) => prev.filter((item) => item.id !== id));
     setBankTransfers((prev) => stripReimbursementLinks(prev, new Set([id])));
@@ -1374,6 +1410,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       deleteCareExpense,
       deleteCareExpenses,
       updateCpamReimbursement,
+      recalculateCpamAmountFromLines,
       deleteCpamReimbursement,
       deleteCpamReimbursements,
       updateMutualReimbursement,
@@ -1433,6 +1470,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       updateBeneficiary,
       updateCareExpense,
       updateCpamReimbursement,
+      recalculateCpamAmountFromLines,
       updateLine,
       updateMutualReimbursement,
     ],

@@ -10,6 +10,10 @@ import {
 } from './carePaidFromProof';
 import { advanceCareStatus, statusFromProofType } from './careStatus';
 import {
+  mergeAttachedCpamLines,
+  sumCpamAttachedAmountCents,
+} from '@/domain/cpamAttachedAmount';
+import {
   isCpamDestinatairePayment,
   isCpamInformationLine,
 } from '@/domain/cpamLineRole';
@@ -70,6 +74,7 @@ function upsertCpam(
   line: ExtractedLine,
   careExpenseId: string,
   createId: CreateIdFn,
+  attachedLines: ExtractedLine[],
 ): CpamReimbursement[] {
   if (line.proofType !== 'releve_cpam' || line.amountCents == null) {
     return prev;
@@ -79,15 +84,26 @@ function upsertCpam(
   if (isCpamInformationLine(line) || isCpamDestinatairePayment(line)) {
     return prev;
   }
+  const merged = mergeAttachedCpamLines({
+    careExpenseId,
+    existingLines: attachedLines,
+    attaching: [line],
+  });
+  const summed =
+    sumCpamAttachedAmountCents(careExpenseId, merged) ?? line.amountCents;
   const existing = prev.find((item) => item.careExpenseId === careExpenseId);
+  const paymentDate = line.paymentDate ?? line.date;
   if (existing) {
     return prev.map((item) =>
       item.id === existing.id
         ? {
             ...item,
-            amountCents: line.amountCents ?? item.amountCents,
-            paymentDate: line.date ?? item.paymentDate,
-            status: 'attendu' as ReimbursementStatus,
+            amountCents: summed,
+            paymentDate: item.paymentDate ?? paymentDate,
+            status:
+              item.status === 'recu' || item.status === 'partiel'
+                ? item.status
+                : ('attendu' as ReimbursementStatus),
             reference: line.reference ?? item.reference,
           }
         : item,
@@ -98,8 +114,8 @@ function upsertCpam(
     {
       id: createId('cpam'),
       careExpenseId,
-      amountCents: line.amountCents,
-      paymentDate: line.date,
+      amountCents: summed,
+      paymentDate,
       status: 'attendu' as const,
       reference: line.reference,
     },
@@ -292,6 +308,8 @@ export function applyProofSideEffects(params: {
   careExpenseId: string;
   state: ProofSideEffectState;
   createId?: CreateIdFn;
+  /** Lignes déjà rattachées (ou du même lot de rattachement) pour sommer. */
+  attachedLines?: ExtractedLine[];
 }): ProofSideEffectState {
   const createId = params.createId ?? defaultCreateId;
   const { line, careExpenseId } = params;
@@ -305,6 +323,7 @@ export function applyProofSideEffects(params: {
       line,
       careExpenseId,
       createId,
+      params.attachedLines ?? [],
     ),
     mutualReimbursements: upsertMutual(
       params.state.mutualReimbursements,
@@ -325,15 +344,25 @@ export function applyProofSideEffectsForLines(params: {
   careExpenseId: string;
   state: ProofSideEffectState;
   createId?: CreateIdFn;
+  attachedLines?: ExtractedLine[];
 }): ProofSideEffectState {
-  return params.lines.reduce(
-    (state, line) =>
-      applyProofSideEffects({
-        line,
-        careExpenseId: params.careExpenseId,
-        state,
-        createId: params.createId,
-      }),
-    params.state,
-  );
+  let attached = mergeAttachedCpamLines({
+    careExpenseId: params.careExpenseId,
+    existingLines: params.attachedLines ?? [],
+    attaching: [],
+  });
+  return params.lines.reduce((state, line) => {
+    attached = mergeAttachedCpamLines({
+      careExpenseId: params.careExpenseId,
+      existingLines: attached,
+      attaching: [line],
+    });
+    return applyProofSideEffects({
+      line,
+      careExpenseId: params.careExpenseId,
+      state,
+      createId: params.createId,
+      attachedLines: attached,
+    });
+  }, params.state);
 }
