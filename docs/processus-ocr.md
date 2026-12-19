@@ -5,10 +5,10 @@ Décision : **extraction dès le départ** (OCR image, parse Excel ou PDF textue
 ## Flux utilisateur
 
 1. Choisir le **bénéficiaire actif** (profils prénom/nom).
-2. Choisir la **catégorie** : **Consultation** ou **Pharmacie** (interrupteur manuel avant le parseur).
+2. Pour un **ticket ou une photo de dépense**, choisir la **catégorie** : **Consultation** ou **Pharmacie**. Un relevé CPAM mensuel n’utilise pas cet interrupteur.
 3. Ajouter une preuve (paiement, relevé CPAM, relevé mutuelle, virement banque).
 4. **Importer** une ou plusieurs images, Excel (`.xlsx` / `.xls`) et/ou PDF — **même bouton**, sélection multiple.
-5. Lancer l’extraction (OCR et/ou lecture tableur / PDF) — **seules les lignes de la catégorie choisie** et **matchant le bénéficiaire actif** sont traitées. **Chaque fichier est traité indépendamment** : un PDF illisible / hors catégorie n’annule pas le reste du lot ; les lignes OK sont gardées et les échecs listés (nom + raison).
+5. Lancer l’extraction (OCR et/ou lecture tableur / PDF) — les lignes **matchant le bénéficiaire actif** sont traitées ; pour une dépense, **seules les lignes de la catégorie choisie**. Un relevé CPAM conserve consultations, pharmacie et retenues négatives du même lot. **Chaque fichier est traité indépendamment** : un PDF illisible n’annule pas le reste du lot ; les lignes OK sont gardées et les échecs listés (nom + raison).
 6. Valider / corriger les champs extraits (date, montant, intitulé).
 7. En cas de **doublon** (même date + montant + intitulé normalisé, même bénéficiaire) : alerte visible — **ignorer** ou **conserver volontairement** (jamais de blocage silencieux).
 8. Choisir la suite après validation (voir ci-dessous).
@@ -71,7 +71,8 @@ Pour `releve_cpam`, un parseur dédié (`src/ocr/parseCpamReleve.ts`) lit le tab
 - **multi-pages** : ne garder que le corps sous « Voici le détail des versements… » (re-coupé à chaque page) ; en-têtes/pieds (n° page, logo, assuré social, NIR, « Pour toute démarche », adresses) ignorés ; un acte page N + « réglé le » page N+1 reste le même bloc ;
 - **codes Ameli** : quantité / coefficient dans les parenthèses (`2 HD7`, `AMI 1.5`, `B 136.0`) ; `PFT` = participation forfaitaire à retenir ; franchises différées `PHARMACIE pour … né(e) le` sous « vos remboursements » ; totaux `le JJ/MM/AAAA : X euro(s)` exclus ;
 - PII (nom, adresse, date de naissance) **ignorées** ;
-- filtre manuel **Pharmacie** = uniquement PH7 / HD7 / HDR / FRT ; **Consultation** = les autres actes.
+- **pas de filtre** Consultation / Pharmacie : le relevé mensuel mélange les deux familles dans le même lot de versement ;
+- retenues **négatives** conservées (validation et import Excel CPAM).
 
 ### Extrait bancaire (virements CPAM)
 

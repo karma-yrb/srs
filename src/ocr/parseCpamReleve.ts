@@ -4,10 +4,6 @@ import {
   matchesCpamPourPrenom,
 } from '@/domain/beneficiary';
 import {
-  filterRowsByCareCategory,
-  type CareImportCategory,
-} from '@/domain/careCategory';
-import {
   lookupNatureCode,
   normalizeNatureCode,
 } from '@/domain/cpamNatureCodes';
@@ -36,6 +32,8 @@ export {
  * (ex. MAJO ACTE UNIQUE / MAU en tiers payant).
  * Multi-bénéficiaires : ne garde que les actes sous « pour [prénom actif] ».
  * Clé de rapprochement = `réf` ; code nature = classification (PH7, G…).
+ * Un relevé mensuel mélange consultations et pharmacie dans le même lot de
+ * versement : pas de filtre Consultation / Pharmacie.
  */
 
 export type ParseCpamReleveOptions = {
@@ -433,7 +431,6 @@ function parseLine(
  */
 export function parseCpamReleveText(
   text: string,
-  careCategory?: CareImportCategory,
   options?: ParseCpamReleveOptions,
 ): CpamParsedRow[] {
   if (!text.trim()) {
@@ -598,10 +595,7 @@ export function parseCpamReleveText(
     rows.push(parsed);
   }
 
-  if (!careCategory) {
-    return rows;
-  }
-  return filterRowsByCareCategory(rows, careCategory);
+  return rows;
 }
 
 /** Mapping vers ParsedOcrFields — conserve réf + code nature pour le rapprochement. */

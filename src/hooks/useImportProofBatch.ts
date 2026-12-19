@@ -4,7 +4,11 @@ import {
   beneficiaryDisplayName,
   filterRowsForActiveBeneficiary,
 } from '@/domain/beneficiary';
-import { careCategoryLabel, type CareImportCategory } from '@/domain/careCategory';
+import {
+  careCategoryAppliesToProofType,
+  careCategoryLabel,
+  type CareImportCategory,
+} from '@/domain/careCategory';
 import { countDuplicateDrafts } from '@/domain/duplicateProof';
 import { type ImportKind } from '@/import/detectImport';
 import {
@@ -128,10 +132,14 @@ export function useImportProofBatch() {
       setBusy(true);
       setError(null);
       const isVirement = proofType === 'virement_banque';
+      const isCpam = proofType === 'releve_cpam';
+      const applyCareCategory = careCategoryAppliesToProofType(proofType);
       const careLabel = isVirement
         ? 'virement CPAM'
-        : careCategoryLabel(careCategory);
-      const importCategory = isVirement ? undefined : careCategory;
+        : isCpam
+          ? 'relevé CPAM'
+          : careCategoryLabel(careCategory);
+      const importCategory = applyCareCategory ? careCategory : undefined;
 
       try {
         const drafts: LineDraft[] = [];
@@ -275,7 +283,9 @@ export function useImportProofBatch() {
               if (rows.length === 0) {
                 fileFailures.push({
                   fileName,
-                  reason: `Aucune ligne ${careLabel.toLowerCase()} (scan sans texte, ou hors catégorie ?). Exportez en image ou utilisez un PDF avec couche texte`,
+                  reason: applyCareCategory
+                    ? `Aucune ligne ${careLabel.toLowerCase()} (scan sans texte, ou hors catégorie ?). Exportez en image ou utilisez un PDF avec couche texte`
+                    : `Aucune ligne ${careLabel.toLowerCase()} (scan sans texte ?). Exportez en image ou utilisez un PDF avec couche texte`,
                 });
                 continue;
               }
@@ -339,7 +349,9 @@ export function useImportProofBatch() {
               ? 'Aucune ligne exploitable dans le modèle mutuelle. Vérifiez Date, Montant et Intitulé, puis réessayez.'
               : isVirement
                 ? 'Aucun virement CPAM trouvé (crédits « VIREMENT DE CPAM » ou « VIREMENT INSTANTANE » + « Remboursements CPAM »). Cotisations, virements perso et remises de chèques sont ignorés.'
-                : `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}. Changez de catégorie (Consultation / Pharmacie), de bénéficiaire actif, ou vérifiez le fichier.`,
+                : applyCareCategory
+                  ? `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}. Changez de catégorie (Consultation / Pharmacie), de bénéficiaire actif, ou vérifiez le fichier.`
+                  : `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}. Changez de bénéficiaire actif, ou vérifiez le fichier.`,
           );
         }
 

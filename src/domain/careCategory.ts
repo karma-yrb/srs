@@ -1,9 +1,12 @@
 /**
  * Catégorie manuelle choisie avant import : Consultation vs Pharmacie.
  * Codes CPAM pharmacie : famille PH, HD, HG, HDR, FRT… (table `cpamNatureCodes`).
+ * L’interrupteur s’applique aux tickets / photos de dépense. Un relevé CPAM
+ * mensuel mélange les deux familles dans un même lot de versement.
  */
 
 import { isPharmacyNatureCode } from '@/domain/cpamNatureCodes';
+import type { ProofType } from '@/types/preuve';
 
 export type CareImportCategory = 'consultation' | 'pharmacie';
 
@@ -49,6 +52,11 @@ export function rowLooksLikePharmacy(row: {
 
 export function careCategoryLabel(category: CareImportCategory): string {
   return category === 'pharmacie' ? 'Pharmacie' : 'Consultation';
+}
+
+/** Interrupteur Consultation / Pharmacie : tickets et photos de dépense seulement. */
+export function careCategoryAppliesToProofType(proofType: ProofType): boolean {
+  return proofType === 'paiement_soin';
 }
 
 /**

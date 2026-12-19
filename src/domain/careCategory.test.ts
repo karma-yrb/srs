@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  careCategoryAppliesToProofType,
   filterRowsByCareCategory,
   rowLooksLikePharmacy,
 } from './careCategory';
@@ -33,5 +34,12 @@ describe('rowLooksLikePharmacy / filterRowsByCareCategory', () => {
       consult.map((r) => r.id),
       ['3', '4'],
     );
+  });
+
+  it('n’applique l’interrupteur qu’aux tickets / photos de dépense', () => {
+    assert.equal(careCategoryAppliesToProofType('paiement_soin'), true);
+    assert.equal(careCategoryAppliesToProofType('releve_cpam'), false);
+    assert.equal(careCategoryAppliesToProofType('releve_mutuelle'), false);
+    assert.equal(careCategoryAppliesToProofType('virement_banque'), false);
   });
 });

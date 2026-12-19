@@ -1,4 +1,5 @@
 import {
+  careCategoryAppliesToProofType,
   filterRowsByCareCategory,
   type CareImportCategory,
 } from '@/domain/careCategory';
@@ -207,7 +208,8 @@ export async function parsePdfBuffer(
     looksLikeCpamReleve(fullText)
   ) {
     // Conserver `\f` : le parseur CPAM retire en-têtes/pieds page par page.
-    const cpamRows = parseCpamReleveText(fullText, careCategory, options);
+    // Relevé mensuel : pas de filtre Consultation / Pharmacie.
+    const cpamRows = parseCpamReleveText(fullText, options);
     if (cpamRows.length > 0) {
       return cpamRowsToOcrFields(cpamRows).map((parsed) => ({
         date: parsed.date,
@@ -221,10 +223,6 @@ export async function parsePdfBuffer(
           .join(' · '),
         ocrSource: 'pdf' as const,
       }));
-    }
-    // Document CPAM reconnu mais filtre catégorie vide → pas de fallback générique.
-    if (careCategory) {
-      return [];
     }
   }
 
@@ -266,7 +264,7 @@ export async function parsePdfBuffer(
     });
   }
 
-  if (!careCategory || proofType === 'virement_banque') {
+  if (!careCategory || !careCategoryAppliesToProofType(proofType)) {
     return results;
   }
   return filterRowsByCareCategory(results, careCategory);

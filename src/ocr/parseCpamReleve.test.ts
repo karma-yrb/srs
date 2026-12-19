@@ -24,7 +24,7 @@ describe('parseCpamReleveText', () => {
       'utf8',
     );
     assert.equal(looksLikeCpamReleve(text), true);
-    const rows = parseCpamReleveText(text, 'pharmacie');
+    const rows = parseCpamReleveText(text);
     assert.ok(rows.length >= 2);
     const ph = rows.find((row) => row.natureCode === 'PH7');
     const hd = rows.find((row) => row.natureCode === 'HD7');
@@ -36,13 +36,14 @@ describe('parseCpamReleveText', () => {
     assert.equal(hd?.amountCents, 66);
   });
 
-  it('filtre consultation → vide sur un relevé pharmacie', () => {
+  it('ne filtre plus un relevé pharmacie comme une consultation', () => {
     const text = readFileSync(
       join(fixtureDir, 'releve-cpam-pharmacie.txt'),
       'utf8',
     );
-    const rows = parseCpamReleveText(text, 'consultation');
-    assert.equal(rows.length, 0);
+    const rows = parseCpamReleveText(text);
+    assert.ok(rows.some((row) => row.natureCode === 'PH7'));
+    assert.ok(rows.some((row) => row.natureCode === 'HD7'));
   });
 
   it('exclut le bloc MAU entier clos par réglé le (tiers payant)', () => {
@@ -80,7 +81,7 @@ franchise à retenir (FRT) -1,00
 27/12/2025 HONOR. DISPENS. (HD7) 1,02 1,02 65 % 0,66
 réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
 `;
-    const rows = parseCpamReleveText(text, 'pharmacie');
+    const rows = parseCpamReleveText(text);
     assert.equal(rows.length, 3);
     assert.ok(rows.every((row) => row.natureCode !== undefined));
     assert.equal(
@@ -94,7 +95,7 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
       join(fixtureDir, 'releve-cpam-multi-benef.txt'),
       'utf8',
     );
-    const camille = parseCpamReleveText(text, undefined, {
+    const camille = parseCpamReleveText(text, {
       activeFirstName: 'Camille',
     });
     assert.ok(camille.some((row) => row.natureCode === 'G'));
@@ -104,7 +105,7 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
       false,
     );
 
-    const yannick = parseCpamReleveText(text, undefined, {
+    const yannick = parseCpamReleveText(text, {
       activeFirstName: 'Yannick',
     });
     assert.equal(
@@ -136,7 +137,7 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
       'utf8',
     );
     assert.equal(looksLikeCpamReleve(text), true);
-    const rows = parseCpamReleveText(text, undefined, {
+    const rows = parseCpamReleveText(text, {
       activeFirstName: 'Yannick',
     });
     assert.equal(
@@ -161,7 +162,7 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
     );
     assert.equal(looksLikeCpamReleve(text), true);
 
-    const alpha = parseCpamReleveText(text, undefined, {
+    const alpha = parseCpamReleveText(text, {
       activeFirstName: 'Alpha',
     });
 
@@ -232,7 +233,7 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
       false,
     );
 
-    const beta = parseCpamReleveText(text, undefined, {
+    const beta = parseCpamReleveText(text, {
       activeFirstName: 'Beta',
     });
     assert.ok(beta.some((row) => row.natureCode === 'PHN'));
@@ -249,6 +250,55 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
       beta.some((row) => row.natureCode === 'AMI'),
       false,
       'AMI BETA + réglé le infirmier exclu',
+    );
+  });
+
+  it('import sans filtre : téléséance, séance et retenues du lot', () => {
+    const text = readFileSync(
+      join(fixtureDir, 'releve-cpam-ameli-novembre-2026.txt'),
+      'utf8',
+    );
+    const alpha = parseCpamReleveText(text, { activeFirstName: 'Alpha' });
+
+    const teleséance = alpha.find((row) => row.natureCode === 'PSS');
+    assert.ok(teleséance);
+    assert.equal(teleséance?.amountCents, 3000);
+
+    const seance = alpha.find((row) => row.natureCode === 'APS');
+    assert.ok(seance);
+    assert.equal(seance?.amountCents, 3000);
+
+    const lot4Novembre = alpha.filter(
+      (row) =>
+        row.reference === '8954-2630880004861' && (row.amountCents ?? 0) < 0,
+    );
+    assert.deepEqual(
+      lot4Novembre.map((row) => row.amountCents),
+      [-100, -300, -200, -100, -100, -100, -1200],
+    );
+    assert.equal(
+      lot4Novembre.reduce((sum, row) => sum + (row.amountCents ?? 0), 0),
+      -2100,
+    );
+
+    assert.ok(
+      alpha.some(
+        (row) =>
+          row.natureCode === 'PFT' &&
+          row.amountCents === -200 &&
+          row.date === '2026-11-03',
+      ),
+      'retenue −2,00 € du lot du 16 novembre',
+    );
+    assert.ok(
+      alpha.some(
+        (row) =>
+          row.natureCode === 'FRT' &&
+          row.amountCents === -100 &&
+          row.date === '2026-11-06' &&
+          row.reference === '8954-2632080009102',
+      ),
+      'retenue −1,00 € du lot du 16 novembre',
     );
   });
 });

@@ -25,6 +25,7 @@ import {
   describeDuplicateMatch,
   findDuplicateLines,
 } from '@/domain/duplicateProof';
+import { isMissingExtractedAmount } from '@/domain/extractedAmount';
 import { shouldCreateCareOnValidate } from '@/domain/validatePaymentCare';
 import {
   batchValidationProgress,
@@ -521,7 +522,7 @@ export default function ValiderOcrScreen() {
         ) : null}
       </View>
 
-      {amountCents == null || amountCents <= 0 ? (
+      {isMissingExtractedAmount(amountCents) ? (
         <NoticeBanner
           tone="warning"
           title="Montant manquant"
@@ -543,7 +544,9 @@ export default function ValiderOcrScreen() {
         label="Montant (€)"
         value={amount}
         onChangeText={setAmount}
-        keyboardType="decimal-pad"
+        keyboardType={
+          currentLine.proofType === 'releve_cpam' ? 'default' : 'decimal-pad'
+        }
         placeholder="Saisir le montant"
       />
       <FieldEditor label="Intitulé" value={label} onChangeText={setLabel} />

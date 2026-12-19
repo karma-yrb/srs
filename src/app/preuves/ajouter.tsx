@@ -19,6 +19,7 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import {
   CARE_IMPORT_OPTIONS,
+  careCategoryAppliesToProofType,
   careCategoryLabel,
   type CareImportCategory,
 } from '@/domain/careCategory';
@@ -221,6 +222,8 @@ export default function AjouterPreuveScreen() {
   const pdfCount = files.filter((file) => file.kind === 'pdf').length;
   const isMutuelle = proofType === 'releve_mutuelle';
   const isVirement = proofType === 'virement_banque';
+  const isCpam = proofType === 'releve_cpam';
+  const showCareCategory = careCategoryAppliesToProofType(proofType);
 
   const extractLabel = isMutuelle
     ? files.length === 0
@@ -301,11 +304,13 @@ export default function AjouterPreuveScreen() {
           ? 'Remboursements annoncés · Mutuelle — téléchargez le modèle Excel, remplissez-le (Date, Montant, Intitulé, Référence), puis importez le fichier.'
           : isVirement
             ? '3 · Virements reçus — importez un extrait (images / PDF / Excel). Seuls les crédits CPAM sont extraits, puis une suggestion de rattachement est proposée.'
-            : `Choisir Consultation ou Pharmacie, puis l’étape du parcours (${PROOF_TYPE_LABELS[proofType]}) et importer (image / Excel / PDF).`
+            : isCpam
+              ? '2 · Remboursements annoncés CPAM — importez le relevé mensuel (image / Excel / PDF). Consultations, pharmacie et retenues du même versement sont conservées.'
+              : `Choisir Consultation ou Pharmacie, puis l’étape du parcours (${PROOF_TYPE_LABELS[proofType]}) et importer (image / Excel / PDF).`
       }
     >
       <ActiveBeneficiaryPicker />
-      {!isMutuelle && !isVirement ? (
+      {showCareCategory ? (
         <>
           <ExclusiveSwitch
             label="Consultation ou Pharmacie"
@@ -319,6 +324,12 @@ export default function AjouterPreuveScreen() {
             message={careHelp.message}
           />
         </>
+      ) : isCpam ? (
+        <NoticeBanner
+          tone="info"
+          title="Relevé CPAM mensuel"
+          message="Le relevé mélange consultations, pharmacie et retenues négatives d’un même versement. L’interrupteur Consultation / Pharmacie reste réservé aux tickets et photos de dépense."
+        />
       ) : isVirement ? (
         <NoticeBanner
           tone="info"
@@ -421,7 +432,9 @@ export default function AjouterPreuveScreen() {
             ? 'Aucun fichier pour l’instant. Téléchargez le modèle, remplissez Date · Montant · Intitulé · Référence, puis importez le .xlsx.'
             : isVirement
               ? 'Aucun fichier pour l’instant. Importez une ou plusieurs images, Excel ou PDF d’extrait bancaire — même bouton, envoi multiple.'
-              : `Aucun fichier pour l'instant. Importez une ou plusieurs images (OCR), Excel ou PDF textuels — colonnes / texte date · montant · intitulé. Mode actuel : ${careCategoryLabel(careCategory)}.`}
+              : isCpam
+                ? 'Aucun fichier pour l’instant. Importez le relevé CPAM (image, Excel ou PDF) — consultations, pharmacie et retenues du lot sont extraites ensemble.'
+                : `Aucun fichier pour l'instant. Importez une ou plusieurs images (OCR), Excel ou PDF textuels — colonnes / texte date · montant · intitulé. Mode actuel : ${careCategoryLabel(careCategory)}.`}
         </Text>
       )}
 

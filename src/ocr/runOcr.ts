@@ -1,5 +1,8 @@
 import type { CareImportCategory } from '@/domain/careCategory';
-import { filterRowsByCareCategory } from '@/domain/careCategory';
+import {
+  careCategoryAppliesToProofType,
+  filterRowsByCareCategory,
+} from '@/domain/careCategory';
 import { isCpamTiersPayantLine } from '@/domain/cpamTiersPayant';
 import type { LineExtractionSource, ProofType } from '@/types/preuve';
 import {
@@ -69,7 +72,7 @@ function parseImageLines(
     proofType === 'releve_cpam' &&
     looksLikeCpamReleve(fullText)
   ) {
-    const cpamRows = parseCpamReleveText(fullText, careCategory, options);
+    const cpamRows = parseCpamReleveText(fullText, options);
     if (cpamRows.length > 0) {
       return cpamRowsToOcrFields(cpamRows).map((parsed) => {
         const amountLabel =
@@ -92,10 +95,6 @@ function parseImageLines(
         };
       });
     }
-    // Parseur CPAM OK mais filtre catégorie vide → ne pas retomber sur le générique.
-    if (looksLikeCpamReleve(fullText) && careCategory) {
-      return [];
-    }
   }
 
   // Fallback générique : ignorer un OCR réduit à une ligne « réglé le … ».
@@ -112,7 +111,7 @@ function parseImageLines(
     rawText: fullText,
     ocrSource,
   };
-  if (!careCategory || proofType === 'virement_banque') {
+  if (!careCategory || !careCategoryAppliesToProofType(proofType)) {
     return [row];
   }
   return filterRowsByCareCategory([row], careCategory);

@@ -65,6 +65,40 @@ describe('parseExcelBuffer montants', () => {
     assert.equal(rows[0]?.amountCents, undefined);
   });
 
+  it('relevé CPAM : conserve une retenue négative', () => {
+    const buffer = workbookBuffer([
+      ['Date', 'Montant', 'Intitulé'],
+      ['04/11/2026', '-21,00', 'franchise différée pharmacie (FRT)'],
+    ]);
+    const rows = parseExcelBuffer(buffer, 'releve_cpam');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]?.amountCents, -2100);
+  });
+
+  it('relevé CPAM : conserve un entier négatif et le format comptable', () => {
+    const buffer = workbookBuffer([
+      ['Date', 'Montant', 'Intitulé'],
+      ['16/11/2026', -2, 'participation forfaitaire différée (PFT)'],
+      ['16/11/2026', '(1,00)', 'franchise différée pharmacie (FRT)'],
+    ]);
+    const rows = parseExcelBuffer(buffer, 'releve_cpam');
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0]?.amountCents, -200);
+    assert.equal(rows[1]?.amountCents, -100);
+  });
+
+  it('relevé CPAM : n’applique pas le filtre Consultation / Pharmacie', () => {
+    const buffer = workbookBuffer([
+      ['Date', 'Montant', 'Intitulé', 'Code'],
+      ['20/10/2026', 30, 'TELESEANCE (PSS)', 'PSS'],
+      ['01/11/2026', '-12,00', 'franchise différée pharmacie (FRT)', 'FRT'],
+    ]);
+    const rows = parseExcelBuffer(buffer, 'releve_cpam', 'consultation');
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0]?.amountCents, 3000);
+    assert.equal(rows[1]?.amountCents, -1200);
+  });
+
   it('refuse releve_mutuelle (modèle strict dédié)', () => {
     const buffer = workbookBuffer([
       ['Date', 'Montant', 'Intitulé', 'Référence'],

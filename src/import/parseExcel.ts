@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import {
+  careCategoryAppliesToProofType,
   filterRowsByCareCategory,
   type CareImportCategory,
 } from '@/domain/careCategory';
@@ -124,15 +125,35 @@ function findColumnIndex(
   return undefined;
 }
 
+function cellLooksNegative(raw: string): boolean {
+  const compact = raw
+    .trim()
+    .replace(/\u00a0/g, '')
+    .replace(/\s/g, '')
+    .replace(/€/gi, '')
+    .replace(/EUR/gi, '');
+  return (
+    compact.startsWith('-') ||
+    compact.startsWith('−') ||
+    /^\(.+\)$/.test(raw.trim())
+  );
+}
+
 /**
- * Montant cellule → centimes **positifs**.
- * Sur un relevé bancaire les paiements sont souvent négatifs (débit) :
- * on conserve la valeur absolue. 0 / vide → undefined.
+ * Montant cellule → centimes.
+ * Par défaut, valeur absolue (débits bancaires / tickets souvent négatifs).
+ * `keepSign` : relevé CPAM — une retenue −21,00 reste −2100.
+ * 0 / vide → undefined.
  */
-function amountFromCell(raw: string): number | undefined {
+function amountFromCell(
+  raw: string,
+  options?: { keepSign?: boolean },
+): number | undefined {
   if (!raw) {
     return undefined;
   }
+  const keepSign = options?.keepSign === true;
+  const negative = cellLooksNegative(raw);
   let text = raw.trim();
   // Format comptable Excel « (25,50) » = négatif.
   const paren = text.match(/^\((.+)\)$/);
@@ -148,7 +169,10 @@ function amountFromCell(raw: string): number | undefined {
       : text;
   const fromHeuristic = extractAmountCents(forHeuristic);
   if (fromHeuristic != null) {
-    // extractAmountCents ignore déjà le signe ; montant utile = positif.
+    // extractAmountCents ignore le signe ; on le rétablit pour un relevé CPAM.
+    if (keepSign && negative) {
+      return -fromHeuristic;
+    }
     return fromHeuristic;
   }
 
@@ -157,21 +181,22 @@ function amountFromCell(raw: string): number | undefined {
     .replace(/\s/g, '')
     .replace(/€/gi, '')
     .replace(/EUR/gi, '')
+    .replace('−', '-')
     .replace(',', '.');
   const asNumber = Number(normalized);
   if (!Number.isFinite(asNumber) || asNumber === 0) {
     return undefined;
   }
-  const abs = Math.abs(asNumber);
-  // Entier sans décimale → euros entiers (ex. -30 → 3000 centimes).
+  const signedEuros = keepSign ? asNumber : Math.abs(asNumber);
+  // Entier sans décimale → euros entiers (ex. -30 → ±3000 centimes).
   if (
     Number.isInteger(asNumber) &&
     !text.includes(',') &&
     !text.includes('.')
   ) {
-    return Math.round(abs * 100);
+    return Math.round(signedEuros * 100);
   }
-  return Math.round(abs * 100);
+  return Math.round(signedEuros * 100);
 }
 
 function inferYearFromText(text: string, fallbackYear: number): number {
@@ -223,7 +248,8 @@ function dateFromCell(raw: string, fallbackYear?: number): string | undefined {
 /**
  * Parse un classeur Excel (.xlsx / .xls) en lignes date / montant / intitulé.
  * Première feuille ; en-têtes FR/EN reconnus, sinon heuristique ligne par ligne.
- * Filtre optionnel Consultation / Pharmacie (codes PH7/HD7/HDR/FRT).
+ * Filtre optionnel Consultation / Pharmacie (tickets / photos de dépense).
+ * Un relevé CPAM conserve le signe des retenues et n’applique pas ce filtre.
  *
  * **Mutuelle** (`releve_mutuelle`) : utiliser `parseMutuelleExcelBuffer`
  * (modèle strict Date · Montant · Intitulé · Référence) — pas ce parseur.
@@ -333,7 +359,9 @@ export function parseExcelBuffer(
       const beneficiaryRaw =
         beneficiaryCol != null ? cells[beneficiaryCol] ?? '' : '';
       const date = dateFromCell(dateRaw, bankYear);
-      const amountCents = amountFromCell(amountRaw);
+      const amountCents = amountFromCell(amountRaw, {
+        keepSign: proofType === 'releve_cpam',
+      });
       const reference = refRaw ? extractReference(refRaw) ?? refRaw : undefined;
       const label =
         labelRaw.trim() ||
@@ -377,9 +405,19 @@ export function parseExcelBuffer(
     ) {
       continue;
     }
+    let amountCents = parsed.amountCents;
+    if (proofType === 'releve_cpam') {
+      const signedCell = joined.find((cell) => cellLooksNegative(cell));
+      const signedAmount = signedCell
+        ? amountFromCell(signedCell, { keepSign: true })
+        : undefined;
+      if (signedAmount != null) {
+        amountCents = signedAmount;
+      }
+    }
     results.push({
       date: parsed.date,
-      amountCents: parsed.amountCents,
+      amountCents,
       label: parsed.label,
       reference: parsed.reference,
       natureCode: parsed.natureCode,
@@ -394,7 +432,7 @@ export function parseExcelBuffer(
       ? results.filter((row) => isCpamBankCreditLabel(row.label ?? row.rawText))
       : results;
 
-  if (!careCategory || proofType === 'virement_banque') {
+  if (!careCategory || !careCategoryAppliesToProofType(proofType)) {
     return scoped;
   }
   return filterRowsByCareCategory(scoped, careCategory);
