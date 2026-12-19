@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.34.0",
+    "date": "2026-12-19",
+    "summary": "afficher dates, calcul en accordéon et écarter les lignes pour information.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "cpam: afficher dates, calcul en accordéon et écarter les lignes pour information"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.33.0",
     "date": "2026-12-19",
     "summary": "suggérer le virement bancaire sur le total de versement Ameli.",

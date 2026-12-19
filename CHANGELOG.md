@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.34.0] — 2026-12-19
+
+afficher dates, calcul en accordéon et écarter les lignes pour information.
+
+### Fonctionnalités
+
+- cpam: afficher dates, calcul en accordéon et écarter les lignes pour information
+
 ## [0.33.0] — 2026-12-19
 
 suggérer le virement bancaire sur le total de versement Ameli.
@@ -654,3 +662,4 @@ déploiement GitHub Pages.
 [0.31.0]: https://github.com/karma-yrb/srs/releases/tag/v0.31.0
 [0.32.0]: https://github.com/karma-yrb/srs/releases/tag/v0.32.0
 [0.33.0]: https://github.com/karma-yrb/srs/releases/tag/v0.33.0
+[0.34.0]: https://github.com/karma-yrb/srs/releases/tag/v0.34.0
