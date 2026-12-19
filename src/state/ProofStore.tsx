@@ -53,11 +53,15 @@ import {
   pickCpamPersistedLineFields,
 } from '@/domain/cpamPersistedFields';
 import { minimizeValidatedLine } from '@/domain/validatePaymentCare';
+import { purgeExceptExpenses } from '@/domain/purgeExceptExpenses';
 import {
   buildSnapshot,
+  isAppSnapshot,
   loadLocalSnapshot,
+  SNAPSHOT_STORAGE_KEY,
   type AppSnapshot,
 } from '@/lib/snapshot';
+import { loadJson } from '@/utils/persist';
 import { createDefaultSnapshotFromSamples } from '@/lib/snapshotRemote';
 import { useAuth } from '@/state/AuthStore';
 import {
@@ -135,9 +139,14 @@ function healSnapshotAmounts(snapshot: AppSnapshot): AppSnapshot {
 }
 
 function resolveInitialSnapshot(): AppSnapshot {
+  const stored = loadJson<unknown>(SNAPSHOT_STORAGE_KEY, null);
   const local = loadLocalSnapshot();
   if (local && local.beneficiaries.length > 0) {
-    // Migration partielle : anciennes clés bénéficiaires sans soins → garder samples métiers
+    // Snapshot déjà persisté : le garder tel quel, y compris après une purge.
+    if (isAppSnapshot(stored)) {
+      return healSnapshotAmounts(local);
+    }
+    // Migration partielle : anciennes clés bénéficiaires sans soins → samples métiers
     if (
       local.careExpenses.length === 0 &&
       local.cpamReimbursements.length === 0 &&
@@ -345,6 +354,11 @@ type ProofStoreValue = {
   updateBankTransfer: (id: string, patch: BankTransferPatch) => void;
   deleteBankTransfer: (id: string) => void;
   deleteBankTransfers: (ids: string[]) => void;
+  /**
+   * Retire CPAM, mutuelle, virements et leurs preuves.
+   * Conserve dépenses, profils, bénéficiaire actif et preuves de paiement.
+   */
+  purgeExceptExpenses: () => void;
   /** Sync cloud : dernier statut (local / push / pull). */
   syncStatus: SyncStatus;
   syncError: string | null;
@@ -388,6 +402,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   const tagVocabularyRef = useRef(tagVocabulary);
   const skipRemotePushRef = useRef(false);
   const linesRef = useRef(lines);
+  const batchesRef = useRef(batches);
   const sideEffectStateRef = useRef<ProofSideEffectState>({
     careExpenses: initial.careExpenses,
     cpamReimbursements: initial.cpamReimbursements,
@@ -398,6 +413,10 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     linesRef.current = lines;
   }, [lines]);
+
+  useEffect(() => {
+    batchesRef.current = batches;
+  }, [batches]);
 
   useEffect(() => {
     tagVocabularyRef.current = tagVocabulary;
@@ -422,7 +441,15 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     setMutualReimbursements(healed.mutualReimbursements);
     setBankTransfers(healed.bankTransfers);
     setBatches(healed.batches);
+    batchesRef.current = healed.batches;
     setLines(healed.lines);
+    linesRef.current = healed.lines;
+    sideEffectStateRef.current = {
+      careExpenses: healed.careExpenses,
+      cpamReimbursements: healed.cpamReimbursements,
+      mutualReimbursements: healed.mutualReimbursements,
+      bankTransfers: healed.bankTransfers,
+    };
     setTagVocabulary(healed.tagVocabulary ?? []);
     // Après paint/effects : un microtask se vide avant useEffect et
     // re-déclenchait un push du snapshot tout juste hydraté.
@@ -1312,6 +1339,31 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     setBankTransfers((prev) => prev.filter((item) => !remove.has(item.id)));
   }, []);
 
+  const purgeExceptExpensesAction = useCallback(() => {
+    const next = purgeExceptExpenses({
+      careExpenses: sideEffectStateRef.current.careExpenses,
+      cpamReimbursements: sideEffectStateRef.current.cpamReimbursements,
+      mutualReimbursements: sideEffectStateRef.current.mutualReimbursements,
+      bankTransfers: sideEffectStateRef.current.bankTransfers,
+      batches: batchesRef.current,
+      lines: linesRef.current,
+    });
+    sideEffectStateRef.current = {
+      careExpenses: next.careExpenses,
+      cpamReimbursements: next.cpamReimbursements,
+      mutualReimbursements: next.mutualReimbursements,
+      bankTransfers: next.bankTransfers,
+    };
+    linesRef.current = next.lines;
+    batchesRef.current = next.batches;
+    setCareExpenses(next.careExpenses);
+    setCpamReimbursements(next.cpamReimbursements);
+    setMutualReimbursements(next.mutualReimbursements);
+    setBankTransfers(next.bankTransfers);
+    setBatches(next.batches);
+    setLines(next.lines);
+  }, []);
+
   const activeBeneficiary = useMemo(
     () => beneficiaries.find((item) => item.id === activeBeneficiaryId),
     [activeBeneficiaryId, beneficiaries],
@@ -1419,6 +1471,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       updateBankTransfer,
       deleteBankTransfer,
       deleteBankTransfers,
+      purgeExceptExpenses: purgeExceptExpensesAction,
       syncStatus,
       syncError,
       pushSnapshotNow,
@@ -1450,6 +1503,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       deleteLines,
       deleteMutualReimbursement,
       deleteMutualReimbursements,
+      purgeExceptExpensesAction,
       ensureTag,
       ignoreLine,
       lines,

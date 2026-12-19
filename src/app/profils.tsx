@@ -9,6 +9,7 @@ import { Screen } from '@/components/Screen';
 import { SelectMark } from '@/components/SelectMark';
 import { SyncAccountPanel } from '@/components/SyncAccountPanel';
 import { beneficiaryDisplayName } from '@/domain/beneficiary';
+import { hasDataOutsideExpenses } from '@/domain/purgeExceptExpenses';
 import { useListSelection } from '@/hooks/useListSelection';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
@@ -23,6 +24,14 @@ export default function ProfilsScreen() {
     updateBeneficiary,
     deleteBeneficiary,
     deleteBeneficiaries,
+    careExpenses,
+    cpamReimbursements,
+    mutualReimbursements,
+    bankTransfers,
+    batches,
+    lines,
+    purgeExceptExpenses,
+    pushSnapshotNow,
   } = useProofStore();
   const confirm = useConfirm();
 
@@ -35,6 +44,13 @@ export default function ProfilsScreen() {
     [beneficiaries],
   );
   const selection = useListSelection(beneficiaryIds);
+  const canPurgeOutsideExpenses = hasDataOutsideExpenses({
+    cpamReimbursements,
+    mutualReimbursements,
+    bankTransfers,
+    batches,
+    lines,
+  });
 
   function resetForm() {
     setFirstName('');
@@ -205,6 +221,38 @@ export default function ProfilsScreen() {
         );
       })}
 
+      <View style={styles.form}>
+        <Text style={styles.formTitle}>Ne garder que les dépenses engagées</Text>
+        <Text style={styles.helper}>
+          Retire les remboursements CPAM, les remboursements mutuelle, les
+          virements, et les preuves liées à ces éléments. Les dépenses payées,
+          les profils et le bénéficiaire actif restent. Les preuves de paiement
+          restent liées aux soins.
+        </Text>
+        <Text style={styles.helper}>
+          {careExpenses.length} dépense(s) · {cpamReimbursements.length} CPAM ·{' '}
+          {mutualReimbursements.length} mutuelle · {bankTransfers.length}{' '}
+          virement(s)
+        </Text>
+        <PrimaryButton
+          label="Ne garder que les dépenses"
+          variant="danger"
+          disabled={!canPurgeOutsideExpenses}
+          onPress={() => {
+            void confirmDelete(confirm, {
+              title: 'Ne garder que les dépenses engagées ?',
+              message:
+                'Les remboursements CPAM, les remboursements mutuelle, les virements et leurs liens vers les soins seront retirés. Les dépenses payées, les profils et le bénéficiaire actif restent. Cette action est irréversible sur cet appareil et, si vous êtes connecté, sur le snapshot cloud.',
+              confirmLabel: 'Purger',
+              onConfirm: () => {
+                purgeExceptExpenses();
+                void pushSnapshotNow();
+              },
+            });
+          }}
+        />
+      </View>
+
       <SyncAccountPanel />
 
       <PrimaryButton
@@ -229,6 +277,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: colors.text,
+  },
+  helper: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.textMuted,
   },
   error: {
     fontSize: 13,
