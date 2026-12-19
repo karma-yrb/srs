@@ -1,13 +1,18 @@
 /**
  * Suggestions de rattachement d’un virement CPAM reçu.
- * Priorité : lignes / totaux du relevé CPAM déjà importé, puis heuristique
+ * Priorité : total de versement Ameli enregistré (montant égal, date bancaire
+ * égale ou postérieure), puis lignes / totaux d’opération, puis heuristique
  * sur un soin déjà saisi, puis libellé / type probable.
  * Jamais d’auto-lien : validation humaine. Anti multi-lien si déjà rattaché.
  */
 
 import { careJourneyPresence, type CareMatchContext } from '@/domain/matchCare';
 import { groupLinesByReference } from '@/domain/cpamMatching';
-import type { ExtractedLine } from '@/types/preuve';
+import type {
+  CpamPaymentTotal,
+  ExtractedLine,
+  ProofBatch,
+} from '@/types/preuve';
 import type {
   BankTransfer,
   CareExpense,
@@ -20,6 +25,7 @@ import { centsToEuroLabel } from '@/utils/money';
 export type BankTransferSuggestionKind =
   | 'cpam_line'
   | 'cpam_total'
+  | 'cpam_ecart'
   | 'care_heuristic'
   | 'label';
 
@@ -31,6 +37,18 @@ export type BankTransferSuggestion = {
   reimbursementIds: string[];
   suggestedLabel?: string;
   suggestedSource?: 'cpam';
+  /** false : écart à vérifier, aucun rattachement. Défaut : confirmation requise. */
+  confirmable?: boolean;
+};
+
+export type AmeliLotBankMatchStatus = 'en_attente' | 'a_confirmer' | 'ecart';
+
+export type AmeliLotBankMatch = {
+  date: string;
+  amountCents: number;
+  status: AmeliLotBankMatchStatus;
+  bankDate?: string;
+  bankAmountCents?: number;
 };
 
 const DATE_NEAR_DAYS = 21;
@@ -46,6 +64,181 @@ function dateNear(a?: string, b?: string, maxDays = DATE_NEAR_DAYS): boolean {
   }
   const gap = daysBetweenIso(a, b);
   return gap != null && gap <= maxDays;
+}
+
+/** Écart signé : date bancaire moins date Ameli, en jours. */
+function signedDaysAfter(later?: string, earlier?: string): number | null {
+  if (!later || !earlier) {
+    return null;
+  }
+  const laterMs = Date.parse(later);
+  const earlierMs = Date.parse(earlier);
+  if (Number.isNaN(laterMs) || Number.isNaN(earlierMs)) {
+    return null;
+  }
+  return (laterMs - earlierMs) / (1000 * 60 * 60 * 24);
+}
+
+/**
+ * Crédit à la date du versement Ameli ou ensuite, dans la fenêtre de proximité.
+ * Aucun délai d’un jour n’est exigé : le jour même est valide.
+ */
+function bankDateOnOrAfterLot(
+  bankDate: string | undefined,
+  lotDate: string,
+  maxDays = DATE_NEAR_DAYS,
+): boolean {
+  if (!bankDate) {
+    return true;
+  }
+  const gap = signedDaysAfter(bankDate, lotDate);
+  if (gap == null) {
+    return true;
+  }
+  return gap >= 0 && gap <= maxDays;
+}
+
+function addPaymentLot(
+  lots: CpamPaymentTotal[],
+  seen: Set<string>,
+  date?: string,
+  amountCents?: number,
+) {
+  if (!date || amountCents == null || !Number.isFinite(amountCents)) {
+    return;
+  }
+  const key = `${date}:${amountCents}`;
+  if (seen.has(key)) {
+    return;
+  }
+  seen.add(key);
+  lots.push({ date, amountCents });
+}
+
+/** Totaux de versement Ameli enregistrés (lot d’import, puis lignes). */
+export function collectAmeliPaymentLots(input: {
+  batches?: ProofBatch[];
+  allLines: ExtractedLine[];
+  beneficiaryId?: string;
+}): CpamPaymentTotal[] {
+  const lots: CpamPaymentTotal[] = [];
+  const seen = new Set<string>();
+  const beneficiaryBatchIds = new Set<string>();
+
+  if (input.beneficiaryId) {
+    for (const line of input.allLines) {
+      if (
+        line.proofType === 'releve_cpam' &&
+        line.beneficiaryId === input.beneficiaryId
+      ) {
+        beneficiaryBatchIds.add(line.batchId);
+      }
+    }
+  }
+
+  for (const batch of input.batches ?? []) {
+    if (batch.proofType !== 'releve_cpam') {
+      continue;
+    }
+    if (
+      input.beneficiaryId &&
+      beneficiaryBatchIds.size > 0 &&
+      !beneficiaryBatchIds.has(batch.id)
+    ) {
+      continue;
+    }
+    for (const total of batch.paymentTotals ?? []) {
+      addPaymentLot(lots, seen, total.date, total.amountCents);
+    }
+  }
+
+  for (const line of input.allLines) {
+    if (line.proofType !== 'releve_cpam') {
+      continue;
+    }
+    if (line.validationStatus === 'ignoree') {
+      continue;
+    }
+    if (
+      input.beneficiaryId &&
+      line.beneficiaryId &&
+      line.beneficiaryId !== input.beneficiaryId
+    ) {
+      continue;
+    }
+    addPaymentLot(lots, seen, line.paymentDate, line.paymentTotalCents);
+  }
+
+  return lots.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function nearbyLotsForCredit(
+  lots: CpamPaymentTotal[],
+  bankDate: string | undefined,
+): CpamPaymentTotal[] {
+  return lots.filter((lot) => bankDateOnOrAfterLot(bankDate, lot.date));
+}
+
+function unmatchedReimbursementsForTotal(
+  unmatched: CpamReimbursement[],
+  amountCents: number,
+): CpamReimbursement[] {
+  return unmatched.filter((item) => item.amountCents === amountCents);
+}
+
+/**
+ * État de chaque lot Ameli face aux crédits bancaires connus.
+ * Sans crédit égal : en attente. Montant différent proche : écart.
+ * Un montant égal reste à confirmer, jamais rattaché tout seul.
+ */
+export function matchAmeliLotsToBankCredits(input: {
+  batches?: ProofBatch[];
+  allLines: ExtractedLine[];
+  beneficiaryId?: string;
+  bankCredits: { date?: string; amountCents?: number | null }[];
+}): AmeliLotBankMatch[] {
+  const lots = collectAmeliPaymentLots(input);
+  const credits = input.bankCredits.filter(
+    (credit) => credit.amountCents != null && Number.isFinite(credit.amountCents),
+  );
+
+  return lots.map((lot) => {
+    const exact = credits.find(
+      (credit) =>
+        credit.amountCents === lot.amountCents &&
+        bankDateOnOrAfterLot(credit.date, lot.date),
+    );
+    if (exact) {
+      return {
+        date: lot.date,
+        amountCents: lot.amountCents,
+        status: 'a_confirmer' as const,
+        bankDate: exact.date,
+        bankAmountCents: exact.amountCents ?? undefined,
+      };
+    }
+
+    const nearbyDifferent = credits.find(
+      (credit) =>
+        credit.amountCents !== lot.amountCents &&
+        bankDateOnOrAfterLot(credit.date, lot.date),
+    );
+    if (nearbyDifferent) {
+      return {
+        date: lot.date,
+        amountCents: lot.amountCents,
+        status: 'ecart' as const,
+        bankDate: nearbyDifferent.date,
+        bankAmountCents: nearbyDifferent.amountCents ?? undefined,
+      };
+    }
+
+    return {
+      date: lot.date,
+      amountCents: lot.amountCents,
+      status: 'en_attente' as const,
+    };
+  });
 }
 
 function linkedReimbursementIds(transfers: BankTransfer[]): Set<string> {
@@ -173,6 +366,7 @@ export function suggestBankTransferMatches(input: {
   mutualReimbursements?: MutualReimbursement[];
   bankTransfers: BankTransfer[];
   allLines: ExtractedLine[];
+  batches?: ProofBatch[];
 }): BankTransferSuggestion[] {
   const amount = input.line.amountCents;
   if (input.line.proofType !== 'virement_banque' || amount == null) {
@@ -188,128 +382,210 @@ export function suggestBankTransferMatches(input: {
   };
 
   const suggestions: BankTransferSuggestion[] = [];
-  const unmatched = unmatchedCpamReimbursements({
-    reimbursements: input.cpamReimbursements,
-    cares,
-    transfers: input.bankTransfers,
-    transferDate: input.line.date,
-  }).filter((item) => {
-    const care = cares.find((entry) => entry.id === item.careExpenseId);
-    return care ? !careAlreadyHasTransfer(care, context) : false;
-  });
-
-  for (const item of unmatched) {
-    if (!amountClose(item.amountCents, amount)) {
-      continue;
-    }
-    const care = cares.find((entry) => entry.id === item.careExpenseId);
-    suggestions.push({
-      kind: 'cpam_line',
-      title: `Relevé CPAM · ${centsToEuroLabel(item.amountCents)}`,
-      detail: [
-        care?.label,
-        item.paymentDate ? formatDisplayDate(item.paymentDate) : undefined,
-        'montant identique, date proche',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      careIds: [item.careExpenseId],
-      reimbursementIds: [item.id],
-    });
-  }
-
-  const cpamLines = unmatchedCpamLines({
-    lines: input.allLines,
+  const paymentLots = collectAmeliPaymentLots({
+    batches: input.batches,
+    allLines: input.allLines,
     beneficiaryId: input.line.beneficiaryId,
-    transferDate: input.line.date,
   });
 
-  for (const cpamLine of cpamLines) {
-    if (cpamLine.amountCents == null || !amountClose(cpamLine.amountCents, amount)) {
-      continue;
-    }
-    if (
-      cpamLine.careExpenseId &&
-      suggestions.some((item) => item.careIds.includes(cpamLine.careExpenseId!))
-    ) {
-      continue;
-    }
-    const care = cpamLine.careExpenseId
-      ? cares.find((entry) => entry.id === cpamLine.careExpenseId)
-      : undefined;
-    if (care && careAlreadyHasTransfer(care, context)) {
-      continue;
-    }
-    suggestions.push({
-      kind: 'cpam_line',
-      title: `Ligne relevé CPAM · ${centsToEuroLabel(cpamLine.amountCents)}`,
-      detail: [
-        cpamLine.label,
-        cpamLine.date ? formatDisplayDate(cpamLine.date) : undefined,
-        'montant identique',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      careIds: care ? [care.id] : [],
-      reimbursementIds: [],
-    });
-  }
-
-  const groups = groupLinesByReference(
-    input.allLines.filter((line) => line.proofType === 'releve_cpam'),
-  );
-  for (const group of groups) {
-    const total =
-      group.positiveVersedCents > 0
-        ? group.positiveVersedCents
-        : group.totalVersedCents;
-    if (total <= 0 || !amountClose(total, amount)) {
-      continue;
-    }
-    if (!dateNear(input.line.date, group.date)) {
-      continue;
-    }
-    const careIds = [
-      ...new Set(
-        group.lines
-          .map((line) => line.careExpenseId)
-          .filter((id): id is string => Boolean(id)),
-      ),
-    ].filter((careId) => {
-      const care = cares.find((entry) => entry.id === careId);
+  if (paymentLots.length > 0) {
+    const nearbyLots = nearbyLotsForCredit(paymentLots, input.line.date);
+    const exactLots = nearbyLots.filter((lot) =>
+      amountClose(lot.amountCents, amount),
+    );
+    const unmatchedForLot = unmatchedCpamReimbursements({
+      reimbursements: input.cpamReimbursements,
+      cares,
+      transfers: input.bankTransfers,
+      transferDate: input.line.date,
+    }).filter((item) => {
+      const care = cares.find((entry) => entry.id === item.careExpenseId);
       return care ? !careAlreadyHasTransfer(care, context) : false;
     });
-    suggestions.push({
-      kind: 'cpam_total',
-      title: `Total opération CPAM · ${centsToEuroLabel(total)}`,
-      detail: `${group.summaryLabel} · ${group.lines.length} ligne(s) · un virement peut regrouper plusieurs actes`,
-      careIds,
-      reimbursementIds: unmatched
-        .filter((item) => careIds.includes(item.careExpenseId))
-        .map((item) => item.id),
+
+    for (const lot of exactLots) {
+      const matchingReimbursements = unmatchedReimbursementsForTotal(
+        unmatchedForLot,
+        lot.amountCents,
+      );
+      const single =
+        matchingReimbursements.length === 1
+          ? matchingReimbursements[0]
+          : undefined;
+      suggestions.push({
+        kind: 'cpam_total',
+        title: `Total de versement Ameli · ${centsToEuroLabel(lot.amountCents)}`,
+        detail: [
+          formatDisplayDate(lot.date),
+          'montant identique au total du lot',
+          'date bancaire égale ou postérieure',
+          'suggestion, confirmation requise',
+        ].join(' · '),
+        careIds: single ? [single.careExpenseId] : [],
+        reimbursementIds: single ? [single.id] : [],
+        confirmable: true,
+      });
+    }
+
+    if (exactLots.length === 0) {
+      for (const lot of nearbyLots) {
+        suggestions.push({
+          kind: 'cpam_ecart',
+          title: `Écart à vérifier · total Ameli ${centsToEuroLabel(lot.amountCents)}`,
+          detail: [
+            formatDisplayDate(lot.date),
+            `crédit ${centsToEuroLabel(amount)}`,
+            'montant différent du total de versement',
+            'aucun rattachement',
+          ].join(' · '),
+          careIds: [],
+          reimbursementIds: [],
+          confirmable: false,
+        });
+      }
+    }
+
+    if (suggestions.length > 0) {
+      const seenLots = new Set<string>();
+      return suggestions.filter((item) => {
+        const key = `${item.kind}|${item.title}|${item.detail}`;
+        if (seenLots.has(key)) {
+          return false;
+        }
+        seenLots.add(key);
+        return true;
+      });
+    }
+    // Lots enregistrés, aucun crédit proche : ne pas retomber sur la ligne d’acte.
+  } else {
+    const unmatched = unmatchedCpamReimbursements({
+      reimbursements: input.cpamReimbursements,
+      cares,
+      transfers: input.bankTransfers,
+      transferDate: input.line.date,
+    }).filter((item) => {
+      const care = cares.find((entry) => entry.id === item.careExpenseId);
+      return care ? !careAlreadyHasTransfer(care, context) : false;
     });
+
+    for (const item of unmatched) {
+      if (!amountClose(item.amountCents, amount)) {
+        continue;
+      }
+      const care = cares.find((entry) => entry.id === item.careExpenseId);
+      suggestions.push({
+        kind: 'cpam_line',
+        title: `Relevé CPAM · ${centsToEuroLabel(item.amountCents)}`,
+        detail: [
+          care?.label,
+          item.paymentDate ? formatDisplayDate(item.paymentDate) : undefined,
+          'montant identique, date proche',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        careIds: [item.careExpenseId],
+        reimbursementIds: [item.id],
+      });
+    }
+
+    const cpamLines = unmatchedCpamLines({
+      lines: input.allLines,
+      beneficiaryId: input.line.beneficiaryId,
+      transferDate: input.line.date,
+    });
+
+    for (const cpamLine of cpamLines) {
+      if (
+        cpamLine.amountCents == null ||
+        !amountClose(cpamLine.amountCents, amount)
+      ) {
+        continue;
+      }
+      if (
+        cpamLine.careExpenseId &&
+        suggestions.some((item) =>
+          item.careIds.includes(cpamLine.careExpenseId!),
+        )
+      ) {
+        continue;
+      }
+      const care = cpamLine.careExpenseId
+        ? cares.find((entry) => entry.id === cpamLine.careExpenseId)
+        : undefined;
+      if (care && careAlreadyHasTransfer(care, context)) {
+        continue;
+      }
+      suggestions.push({
+        kind: 'cpam_line',
+        title: `Ligne relevé CPAM · ${centsToEuroLabel(cpamLine.amountCents)}`,
+        detail: [
+          cpamLine.label,
+          cpamLine.date ? formatDisplayDate(cpamLine.date) : undefined,
+          'montant identique',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        careIds: care ? [care.id] : [],
+        reimbursementIds: [],
+      });
+    }
+
+    const groups = groupLinesByReference(
+      input.allLines.filter((line) => line.proofType === 'releve_cpam'),
+    );
+    for (const group of groups) {
+      const total =
+        group.positiveVersedCents > 0
+          ? group.positiveVersedCents
+          : group.totalVersedCents;
+      if (total <= 0 || !amountClose(total, amount)) {
+        continue;
+      }
+      if (!dateNear(input.line.date, group.date)) {
+        continue;
+      }
+      const careIds = [
+        ...new Set(
+          group.lines
+            .map((line) => line.careExpenseId)
+            .filter((id): id is string => Boolean(id)),
+        ),
+      ].filter((careId) => {
+        const care = cares.find((entry) => entry.id === careId);
+        return care ? !careAlreadyHasTransfer(care, context) : false;
+      });
+      suggestions.push({
+        kind: 'cpam_total',
+        title: `Total opération CPAM · ${centsToEuroLabel(total)}`,
+        detail: `${group.summaryLabel} · ${group.lines.length} ligne(s) · un virement peut regrouper plusieurs actes`,
+        careIds,
+        reimbursementIds: unmatched
+          .filter((item) => careIds.includes(item.careExpenseId))
+          .map((item) => item.id),
+      });
+    }
+
+    const comboIds = subsetSumsTo(
+      unmatched.map((item) => ({ id: item.id, amountCents: item.amountCents })),
+      amount,
+      4,
+    );
+    for (const ids of comboIds) {
+      const parts = unmatched.filter((item) => ids.includes(item.id));
+      const careIds = [...new Set(parts.map((item) => item.careExpenseId))];
+      suggestions.push({
+        kind: 'cpam_total',
+        title: `Total de ${parts.length} lignes CPAM · ${centsToEuroLabel(amount)}`,
+        detail: `${parts
+          .map((item) => centsToEuroLabel(item.amountCents))
+          .join(' + ')} · suggestion, pas de lien automatique`,
+        careIds,
+        reimbursementIds: ids,
+      });
+    }
   }
 
-  const comboIds = subsetSumsTo(
-    unmatched.map((item) => ({ id: item.id, amountCents: item.amountCents })),
-    amount,
-    4,
-  );
-  for (const ids of comboIds) {
-    const parts = unmatched.filter((item) => ids.includes(item.id));
-    const careIds = [...new Set(parts.map((item) => item.careExpenseId))];
-    suggestions.push({
-      kind: 'cpam_total',
-      title: `Total de ${parts.length} lignes CPAM · ${centsToEuroLabel(amount)}`,
-      detail: `${parts
-        .map((item) => centsToEuroLabel(item.amountCents))
-        .join(' + ')} · suggestion, pas de lien automatique`,
-      careIds,
-      reimbursementIds: ids,
-    });
-  }
-
-  if (suggestions.length === 0) {
+  if (suggestions.length === 0 && paymentLots.length === 0) {
     for (const care of cares) {
       if (careAlreadyHasTransfer(care, context)) {
         continue;

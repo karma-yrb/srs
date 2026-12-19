@@ -1,15 +1,26 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import {
+  matchAmeliLotsToBankCredits,
   plausibleCpamRefundCents,
   suggestBankTransferMatches,
 } from './matchBankTransfer';
-import type { ExtractedLine } from '@/types/preuve';
+import { parseCpamReleveForImport } from '@/ocr/parseCpamReleve';
+import type { ExtractedLine, ProofBatch } from '@/types/preuve';
 import type {
   BankTransfer,
   CareExpense,
   CpamReimbursement,
 } from '@/types/remboursement';
+import { centsToEuroLabel } from '@/utils/money';
+
+const fixtureDir = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../ocr/__fixtures__',
+);
 
 function care(partial: Partial<CareExpense> & { id: string }): CareExpense {
   return {
@@ -239,5 +250,260 @@ describe('suggestBankTransferMatches', () => {
     });
     assert.equal(suggestions[0]?.kind, 'label');
     assert.equal(suggestions[0]?.suggestedSource, 'cpam');
+  });
+});
+
+function novemberLotFixture(): {
+  batch: ProofBatch;
+  lines: ExtractedLine[];
+} {
+  const text = readFileSync(
+    join(fixtureDir, 'releve-cpam-ameli-novembre-2026.txt'),
+    'utf8',
+  );
+  const imported = parseCpamReleveForImport(text, {
+    activeFirstName: 'Alpha',
+  });
+  const batch: ProofBatch = {
+    id: 'batch-nov',
+    proofType: 'releve_cpam',
+    createdAt: '2026-11-20T08:00:00.000Z',
+    sourceKind: 'pdf',
+    paymentTotals: imported.paymentTotals,
+  };
+  const lines: ExtractedLine[] = imported.rows.map((row, index) => ({
+    id: `cpam-${index}`,
+    batchId: batch.id,
+    proofType: 'releve_cpam',
+    date: row.date,
+    amountCents: row.amountCents,
+    label: row.label,
+    reference: row.reference,
+    natureCode: row.natureCode,
+    beneficiaryId: 'ben-1',
+    confidence: row.confidence,
+    validationStatus: 'validee',
+    ocrSource: 'pdf',
+    paidCents: row.paidCents,
+    baseCents: row.baseCents,
+    ratePercent: row.ratePercent,
+    section: row.section,
+    role: row.role,
+    paymentDate: row.paymentDate,
+    paymentTotalCents: row.paymentTotalCents,
+  }));
+  return { batch, lines };
+}
+
+function suggestsActLine30(suggestions: { title: string; detail: string }[]) {
+  return suggestions.some(
+    (item) =>
+      /ligne relevé cpam/i.test(item.title) &&
+      item.title.includes(centsToEuroLabel(3000)),
+  );
+}
+
+describe('suggestBankTransferMatches · total de versement Ameli', () => {
+  it('propose un crédit de 9,00 € après le 04/11/2026 contre le total, pas la ligne 30 €', () => {
+    const { batch, lines } = novemberLotFixture();
+    const teleséance = lines.find((item) => item.natureCode === 'PSS');
+    assert.equal(teleséance?.amountCents, 3000);
+    assert.equal(teleséance?.paymentTotalCents, 900);
+
+    const suggestions = suggestBankTransferMatches({
+      line: line({
+        id: 'vir-9',
+        date: '2026-11-05',
+        amountCents: 900,
+        label: 'Virement CPAM 77',
+      }),
+      cares: [
+        care({
+          id: 'care-pss',
+          label: 'Téléséance',
+          amountPaidCents: 5000,
+          careDate: '2026-10-20',
+        }),
+      ],
+      cpamReimbursements: [
+        {
+          id: 'cpam-pss',
+          careExpenseId: 'care-pss',
+          amountCents: 3000,
+          paymentDate: '2026-10-20',
+          status: 'attendu',
+        },
+      ],
+      bankTransfers: [],
+      allLines: lines,
+      batches: [batch],
+    });
+
+    assert.equal(suggestions[0]?.kind, 'cpam_total');
+    assert.match(
+      suggestions[0]?.title ?? '',
+      new RegExp(centsToEuroLabel(900).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+    );
+    assert.match(suggestions[0]?.detail ?? '', /04\/11\/2026/);
+    assert.equal(suggestions[0]?.confirmable, true);
+    assert.equal(suggestsActLine30(suggestions), false);
+    assert.equal(
+      suggestions.some((item) => item.reimbursementIds.includes('cpam-pss')),
+      false,
+    );
+    assert.equal(
+      suggestions.some((item) => item.title.includes(centsToEuroLabel(3000))),
+      false,
+    );
+  });
+
+  it('propose un crédit de 27,00 € après le 16/11/2026 contre le total, pas la ligne 30 €', () => {
+    const { batch, lines } = novemberLotFixture();
+    const seance = lines.find((item) => item.natureCode === 'APS');
+    assert.equal(seance?.amountCents, 3000);
+    assert.equal(seance?.paymentTotalCents, 2700);
+
+    const suggestions = suggestBankTransferMatches({
+      line: line({
+        id: 'vir-27',
+        date: '2026-11-17',
+        amountCents: 2700,
+        label: 'Virement CPAM 77',
+      }),
+      cares: [],
+      cpamReimbursements: [],
+      bankTransfers: [],
+      allLines: lines,
+      batches: [batch],
+    });
+
+    assert.equal(suggestions[0]?.kind, 'cpam_total');
+    assert.match(
+      suggestions[0]?.title ?? '',
+      new RegExp(centsToEuroLabel(2700).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+    );
+    assert.match(suggestions[0]?.detail ?? '', /16\/11\/2026/);
+    assert.equal(suggestions[0]?.confirmable, true);
+    assert.equal(suggestsActLine30(suggestions), false);
+  });
+
+  it('accepte un crédit le jour même du versement Ameli, sans délai d’un jour', () => {
+    const { batch, lines } = novemberLotFixture();
+    const suggestions = suggestBankTransferMatches({
+      line: line({
+        id: 'vir-9-same',
+        date: '2026-11-04',
+        amountCents: 900,
+        label: 'Virement CPAM 77',
+      }),
+      cares: [],
+      cpamReimbursements: [],
+      bankTransfers: [],
+      allLines: lines,
+      batches: [batch],
+    });
+    assert.equal(suggestions[0]?.kind, 'cpam_total');
+    assert.match(suggestions[0]?.detail ?? '', /04\/11\/2026/);
+  });
+
+  it('n’accepte pas un crédit antérieur à la date du versement Ameli', () => {
+    const { batch, lines } = novemberLotFixture();
+    const suggestions = suggestBankTransferMatches({
+      line: line({
+        id: 'vir-9-before',
+        date: '2026-11-03',
+        amountCents: 900,
+        label: 'Virement CPAM 77',
+      }),
+      cares: [],
+      cpamReimbursements: [],
+      bankTransfers: [],
+      allLines: lines,
+      batches: [batch],
+    });
+    assert.equal(
+      suggestions.some((item) => item.kind === 'cpam_total'),
+      false,
+    );
+  });
+
+  it('signale un écart si un crédit CPAM proche a un montant différent, sans rattacher', () => {
+    const { batch, lines } = novemberLotFixture();
+    const suggestions = suggestBankTransferMatches({
+      line: line({
+        id: 'vir-30',
+        date: '2026-11-05',
+        amountCents: 3000,
+        label: 'Virement CPAM 77',
+      }),
+      cares: [
+        care({
+          id: 'care-pss',
+          label: 'Téléséance',
+          amountPaidCents: 5000,
+          careDate: '2026-10-20',
+        }),
+      ],
+      cpamReimbursements: [
+        {
+          id: 'cpam-pss',
+          careExpenseId: 'care-pss',
+          amountCents: 3000,
+          paymentDate: '2026-10-20',
+          status: 'attendu',
+        },
+      ],
+      bankTransfers: [],
+      allLines: lines,
+      batches: [batch],
+    });
+
+    assert.equal(suggestions[0]?.kind, 'cpam_ecart');
+    assert.equal(suggestions[0]?.confirmable, false);
+    assert.deepEqual(suggestions[0]?.careIds, []);
+    assert.deepEqual(suggestions[0]?.reimbursementIds, []);
+    assert.match(suggestions[0]?.title ?? '', /Écart/);
+    assert.match(
+      suggestions[0]?.title ?? '',
+      new RegExp(centsToEuroLabel(900).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+    );
+    assert.equal(suggestsActLine30(suggestions), false);
+    assert.equal(
+      suggestions.some((item) => item.kind === 'cpam_total'),
+      false,
+    );
+  });
+
+  it('laisse les lots en attente si le crédit bancaire est absent', () => {
+    const { batch, lines } = novemberLotFixture();
+    const statuses = matchAmeliLotsToBankCredits({
+      batches: [batch],
+      allLines: lines,
+      beneficiaryId: 'ben-1',
+      bankCredits: [],
+    });
+    assert.deepEqual(
+      statuses.map((item) => ({
+        date: item.date,
+        amountCents: item.amountCents,
+        status: item.status,
+      })),
+      [
+        { date: '2026-11-04', amountCents: 900, status: 'en_attente' },
+        { date: '2026-11-16', amountCents: 2700, status: 'en_attente' },
+      ],
+    );
+  });
+
+  it('marque le lot à confirmer si le crédit égale le total, sans le rattacher', () => {
+    const { batch, lines } = novemberLotFixture();
+    const statuses = matchAmeliLotsToBankCredits({
+      batches: [batch],
+      allLines: lines,
+      beneficiaryId: 'ben-1',
+      bankCredits: [{ date: '2026-11-05', amountCents: 900 }],
+    });
+    assert.equal(statuses[0]?.status, 'a_confirmer');
+    assert.equal(statuses[1]?.status, 'en_attente');
   });
 });

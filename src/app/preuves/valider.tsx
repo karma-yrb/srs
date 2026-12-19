@@ -218,10 +218,12 @@ export default function ValiderOcrScreen() {
       mutualReimbursements,
       bankTransfers,
       allLines: lines,
+      batches,
     });
   }, [
     amountCents,
     bankTransfers,
+    batches,
     careExpenses,
     cpamReimbursements,
     date,
@@ -352,6 +354,9 @@ export default function ValiderOcrScreen() {
   }
 
   function applyBankSuggestion(suggestion: BankTransferSuggestion) {
+    if (suggestion.confirmable === false || suggestion.kind === 'cpam_ecart') {
+      return;
+    }
     const patch = {
       date: toStorageDate(date) || undefined,
       amountCents,
@@ -384,6 +389,9 @@ export default function ValiderOcrScreen() {
   }
 
   function askConfirmBankSuggestion(suggestion: BankTransferSuggestion) {
+    if (suggestion.confirmable === false || suggestion.kind === 'cpam_ecart') {
+      return;
+    }
     void confirm({
       title: 'Confirmer cette suggestion ?',
       message: `${suggestion.title}\n${suggestion.detail}\n\nLe rattachement n’est appliqué qu’après votre validation. Un virement peut regrouper plusieurs actes.`,

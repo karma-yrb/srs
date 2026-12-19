@@ -68,6 +68,7 @@ export default function LierPreuveScreen() {
   const { lineId } = params;
   const {
     lines,
+    batches,
     activeCareExpenses,
     cpamReimbursements,
     mutualReimbursements,
@@ -184,11 +185,13 @@ export default function LierPreuveScreen() {
             mutualReimbursements,
             bankTransfers,
             allLines: lines,
+            batches,
           })
         : [],
     [
       activeCareExpenses,
       bankTransfers,
+      batches,
       cpamReimbursements,
       line,
       lines,
@@ -407,6 +410,12 @@ export default function LierPreuveScreen() {
         <BankTransferSuggestionList
           suggestions={bankSuggestions}
           onConfirm={(suggestion) => {
+            if (
+              suggestion.confirmable === false ||
+              suggestion.kind === 'cpam_ecart'
+            ) {
+              return;
+            }
             void confirm({
               title: 'Confirmer cette suggestion ?',
               message: `${suggestion.title}\n${suggestion.detail}\n\nLe rattachement n’est appliqué qu’après votre validation.`,

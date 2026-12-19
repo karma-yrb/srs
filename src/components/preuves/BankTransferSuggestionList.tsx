@@ -22,30 +22,52 @@ export function BankTransferSuggestionList({
     <View style={styles.wrap}>
       <Text style={styles.heading}>Suggestions de rattachement</Text>
       <Text style={styles.hint}>
-        D’abord le relevé CPAM déjà importé, sinon un soin déjà saisi, sinon un
-        libellé probable. Un virement peut regrouper plusieurs actes : vous
-        confirmez, rien n’est lié tout seul.
+        D’abord le total de versement Ameli (montant égal, date bancaire égale
+        ou postérieure), sinon le relevé déjà importé, un soin déjà saisi, ou un
+        libellé probable. Vous confirmez : rien n’est lié tout seul. Un écart de
+        montant est signalé, sans rattachement.
       </Text>
-      {suggestions.map((item, index) => (
-        <Pressable
-          key={`${item.kind}-${item.title}-${index}`}
-          style={styles.card}
-          onPress={() => onConfirm(item)}
-          accessibilityRole="button"
-        >
-          <Text style={styles.kind}>
-            {item.kind === 'cpam_line'
-              ? 'Relevé CPAM'
-              : item.kind === 'cpam_total'
-                ? 'Total CPAM'
-                : item.kind === 'care_heuristic'
-                  ? 'Soin (heuristique)'
-                  : 'Libellé probable'}
-          </Text>
-          <Text style={styles.title}>{item.title}</Text>
-          <Text style={styles.detail}>{item.detail}</Text>
-        </Pressable>
-      ))}
+      {suggestions.map((item, index) => {
+        const confirmable =
+          item.confirmable !== false && item.kind !== 'cpam_ecart';
+        const body = (
+          <>
+            <Text style={styles.kind}>
+              {item.kind === 'cpam_line'
+                ? 'Relevé CPAM'
+                : item.kind === 'cpam_total'
+                  ? 'Total de versement'
+                  : item.kind === 'cpam_ecart'
+                    ? 'Écart à vérifier'
+                    : item.kind === 'care_heuristic'
+                      ? 'Soin (heuristique)'
+                      : 'Libellé probable'}
+            </Text>
+            <Text style={styles.title}>{item.title}</Text>
+            <Text style={styles.detail}>{item.detail}</Text>
+          </>
+        );
+        if (!confirmable) {
+          return (
+            <View
+              key={`${item.kind}-${item.title}-${index}`}
+              style={[styles.card, styles.ecartCard]}
+            >
+              {body}
+            </View>
+          );
+        }
+        return (
+          <Pressable
+            key={`${item.kind}-${item.title}-${index}`}
+            style={styles.card}
+            onPress={() => onConfirm(item)}
+            accessibilityRole="button"
+          >
+            {body}
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -71,6 +93,9 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     padding: 14,
     gap: 4,
+  },
+  ecartCard: {
+    backgroundColor: colors.warningSoft,
   },
   kind: {
     fontSize: 11,
