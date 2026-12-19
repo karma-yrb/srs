@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.35.0",
+    "date": "2026-12-19",
+    "summary": "sommer les lignes rattachées au lieu d’écraser le montant CPAM.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "cpam: sommer les lignes rattachées au lieu d’écraser le montant CPAM"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.34.0",
     "date": "2026-12-19",
     "summary": "afficher dates, calcul en accordéon et écarter les lignes pour information.",
