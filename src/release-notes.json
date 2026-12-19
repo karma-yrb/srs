@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.31.0",
+    "date": "2026-12-19",
+    "summary": "extraire payé, base, taux, partie, rôle et totaux de versement.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "cpam: extraire payé, base, taux, partie, rôle et totaux de versement"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.30.2",
     "date": "2026-12-19",
     "summary": "importer un relevé Ameli sans amputer le lot de versement.",
