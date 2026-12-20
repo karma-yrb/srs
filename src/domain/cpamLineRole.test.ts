@@ -43,6 +43,17 @@ describe('cpamLineRole', () => {
     assert.equal(isCpamInsuredLotLine(pss), true);
   });
 
+  it('reconnaît une franchise à retenir sans rôle déjà posé', () => {
+    const frt = line({
+      id: 'frt',
+      label: 'franchise à retenir (FRT)',
+      natureCode: 'FRT',
+      amountCents: -100,
+    });
+    assert.equal(isCpamInformationLine(frt), true);
+    assert.equal(isCpamInsuredLotLine(frt), false);
+  });
+
   it('repère un réglé au destinataire', () => {
     assert.equal(
       isCpamDestinatairePayment({

@@ -48,6 +48,7 @@ import {
   applyProofSideEffectsForLines,
   type ProofSideEffectState,
 } from '@/domain/proofSideEffects';
+import { buildImportedExtractedLines } from '@/domain/cpamImportLines';
 import {
   normalizePaymentTotals,
   pickCpamPersistedLineFields,
@@ -288,7 +289,7 @@ type ProofStoreValue = {
     sourceFileNames?: string[];
     note?: string;
     paymentTotals?: CpamPaymentTotal[];
-  }) => { batchId: string; lineIds: string[] };
+  }) => { batchId: string; lineIds: string[]; pendingLineIds: string[] };
   updateLine: (lineId: string, patch: LineEditablePatch) => void;
   deleteLine: (lineId: string) => void;
   /** Suppression en lot de preuves / lignes OCR. */
@@ -652,28 +653,20 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         note: input.note,
         ...(paymentTotals ? { paymentTotals } : {}),
       };
-      const createdLines: ExtractedLine[] = input.drafts.map((draft) => ({
-        id: createId('line'),
+      const createdLines = buildImportedExtractedLines({
         batchId,
-        proofType: draft.proofType,
-        date: draft.date,
-        amountCents: draft.amountCents,
-        label: draft.label,
-        reference: draft.reference,
-        natureCode: draft.natureCode,
-        beneficiaryId: draft.beneficiaryId,
-        rawText: draft.rawText,
-        confidence: draft.confidence,
-        validationStatus: 'a_valider',
-        ocrSource: draft.ocrSource,
-        ...pickCpamPersistedLineFields(draft),
-      }));
+        drafts: input.drafts,
+        createId,
+      });
 
       setBatches((prev) => [batch, ...prev]);
       setLines((prev) => [...createdLines, ...prev]);
       return {
         batchId,
         lineIds: createdLines.map((line) => line.id),
+        pendingLineIds: createdLines
+          .filter((line) => line.validationStatus === 'a_valider')
+          .map((line) => line.id),
       };
     },
     [],

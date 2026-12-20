@@ -274,18 +274,9 @@ export function useImportProofBatch() {
               continue;
             }
             for (const row of kept) {
-              drafts.push({
-                proofType,
-                date: row.date,
-                amountCents: row.amountCents,
-                label: row.label,
-                reference: row.reference,
-                natureCode: row.natureCode,
-                beneficiaryId: activeBeneficiaryId,
-                rawText: row.rawText,
-                confidence: row.confidence,
-                ocrSource: row.ocrSource,
-              });
+              drafts.push(
+                draftFromParsedRow(proofType, row, activeBeneficiaryId),
+              );
             }
             successFileNames.push(fileName);
           } catch (err) {
@@ -415,7 +406,7 @@ export function useImportProofBatch() {
         }
 
         const paymentTotals = mergePaymentTotals(paymentTotalLists);
-        const { lineIds } = createBatchWithLines({
+        const { pendingLineIds } = createBatchWithLines({
           proofType,
           drafts,
           sourceKind,
@@ -425,7 +416,7 @@ export function useImportProofBatch() {
           paymentTotals: paymentTotals.length > 0 ? paymentTotals : undefined,
         });
 
-        const firstLineId = lineIds[0];
+        const firstLineId = pendingLineIds[0];
         if (firstLineId) {
           router.replace({
             pathname: '/preuves/valider',

@@ -333,4 +333,48 @@ describe('snapshot schemaVersion 1', () => {
     );
     assert.equal(loaded?.lines.length, 9);
   });
+
+  it('ne reclasse pas une FRT encore à valider au chargement', () => {
+    const snapshot = {
+      schemaVersion: 1 as const,
+      beneficiaries: [{ id: 'ben-1', firstName: 'Camille', lastName: 'Dupont' }],
+      activeBeneficiaryId: 'ben-1',
+      careExpenses: [],
+      cpamReimbursements: [],
+      mutualReimbursements: [],
+      bankTransfers: [],
+      batches: [
+        {
+          id: 'batch-old',
+          proofType: 'releve_cpam' as const,
+          createdAt: '2026-01-02T08:00:00.000Z',
+        },
+      ],
+      lines: [
+        {
+          id: 'line-frt',
+          batchId: 'batch-old',
+          proofType: 'releve_cpam' as const,
+          date: '2025-12-27',
+          amountCents: -100,
+          label: 'franchise à retenir (FRT)',
+          reference: '0010-2536410005252',
+          natureCode: 'FRT',
+          beneficiaryId: 'ben-1',
+          confidence: 0.9,
+          validationStatus: 'a_valider' as const,
+          ocrSource: 'pdf' as const,
+          role: 'retenue_constatee' as const,
+        },
+      ],
+      updatedAt: '2026-01-02T08:00:00.000Z',
+    };
+    const memory = installMemoryStorage();
+    memory.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(snapshot));
+    const loaded = loadLocalSnapshot();
+    assert.equal(loaded?.schemaVersion, 1);
+    assert.equal(loaded?.lines[0]?.validationStatus, 'a_valider');
+    assert.equal(loaded?.lines[0]?.amountCents, -100);
+    assert.equal(loaded?.lines[0]?.role, 'retenue_constatee');
+  });
 });

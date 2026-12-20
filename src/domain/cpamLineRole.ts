@@ -1,6 +1,13 @@
 import { isCpamTiersPayantLine } from '@/domain/cpamTiersPayant';
 import type { ExtractedLine } from '@/types/preuve';
 
+/** Franchise ou participation seulement constatée, pas encore prélevée. */
+export function isCpamRetenueARetenirLabel(label?: string): boolean {
+  return /(?:franchise|participation\s+forfaitaire)\s+[aà]\s+retenir/i.test(
+    label ?? '',
+  );
+}
+
 /**
  * Ligne « pour information » ou retenue seulement constatée.
  * Ce n’est pas un remboursement versé à l’assuré, ni un virement reçu.
@@ -18,6 +25,9 @@ export function isCpamInformationLine(
     return true;
   }
   if (line.label && isCpamTiersPayantLine(line.label)) {
+    return true;
+  }
+  if (isCpamRetenueARetenirLabel(line.label)) {
     return true;
   }
   return false;

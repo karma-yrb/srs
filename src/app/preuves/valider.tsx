@@ -489,7 +489,7 @@ export default function ValiderOcrScreen() {
         .join(', ') || 'ce fichier';
     void confirm({
       title: 'Annuler l’import ?',
-      message: `Supprime les ${batchLineCount} ligne(s) du lot « ${fileHint} » (restantes et déjà traitées dans ce lot) et efface le batch. Aucune demi-ligne fantôme ne reste. Les soins déjà créés hors de ce flux ne sont pas touchés.`,
+      message: `Supprime les ${batchLineCount} ligne(s) du lot « ${fileHint} », y compris les lignes pour information déjà enregistrées et les lignes déjà traitées, et efface le batch. Aucune demi-ligne fantôme ne reste. Les soins déjà créés hors de ce flux ne sont pas touchés.`,
       tone: 'danger',
       confirmLabel: 'Annuler l’import',
       cancelLabel: 'Continuer la validation',
