@@ -16,13 +16,13 @@ type CareFilterBarProps = {
   tagIds: string[];
   onTagIdsChange: (value: string[]) => void;
   vocabulary: TagEntry[];
-  /** Replie les puces derrière un en-tête (Synthèse). */
+  /** Replie les puces derrière un en-tête. Défaut : accordéon. */
   collapsible?: boolean;
   /** Clé localStorage pour mémoriser plié / déplié. */
   storageKey?: string;
   /** État initial si aucune préférence enregistrée. */
   defaultExpanded?: boolean;
-  /** Puces neutres : une seule teinte à la sélection (Synthèse). */
+  /** Puces neutres : une seule teinte à la sélection. */
   discrete?: boolean;
 };
 
@@ -32,17 +32,17 @@ function toggleInList<T extends string>(list: T[], value: T): T[] {
     : [...list, value];
 }
 
-/** Filtre multi-sélection catégorie puis tags (Synthèse / Soins). */
+/** Filtre multi-sélection catégorie puis tags, accordéon replié par défaut. */
 export function CareFilterBar({
   categories,
   onCategoriesChange,
   tagIds,
   onTagIdsChange,
   vocabulary,
-  collapsible = false,
+  collapsible = true,
   storageKey,
-  defaultExpanded = true,
-  discrete = false,
+  defaultExpanded = false,
+  discrete = true,
 }: CareFilterBarProps) {
   const [expanded, setExpanded] = useState(() => {
     if (!collapsible) {

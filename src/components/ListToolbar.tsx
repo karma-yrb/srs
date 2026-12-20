@@ -20,7 +20,7 @@ type ListToolbarProps = {
   allowSelection?: boolean;
   /**
    * Compteur sur sa propre ligne ; actions de sélection sur une seule ligne
-   * (Synthèse).
+   * (listes de soins).
    */
   splitCount?: boolean;
 };

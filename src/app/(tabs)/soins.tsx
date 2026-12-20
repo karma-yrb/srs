@@ -102,6 +102,10 @@ export default function SoinsScreen() {
         tagIds={filterTagIds}
         onTagIdsChange={setFilterTagIds}
         vocabulary={tagVocabulary}
+        collapsible
+        discrete
+        storageKey="srs.ui.soins.filter.expanded"
+        defaultExpanded={false}
       />
       <ListToolbar
         total={filteredCares.length}
@@ -114,6 +118,7 @@ export default function SoinsScreen() {
         onSelectAll={selection.selectAll}
         onClearSelection={selection.clear}
         onDeleteSelected={askDeleteSelected}
+        splitCount
       />
       {filteredCares.length === 0 ? (
         <Text style={styles.empty}>
@@ -163,6 +168,7 @@ export default function SoinsScreen() {
               category={care.category}
               tagLabels={resolveTagLabels(tagVocabulary, care.tags)}
               showAutre
+              discrete
             />
           </InfoCard>
         );
