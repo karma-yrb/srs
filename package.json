@@ -1,6 +1,6 @@
 {
   "name": "suivi-remboursements-sante",
-  "version": "0.39.1",
+  "version": "0.39.2",
   "main": "expo-router/entry",
   "private": true,
   "scripts": {

@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.39.2",
+    "date": "2026-12-20",
+    "summary": "aligner le filtre sur l’accordéon de la Synthèse.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "soins: aligner le filtre sur l’accordéon de la Synthèse"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.39.1",
     "date": "2026-12-20",
     "summary": "limiter les suggestions aux fenêtres de 5 et 10 jours.",
