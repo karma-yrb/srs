@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.39.0",
+    "date": "2026-12-20",
+    "summary": "enregistrer automatiquement les lignes CPAM pour information.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "preuves: enregistrer automatiquement les lignes CPAM pour information"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.38.2",
     "date": "2026-12-19",
     "summary": "afficher le net du lot dans l’en-tête de rattachement.",
