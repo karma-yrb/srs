@@ -17,7 +17,7 @@ import type {
   CpamReimbursement,
   MutualReimbursement,
 } from '@/types/remboursement';
-import { daysBetweenIso } from '@/utils/date';
+import { careSuggestionDateAllowed, daysBetweenIso } from '@/utils/date';
 
 export type CareMatchSuggestion = {
   care: CareExpense;
@@ -375,6 +375,16 @@ export function suggestCareMatchesDetailed(
         return false;
       }
       if (item.score <= 0) {
+        return false;
+      }
+      // Suggestions seulement : le choix manuel reste hors de cette fenêtre.
+      if (
+        !careSuggestionDateAllowed(
+          line.proofType,
+          line.date,
+          item.care.careDate,
+        )
+      ) {
         return false;
       }
       // Jamais suggérer un conflit de catégorie / spécialité / tags.

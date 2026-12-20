@@ -1,7 +1,8 @@
 /**
  * Suggestions de rattachement d’un virement CPAM reçu.
- * Priorité : total de versement Ameli enregistré (montant égal, date bancaire
- * égale ou postérieure), puis lignes / totaux d’opération, puis heuristique
+ * Priorité : total de versement Ameli enregistré (montant égal, crédit le
+ * jour du versement ou jusqu’à 10 jours après), puis lignes / totaux
+ * d’opération, puis heuristique
  * sur un soin déjà saisi, puis libellé / type probable.
  * Jamais d’auto-lien : validation humaine. Anti multi-lien si déjà rattaché.
  */
@@ -23,7 +24,11 @@ import type {
   CpamReimbursement,
   MutualReimbursement,
 } from '@/types/remboursement';
-import { daysBetweenIso, formatDisplayDate } from '@/utils/date';
+import {
+  CPAM_CREDIT_WINDOW_DAYS,
+  formatDisplayDate,
+  isOnOrAfterWithinDays,
+} from '@/utils/date';
 import { centsToEuroLabel } from '@/utils/money';
 
 export type BankTransferSuggestionKind =
@@ -58,51 +63,28 @@ export type AmeliLotBankMatch = {
   bankAmountCents?: number;
 };
 
-const DATE_NEAR_DAYS = 21;
 const AMOUNT_TOLERANCE_CENTS = 50;
 
 function amountClose(a: number, b: number, tolerance = 0): boolean {
   return Math.abs(a - b) <= tolerance;
 }
 
-function dateNear(a?: string, b?: string, maxDays = DATE_NEAR_DAYS): boolean {
-  if (!a || !b) {
-    return true;
-  }
-  const gap = daysBetweenIso(a, b);
-  return gap != null && gap <= maxDays;
-}
-
-/** Écart signé : date bancaire moins date Ameli, en jours. */
-function signedDaysAfter(later?: string, earlier?: string): number | null {
-  if (!later || !earlier) {
-    return null;
-  }
-  const laterMs = Date.parse(later);
-  const earlierMs = Date.parse(earlier);
-  if (Number.isNaN(laterMs) || Number.isNaN(earlierMs)) {
-    return null;
-  }
-  return (laterMs - earlierMs) / (1000 * 60 * 60 * 24);
-}
-
 /**
- * Crédit à la date du versement Ameli ou ensuite, dans la fenêtre de proximité.
- * Aucun délai d’un jour n’est exigé : le jour même est valide.
+ * Crédit le jour du versement Ameli ou jusqu’à 10 jours calendaires après.
+ * Un crédit antérieur, ou après le 10e jour, est hors suggestion.
+ * Une date absente ne passe pas la fenêtre.
  */
 function bankDateOnOrAfterLot(
   bankDate: string | undefined,
   lotDate: string,
-  maxDays = DATE_NEAR_DAYS,
+  maxDays = CPAM_CREDIT_WINDOW_DAYS,
 ): boolean {
-  if (!bankDate) {
-    return true;
-  }
-  const gap = signedDaysAfter(bankDate, lotDate);
-  if (gap == null) {
-    return true;
-  }
-  return gap >= 0 && gap <= maxDays;
+  return isOnOrAfterWithinDays(bankDate, lotDate, maxDays);
+}
+
+/** Un versement à 0,00 € n’attend pas de crédit bancaire. */
+function lotExpectsBankCredit(amountCents: number): boolean {
+  return amountCents !== 0;
 }
 
 function addPaymentLot(
@@ -110,8 +92,12 @@ function addPaymentLot(
   seen: Set<string>,
   date?: string,
   amountCents?: number,
+  includeZero = false,
 ) {
   if (!date || amountCents == null || !Number.isFinite(amountCents)) {
+    return;
+  }
+  if (!includeZero && !lotExpectsBankCredit(amountCents)) {
     return;
   }
   const key = `${date}:${amountCents}`;
@@ -127,9 +113,12 @@ export function collectAmeliPaymentLots(input: {
   batches?: ProofBatch[];
   allLines: ExtractedLine[];
   beneficiaryId?: string;
+  /** Inclure les versements à 0,00 € (présence du lot, pas l’attente d’un crédit). */
+  includeZero?: boolean;
 }): CpamPaymentTotal[] {
   const lots: CpamPaymentTotal[] = [];
   const seen = new Set<string>();
+  const includeZero = input.includeZero === true;
   const beneficiaryBatchIds = new Set<string>();
 
   if (input.beneficiaryId) {
@@ -155,7 +144,7 @@ export function collectAmeliPaymentLots(input: {
       continue;
     }
     for (const total of batch.paymentTotals ?? []) {
-      addPaymentLot(lots, seen, total.date, total.amountCents);
+      addPaymentLot(lots, seen, total.date, total.amountCents, includeZero);
     }
   }
 
@@ -173,7 +162,13 @@ export function collectAmeliPaymentLots(input: {
     ) {
       continue;
     }
-    addPaymentLot(lots, seen, line.paymentDate, line.paymentTotalCents);
+    addPaymentLot(
+      lots,
+      seen,
+      line.paymentDate,
+      line.paymentTotalCents,
+      includeZero,
+    );
   }
 
   return lots.sort((a, b) => a.date.localeCompare(b.date));
@@ -307,7 +302,10 @@ function unmatchedCpamReimbursements(input: {
     if (already.has(item.id)) {
       return false;
     }
-    return dateNear(input.transferDate, item.paymentDate);
+    if (!lotExpectsBankCredit(item.amountCents)) {
+      return false;
+    }
+    return bankDateOnOrAfterLot(input.transferDate, item.paymentDate ?? '');
   });
 }
 
@@ -336,10 +334,16 @@ function unmatchedCpamLines(input: {
     if (line.amountCents == null || line.amountCents <= 0) {
       return false;
     }
+    if (line.paymentTotalCents != null && !lotExpectsBankCredit(line.paymentTotalCents)) {
+      return false;
+    }
     if (isCpamInformationLine(line) || isCpamDestinatairePayment(line)) {
       return false;
     }
-    return dateNear(input.transferDate, line.date);
+    const referenceDate = line.paymentDate ?? line.date;
+    return referenceDate
+      ? bankDateOnOrAfterLot(input.transferDate, referenceDate)
+      : false;
   });
 }
 
@@ -397,8 +401,14 @@ export function suggestBankTransferMatches(input: {
     allLines: input.allLines,
     beneficiaryId: input.line.beneficiaryId,
   });
+  const recordedLots = collectAmeliPaymentLots({
+    batches: input.batches,
+    allLines: input.allLines,
+    beneficiaryId: input.line.beneficiaryId,
+    includeZero: true,
+  });
 
-  if (paymentLots.length > 0) {
+  if (recordedLots.length > 0) {
     const nearbyLots = nearbyLotsForCredit(paymentLots, input.line.date);
     const exactLots = nearbyLots.filter((lot) =>
       amountClose(lot.amountCents, amount),
@@ -428,7 +438,7 @@ export function suggestBankTransferMatches(input: {
         detail: [
           formatDisplayDate(lot.date),
           'montant identique au total du lot',
-          'date bancaire égale ou postérieure',
+          'crédit le jour du versement ou jusqu’à 10 jours après',
           'suggestion, confirmation requise',
         ].join(' · '),
         careIds: single ? [single.careExpenseId] : [],
@@ -560,7 +570,12 @@ export function suggestBankTransferMatches(input: {
       if (total <= 0 || !amountClose(total, amount)) {
         continue;
       }
-      if (!dateNear(input.line.date, group.date)) {
+      const groupReference =
+        group.lines.find((item) => item.paymentDate)?.paymentDate ?? group.date;
+      if (
+        !groupReference ||
+        !bankDateOnOrAfterLot(input.line.date, groupReference)
+      ) {
         continue;
       }
       const careIds = [
@@ -604,7 +619,7 @@ export function suggestBankTransferMatches(input: {
     }
   }
 
-  if (suggestions.length === 0 && paymentLots.length === 0) {
+  if (suggestions.length === 0 && recordedLots.length === 0) {
     for (const care of cares) {
       if (careAlreadyHasTransfer(care, context)) {
         continue;
@@ -616,7 +631,7 @@ export function suggestBankTransferMatches(input: {
       if (hit == null) {
         continue;
       }
-      if (!dateNear(input.line.date, care.careDate, 45)) {
+      if (!bankDateOnOrAfterLot(input.line.date, care.careDate)) {
         continue;
       }
       suggestions.push({

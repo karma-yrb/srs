@@ -35,9 +35,10 @@ export function BankTransferSuggestionList({
     <View style={styles.wrap}>
       <Text style={styles.heading}>Suggestions de rattachement</Text>
       <Text style={styles.hint}>
-        D’abord le total de versement Ameli (montant égal, date bancaire égale
-        ou postérieure), sinon le relevé déjà importé, un soin déjà saisi, ou un
-        libellé probable. Vous confirmez : rien n’est lié tout seul. Un écart de
+        D’abord le total de versement Ameli (montant égal, crédit le jour du
+        versement ou jusqu’à 10 jours après), sinon le relevé déjà importé, un
+        soin déjà saisi, ou un libellé probable. Un versement à 0,00 € n’attend
+        pas de crédit. Vous confirmez : rien n’est lié tout seul. Un écart de
         montant est signalé, sans rattachement.
       </Text>
       {suggestions.map((item, index) => {

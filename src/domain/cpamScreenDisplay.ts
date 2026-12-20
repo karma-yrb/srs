@@ -9,7 +9,11 @@ import type {
   CareExpense,
   CpamReimbursement,
 } from '@/types/remboursement';
-import { formatDisplayDate } from '@/utils/date';
+import {
+  CPAM_CREDIT_WINDOW_DAYS,
+  formatDisplayDate,
+  isOnOrAfterWithinDays,
+} from '@/utils/date';
 import { centsToEuroLabel } from '@/utils/money';
 
 export type CpamScreenDates = {
@@ -127,7 +131,11 @@ export function datesForCpamLine(input: {
   const ameliPaymentDate = line.paymentDate;
   let bankCreditDate: string | undefined;
 
-  if (line.paymentTotalCents != null && ameliPaymentDate) {
+  if (
+    line.paymentTotalCents != null &&
+    line.paymentTotalCents !== 0 &&
+    ameliPaymentDate
+  ) {
     const linked = (input.bankTransfers ?? []).find(
       (transfer) =>
         transfer.source === 'cpam' &&
@@ -140,7 +148,13 @@ export function datesForCpamLine(input: {
           item.proofType === 'virement_banque' &&
           item.amountCents === line.paymentTotalCents &&
           item.date != null &&
-          item.date >= ameliPaymentDate,
+          item.amountCents != null &&
+          item.amountCents !== 0 &&
+          isOnOrAfterWithinDays(
+            item.date,
+            ameliPaymentDate,
+            CPAM_CREDIT_WINDOW_DAYS,
+          ),
       );
       bankCreditDate = pending?.date;
     }

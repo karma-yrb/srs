@@ -91,6 +91,43 @@ describe('cpamScreenDisplay', () => {
     assert.equal(dates.actDate, '2026-10-20');
     assert.equal(dates.ameliPaymentDate, '2026-11-04');
     assert.equal(dates.bankCreditDate, '2026-11-05');
+
+    const tooLate = datesForCpamLine({
+      line: pss!,
+      pendingBankLines: [
+        {
+          id: 'bank-late',
+          batchId: 'bank-batch',
+          proofType: 'virement_banque',
+          date: '2026-11-15',
+          amountCents: 900,
+          confidence: 0.9,
+          ocrSource: 'pdf',
+          validationStatus: 'a_valider',
+        },
+      ],
+    });
+    assert.equal(tooLate.bankCreditDate, undefined);
+
+    const zeroLot = datesForCpamLine({
+      line: {
+        ...pss!,
+        paymentTotalCents: 0,
+      },
+      pendingBankLines: [
+        {
+          id: 'bank-zero',
+          batchId: 'bank-batch',
+          proofType: 'virement_banque',
+          date: '2026-11-04',
+          amountCents: 0,
+          confidence: 0.9,
+          ocrSource: 'pdf',
+          validationStatus: 'a_valider',
+        },
+      ],
+    });
+    assert.equal(zeroLot.bankCreditDate, undefined);
     const rows = formatCpamDateRows(dates);
     assert.deepEqual(
       rows.map((row) => row.label),

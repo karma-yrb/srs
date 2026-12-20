@@ -86,7 +86,7 @@ Pour `virement_banque`, un parseur dédié (`src/ocr/parseBanqueReleve.ts`) lit 
 - stocke **date, montant, intitulé** seulement (pas de références bancaires ni de noms) ;
 - Excel : si le layout Banque Postale est reconnu mais le parse dédié est vide, repli sur les colonnes du tableur ;
 - N lignes possibles (3, 4, 5…) ;
-- à la validation : suggestions (modal interne) — d’abord lignes / totaux du relevé CPAM déjà importé, sinon heuristique soin (ex. 23 € → ~16,10 €), sinon libellé probable. Pas d’auto-lien. Un virement peut regrouper plusieurs actes.
+- à la validation : suggestions (modal interne) — d’abord le total de versement Ameli (montant égal, crédit le jour du versement ou jusqu’à 10 jours après), sinon lignes / totaux du relevé CPAM déjà importé, sinon heuristique soin (ex. 23 € → ~16,10 €), sinon libellé probable. Un crédit antérieur au versement, ou après le 10e jour, n’est pas proposé. Un versement à 0,00 € n’attend pas de crédit. Pas d’auto-lien. Un virement peut regrouper plusieurs actes. Le choix manuel d’un soin reste possible hors de cette fenêtre.
 
 ## Règle métier
 

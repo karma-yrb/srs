@@ -487,3 +487,100 @@ describe('matching catégories / tags', () => {
     assert.ok(!ids.includes('remplacant'));
   });
 });
+
+describe('fenêtres de suggestion ligne → soin', () => {
+  it('paiement du 10 janvier : soins du 5 au 10 janvier seulement', () => {
+    const payment = line({
+      id: 'p-jan',
+      date: '2026-01-10',
+      amountCents: 3000,
+      label: 'Consultation généraliste',
+    });
+    const cares = [
+      care({
+        id: 'care-05',
+        careDate: '2026-01-05',
+        amountPaidCents: 0,
+        status: 'cpam_annonce',
+        category: 'generaliste',
+      }),
+      care({
+        id: 'care-10',
+        careDate: '2026-01-10',
+        amountPaidCents: 0,
+        status: 'cpam_annonce',
+        category: 'generaliste',
+      }),
+      care({
+        id: 'care-04',
+        careDate: '2026-01-04',
+        amountPaidCents: 0,
+        status: 'cpam_annonce',
+        category: 'generaliste',
+      }),
+      care({
+        id: 'care-11',
+        careDate: '2026-01-11',
+        amountPaidCents: 0,
+        status: 'cpam_annonce',
+        category: 'generaliste',
+      }),
+    ];
+    const ids = suggestCareMatchesDetailed(payment, cares).map(
+      (item) => item.care.id,
+    );
+    assert.ok(ids.includes('care-05'));
+    assert.ok(ids.includes('care-10'));
+    assert.equal(ids.includes('care-04'), false);
+    assert.equal(ids.includes('care-11'), false);
+  });
+
+  it('CPAM vers un soin : pas d’écart d’un mois', () => {
+    const cpamLine = line({
+      id: 'cpam-jan',
+      proofType: 'releve_cpam',
+      date: '2026-01-30',
+      amountCents: 1670,
+      label: 'Consultation généraliste',
+    });
+    const cares = [
+      care({
+        id: 'care-near',
+        careDate: '2026-02-02',
+        amountPaidCents: 3000,
+        status: 'paye',
+        category: 'generaliste',
+      }),
+      care({
+        id: 'care-month',
+        careDate: '2026-03-05',
+        amountPaidCents: 3000,
+        status: 'paye',
+        category: 'generaliste',
+      }),
+    ];
+    const ids = suggestCareMatchesDetailed(cpamLine, cares).map(
+      (item) => item.care.id,
+    );
+    assert.deepEqual(ids, ['care-near']);
+  });
+
+  it('paiement vers un soin : pas d’écart d’un mois', () => {
+    const payment = line({
+      id: 'p-month',
+      date: '2026-03-02',
+      amountCents: 3000,
+      label: 'Consultation généraliste',
+    });
+    const cares = [
+      care({
+        id: 'care-jan',
+        careDate: '2026-01-30',
+        amountPaidCents: 0,
+        status: 'cpam_annonce',
+        category: 'generaliste',
+      }),
+    ];
+    assert.equal(suggestCareMatchesDetailed(payment, cares).length, 0);
+  });
+});
