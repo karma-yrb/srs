@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.39.1] — 2026-12-20
+
+limiter les suggestions aux fenêtres de 5 et 10 jours.
+
+### Correctifs
+
+- rapprochement: limiter les suggestions aux fenêtres de 5 et 10 jours
+
 ## [0.39.0] — 2026-12-20
 
 enregistrer automatiquement les lignes CPAM pour information.
@@ -744,3 +752,4 @@ déploiement GitHub Pages.
 [0.38.1]: https://github.com/karma-yrb/srs/releases/tag/v0.38.1
 [0.38.2]: https://github.com/karma-yrb/srs/releases/tag/v0.38.2
 [0.39.0]: https://github.com/karma-yrb/srs/releases/tag/v0.39.0
+[0.39.1]: https://github.com/karma-yrb/srs/releases/tag/v0.39.1

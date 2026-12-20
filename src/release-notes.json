@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.39.1",
+    "date": "2026-12-20",
+    "summary": "limiter les suggestions aux fenêtres de 5 et 10 jours.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "rapprochement: limiter les suggestions aux fenêtres de 5 et 10 jours"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.39.0",
     "date": "2026-12-20",
     "summary": "enregistrer automatiquement les lignes CPAM pour information.",
