@@ -38,6 +38,35 @@ export function isNonExpenseProofType(
   return NON_EXPENSE_PROOF_TYPES.has(proofType);
 }
 
+function hasPaidAmount(care: CareExpense): boolean {
+  return (
+    typeof care.amountPaidCents === 'number' &&
+    Number.isFinite(care.amountPaidCents) &&
+    care.amountPaidCents !== 0
+  );
+}
+
+function hasLinkedPaymentProof(
+  care: CareExpense,
+  lines: ExtractedLine[],
+): boolean {
+  return lines.some(
+    (line) =>
+      line.proofType === 'paiement_soin' && line.careExpenseId === care.id,
+  );
+}
+
+/**
+ * Paiement d’étape 1 : montant payé renseigné et non nul,
+ * ou preuve `paiement_soin` encore liée (même sans montant).
+ */
+export function careHasStep1Payment(
+  care: CareExpense,
+  lines: ExtractedLine[],
+): boolean {
+  return hasPaidAmount(care) || hasLinkedPaymentProof(care, lines);
+}
+
 /** Vrai s’il reste des remboursements, virements ou preuves hors dépenses. */
 export function hasDataOutsideExpenses(
   input: Pick<
@@ -59,8 +88,23 @@ export function hasDataOutsideExpenses(
 }
 
 /**
+ * La purge peut encore agir : données hors dépenses, ou soin
+ * sans paiement d’étape 1 (reste d’une purge précédente).
+ */
+export function canPurgeExceptExpenses(
+  input: PurgeExceptExpensesInput,
+): boolean {
+  return (
+    hasDataOutsideExpenses(input) ||
+    input.careExpenses.some((care) => !careHasStep1Payment(care, input.lines))
+  );
+}
+
+/**
  * Retire CPAM, mutuelle, virements et leurs preuves.
- * Conserve les dépenses, et les preuves de paiement (type / lien soin).
+ * Garde seulement les soins avec un paiement d’étape 1
+ * (montant payé non nul, ou preuve de paiement encore liée).
+ * Conserve les preuves de paiement et leurs lots.
  * Recalcule le statut du soin à partir du montant payé et des paiements restants.
  */
 export function purgeExceptExpenses(
@@ -75,13 +119,15 @@ export function purgeExceptExpenses(
       !isNonExpenseProofType(batch.proofType) && keptBatchIds.has(batch.id),
   );
 
-  const careExpenses = input.careExpenses.map((care) => ({
-    ...care,
-    status: initialCareStatusFromLines(
-      lines.filter((line) => line.careExpenseId === care.id),
-      care.amountPaidCents,
-    ),
-  }));
+  const careExpenses = input.careExpenses
+    .filter((care) => careHasStep1Payment(care, lines))
+    .map((care) => ({
+      ...care,
+      status: initialCareStatusFromLines(
+        lines.filter((line) => line.careExpenseId === care.id),
+        care.amountPaidCents,
+      ),
+    }));
 
   return {
     careExpenses,

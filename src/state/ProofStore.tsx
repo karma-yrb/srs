@@ -357,7 +357,8 @@ type ProofStoreValue = {
   deleteBankTransfers: (ids: string[]) => void;
   /**
    * Retire CPAM, mutuelle, virements et leurs preuves.
-   * Conserve dépenses, profils, bénéficiaire actif et preuves de paiement.
+   * Conserve les paiements d’étape 1, les profils, le bénéficiaire actif
+   * et les preuves de paiement. Retire aussi les soins sans paiement.
    */
   purgeExceptExpenses: () => void;
   /** Sync cloud : dernier statut (local / push / pull). */

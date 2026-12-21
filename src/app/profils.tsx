@@ -9,7 +9,10 @@ import { Screen } from '@/components/Screen';
 import { SelectMark } from '@/components/SelectMark';
 import { SyncAccountPanel } from '@/components/SyncAccountPanel';
 import { beneficiaryDisplayName } from '@/domain/beneficiary';
-import { hasDataOutsideExpenses } from '@/domain/purgeExceptExpenses';
+import {
+  canPurgeExceptExpenses,
+  careHasStep1Payment,
+} from '@/domain/purgeExceptExpenses';
 import { useListSelection } from '@/hooks/useListSelection';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
@@ -44,13 +47,17 @@ export default function ProfilsScreen() {
     [beneficiaries],
   );
   const selection = useListSelection(beneficiaryIds);
-  const canPurgeOutsideExpenses = hasDataOutsideExpenses({
+  const canPurgeOutsideExpenses = canPurgeExceptExpenses({
+    careExpenses,
     cpamReimbursements,
     mutualReimbursements,
     bankTransfers,
     batches,
     lines,
   });
+  const step1PaymentCount = careExpenses.filter((care) =>
+    careHasStep1Payment(care, lines),
+  ).length;
 
   function resetForm() {
     setFirstName('');
@@ -225,12 +232,14 @@ export default function ProfilsScreen() {
         <Text style={styles.formTitle}>Ne garder que les dépenses engagées</Text>
         <Text style={styles.helper}>
           Retire les remboursements CPAM, les remboursements mutuelle, les
-          virements, et les preuves liées à ces éléments. Les dépenses payées,
-          les profils et le bénéficiaire actif restent. Les preuves de paiement
-          restent liées aux soins.
+          virements, et les preuves liées à ces éléments. Retire aussi les
+          soins nés seulement d’un remboursement, sans paiement de l’étape 1.
+          Restent les paiements (montant payé renseigné, ou preuve de paiement
+          liée), les profils et le bénéficiaire actif. Les preuves de paiement
+          restent.
         </Text>
         <Text style={styles.helper}>
-          {careExpenses.length} dépense(s) · {cpamReimbursements.length} CPAM ·{' '}
+          {step1PaymentCount} dépense(s) · {cpamReimbursements.length} CPAM ·{' '}
           {mutualReimbursements.length} mutuelle · {bankTransfers.length}{' '}
           virement(s)
         </Text>
@@ -242,7 +251,7 @@ export default function ProfilsScreen() {
             void confirmDelete(confirm, {
               title: 'Ne garder que les dépenses engagées ?',
               message:
-                'Les remboursements CPAM, les remboursements mutuelle, les virements et leurs liens vers les soins seront retirés. Les dépenses payées, les profils et le bénéficiaire actif restent. Cette action est irréversible sur cet appareil et, si vous êtes connecté, sur le snapshot cloud.',
+                'Les remboursements CPAM, les remboursements mutuelle, les virements et leurs liens vers les soins seront retirés. Les soins sans paiement de l’étape 1, nés seulement d’un remboursement, seront aussi retirés. Restent les paiements (montant payé renseigné, ou preuve de paiement liée), les profils et le bénéficiaire actif. Cette action est irréversible sur cet appareil et, si vous êtes connecté, sur le snapshot cloud.',
               confirmLabel: 'Purger',
               onConfirm: () => {
                 purgeExceptExpenses();
