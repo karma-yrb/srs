@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.39.3",
+    "date": "2026-12-21",
+    "summary": "ne garder que les paiements de l’étape 1.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "purge: ne garder que les paiements de l’étape 1"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.39.2",
     "date": "2026-12-20",
     "summary": "aligner le filtre sur l’accordéon de la Synthèse.",

@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.39.3] — 2026-12-21
+
+ne garder que les paiements de l’étape 1.
+
+### Correctifs
+
+- purge: ne garder que les paiements de l’étape 1
+
 ## [0.39.2] — 2026-12-20
 
 aligner le filtre sur l’accordéon de la Synthèse.
@@ -762,3 +770,4 @@ déploiement GitHub Pages.
 [0.39.0]: https://github.com/karma-yrb/srs/releases/tag/v0.39.0
 [0.39.1]: https://github.com/karma-yrb/srs/releases/tag/v0.39.1
 [0.39.2]: https://github.com/karma-yrb/srs/releases/tag/v0.39.2
+[0.39.3]: https://github.com/karma-yrb/srs/releases/tag/v0.39.3
