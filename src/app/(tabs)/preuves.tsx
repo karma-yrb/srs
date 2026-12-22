@@ -340,6 +340,17 @@ export default function PreuvesScreen() {
                 <CpamDatesBlock dates={datesForCpamLine({ line })} />
               ) : line.proofType === 'virement_banque' && line.date ? (
                 <CpamDatesBlock dates={{ bankCreditDate: line.date }} />
+              ) : line.proofType === 'releve_mutuelle' && line.paymentDate ? (
+                <>
+                  {line.date ? (
+                    <Text style={styles.metaLine}>
+                      Date des soins · {formatDisplayDate(line.date)}
+                    </Text>
+                  ) : null}
+                  <Text style={styles.metaLine}>
+                    Date du virement · {formatDisplayDate(line.paymentDate)}
+                  </Text>
+                </>
               ) : null}
             </InfoCard>
           ))
@@ -391,6 +402,11 @@ const styles = StyleSheet.create({
   empty: {
     fontSize: 14,
     lineHeight: 20,
+    color: colors.textMuted,
+  },
+  metaLine: {
+    fontSize: 13,
+    lineHeight: 18,
     color: colors.textMuted,
   },
 });

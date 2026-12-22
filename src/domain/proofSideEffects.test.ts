@@ -89,6 +89,44 @@ describe('applyProofSideEffects', () => {
     assert.equal(next.careExpenses[0].amountPaidCents, 0);
   });
 
+  it('stocke la date du virement mutuelle comme date de versement', () => {
+    const state = emptyState([care({ id: 'care-1' })]);
+    const next = applyProofSideEffects({
+      line: line({
+        id: 'l-mut',
+        proofType: 'releve_mutuelle',
+        amountCents: 1250,
+        date: '2026-01-15',
+        paymentDate: '2026-01-20',
+        label: 'Consultation généraliste',
+        reference: 'MUT-1',
+      }),
+      careExpenseId: 'care-1',
+      state,
+      createId,
+    });
+    assert.equal(next.mutualReimbursements.length, 1);
+    assert.equal(next.mutualReimbursements[0]?.paymentDate, '2026-01-20');
+    assert.equal(next.mutualReimbursements[0]?.amountCents, 1250);
+  });
+
+  it('réutilise la date unique d’un ancien relevé mutuelle comme date de versement', () => {
+    const state = emptyState([care({ id: 'care-1' })]);
+    const next = applyProofSideEffects({
+      line: line({
+        id: 'l-mut-old',
+        proofType: 'releve_mutuelle',
+        amountCents: 1250,
+        date: '2026-01-15',
+        label: 'Consultation généraliste',
+      }),
+      careExpenseId: 'care-1',
+      state,
+      createId,
+    });
+    assert.equal(next.mutualReimbursements[0]?.paymentDate, '2026-01-15');
+  });
+
   it('crée un remboursement CPAM attendu', () => {
     const state = emptyState([care({ id: 'care-1' })]);
     const next = applyProofSideEffects({

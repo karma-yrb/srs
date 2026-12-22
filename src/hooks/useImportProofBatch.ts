@@ -232,7 +232,7 @@ export function useImportProofBatch() {
                 fileFailures.push({
                   fileName,
                   reason:
-                    'Aucune ligne exploitable dans le modèle mutuelle (date, montant ou intitulé requis)',
+                    'Aucune ligne exploitable dans le modèle mutuelle (date des soins, date du virement, montant ou intitulé requis)',
                 });
                 continue;
               }
@@ -240,6 +240,7 @@ export function useImportProofBatch() {
                 drafts.push({
                   proofType,
                   date: row.date,
+                  paymentDate: row.paymentDate,
                   amountCents: row.amountCents,
                   label: row.label,
                   reference: row.reference,
@@ -362,7 +363,7 @@ export function useImportProofBatch() {
           }
           throw new Error(
             isMutuelle
-              ? 'Aucune ligne exploitable dans le modèle mutuelle. Vérifiez Date, Montant et Intitulé, puis réessayez.'
+              ? 'Aucune ligne exploitable dans le modèle mutuelle. Vérifiez Date des soins, Date du virement, Montant et Intitulé, puis réessayez.'
               : isVirement
                 ? 'Aucun virement CPAM trouvé (crédits « VIREMENT DE CPAM » ou « VIREMENT INSTANTANE » + « Remboursements CPAM »). Cotisations, virements perso et remises de chèques sont ignorés.'
                 : applyCareCategory

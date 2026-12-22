@@ -14,6 +14,7 @@ import type {
   BankTransfer,
   CareExpense,
   CpamReimbursement,
+  MutualReimbursement,
 } from '@/types/remboursement';
 import { centsToEuroLabel } from '@/utils/money';
 
@@ -666,6 +667,75 @@ describe('suggestBankTransferMatches · total de versement Ameli', () => {
     });
     assert.equal(
       suggestions.some((item) => item.kind === 'cpam_total'),
+      false,
+    );
+  });
+
+  it('rapproche un virement mutuelle sur la date du virement stockée', () => {
+    const mutual: MutualReimbursement = {
+      id: 'mut-1',
+      careExpenseId: 'care-mut',
+      insurerName: 'Mutuelle',
+      amountCents: 1250,
+      paymentDate: '2026-01-20',
+      status: 'attendu',
+    };
+    const suggestions = suggestBankTransferMatches({
+      line: line({
+        id: 'vir-mut',
+        amountCents: 1250,
+        date: '2026-01-21',
+        label: 'Virement mutuelle',
+      }),
+      cares: [
+        care({
+          id: 'care-mut',
+          careDate: '2026-01-15',
+          status: 'mutuelle_annonce',
+        }),
+      ],
+      cpamReimbursements: [],
+      mutualReimbursements: [mutual],
+      bankTransfers: [],
+      allLines: [],
+    });
+    const hit = suggestions.find((item) => item.kind === 'mutuelle_line');
+    assert.ok(hit);
+    assert.deepEqual(hit?.careIds, ['care-mut']);
+    assert.match(hit?.detail ?? '', /20\/01\/2026/);
+  });
+
+  it('n’utilise pas la date des soins pour le rapprochement bancaire mutuelle', () => {
+    const suggestions = suggestBankTransferMatches({
+      line: line({
+        id: 'vir-mut-soin',
+        amountCents: 1250,
+        date: '2026-01-16',
+        label: 'Virement mutuelle',
+      }),
+      cares: [
+        care({
+          id: 'care-mut',
+          careDate: '2026-01-15',
+          status: 'mutuelle_annonce',
+        }),
+      ],
+      cpamReimbursements: [],
+      mutualReimbursements: [
+        {
+          id: 'mut-1',
+          careExpenseId: 'care-mut',
+          insurerName: 'Mutuelle',
+          amountCents: 1250,
+          paymentDate: '2026-01-20',
+          status: 'attendu',
+        },
+      ],
+      bankTransfers: [],
+      allLines: [],
+    });
+    assert.equal(
+      suggestions.some((item) => item.kind === 'mutuelle_line'),
       false,
     );
   });

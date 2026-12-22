@@ -137,7 +137,11 @@ export default function EditerRemboursementScreen() {
         keyboardType="decimal-pad"
       />
       <FieldEditor
-        label={DATE_FIELD_LABEL}
+        label={
+          isCpam
+            ? DATE_FIELD_LABEL
+            : 'Date du virement (JJ/MM/AAAA)'
+        }
         value={paymentDate}
         onChangeText={setPaymentDate}
         placeholder="JJ/MM/AAAA"

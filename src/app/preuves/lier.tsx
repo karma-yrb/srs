@@ -404,6 +404,18 @@ export default function LierPreuveScreen() {
         {line.proofType === 'virement_banque' && line.date ? (
           <CpamDatesBlock dates={{ bankCreditDate: line.date }} />
         ) : null}
+        {line.proofType === 'releve_mutuelle' && line.paymentDate ? (
+          <View>
+            {line.date ? (
+              <Text style={styles.summaryMeta}>
+                Date des soins · {formatDisplayDate(line.date)}
+              </Text>
+            ) : null}
+            <Text style={styles.summaryMeta}>
+              Date du virement · {formatDisplayDate(line.paymentDate)}
+            </Text>
+          </View>
+        ) : null}
         {line.proofType === 'releve_cpam'
           ? (() => {
               const calculation = buildCpamLotCalculation({

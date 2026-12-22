@@ -76,7 +76,7 @@ export function PendingValidationList({
               key={line.id}
               title={line.label ?? 'Extraction OCR'}
               date={formatDisplayDate(line.date)}
-              meta={`${PROOF_TYPE_LABELS[line.proofType]}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''} · source ${line.ocrSource}`}
+              meta={`${PROOF_TYPE_LABELS[line.proofType]}${line.proofType === 'releve_mutuelle' && line.paymentDate ? ` · virement ${formatDisplayDate(line.paymentDate)}` : ''}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''} · source ${line.ocrSource}`}
               amount={amountLabel}
               amountTone={amountLabel ? 'paid' : 'missing'}
               badge={

@@ -377,4 +377,74 @@ describe('snapshot schemaVersion 1', () => {
     assert.equal(loaded?.lines[0]?.amountCents, -100);
     assert.equal(loaded?.lines[0]?.role, 'retenue_constatee');
   });
+
+  it('conserve les deux dates d’une ligne mutuelle, sans inventer la seconde sur un ancien import', () => {
+    const snapshot = {
+      schemaVersion: 1 as const,
+      beneficiaries: [{ id: 'ben-1', firstName: 'Alpha', lastName: 'Test' }],
+      activeBeneficiaryId: 'ben-1',
+      careExpenses: [],
+      cpamReimbursements: [],
+      mutualReimbursements: [
+        {
+          id: 'mut-1',
+          careExpenseId: 'care-1',
+          insurerName: 'Consultation',
+          amountCents: 1250,
+          paymentDate: '2026-01-20',
+          status: 'attendu' as const,
+          reference: 'MUT-1',
+        },
+      ],
+      bankTransfers: [],
+      batches: [
+        {
+          id: 'batch-mut',
+          proofType: 'releve_mutuelle' as const,
+          createdAt: '2026-01-21T08:00:00.000Z',
+        },
+      ],
+      lines: [
+        {
+          id: 'line-mut-new',
+          batchId: 'batch-mut',
+          proofType: 'releve_mutuelle' as const,
+          date: '2026-01-15',
+          paymentDate: '2026-01-20',
+          amountCents: 1250,
+          label: 'Consultation généraliste',
+          reference: 'MUT-1',
+          beneficiaryId: 'ben-1',
+          confidence: 0.95,
+          validationStatus: 'classee' as const,
+          ocrSource: 'excel' as const,
+        },
+        {
+          id: 'line-mut-old',
+          batchId: 'batch-mut',
+          proofType: 'releve_mutuelle' as const,
+          date: '2026-02-03',
+          amountCents: 840,
+          label: 'Soins infirmiers',
+          reference: 'MUT-2',
+          beneficiaryId: 'ben-1',
+          confidence: 0.9,
+          validationStatus: 'classee' as const,
+          ocrSource: 'excel' as const,
+        },
+      ],
+      updatedAt: '2026-01-21T08:00:00.000Z',
+    };
+    const memory = installMemoryStorage();
+    memory.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(snapshot));
+    const loaded = loadLocalSnapshot();
+    assert.ok(loaded);
+    const fresh = loaded?.lines.find((line) => line.id === 'line-mut-new');
+    const legacy = loaded?.lines.find((line) => line.id === 'line-mut-old');
+    assert.equal(fresh?.date, '2026-01-15');
+    assert.equal(fresh?.paymentDate, '2026-01-20');
+    assert.equal(legacy?.date, '2026-02-03');
+    assert.equal(legacy?.paymentDate, undefined);
+    assert.equal(loaded?.mutualReimbursements[0]?.paymentDate, '2026-01-20');
+  });
 });

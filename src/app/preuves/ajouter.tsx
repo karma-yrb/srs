@@ -301,7 +301,7 @@ export default function AjouterPreuveScreen() {
       title="Ajouter une preuve"
       subtitle={
         isMutuelle
-          ? 'Remboursements annoncés · Mutuelle — téléchargez le modèle Excel, remplissez-le (Date, Montant, Intitulé, Référence), puis importez le fichier.'
+          ? 'Remboursements annoncés · Mutuelle — téléchargez le modèle Excel, remplissez-le (Date des soins, Date du virement, Montant, Intitulé, Référence), puis importez le fichier.'
           : isVirement
             ? '3 · Virements reçus — importez un extrait (images / PDF / Excel). Seuls les crédits CPAM sont extraits, puis une suggestion de rattachement est proposée.'
             : isCpam
@@ -340,7 +340,7 @@ export default function AjouterPreuveScreen() {
         <NoticeBanner
           tone="mutuelle"
           title="Import mutuelle via modèle Excel"
-          message="Téléchargez le modèle SRS, conservez les en-têtes Date · Montant · Intitulé · Référence, remplacez les lignes d’exemple par vos remboursements, puis importez le .xlsx. Images et PDF ne sont pas acceptés pour la mutuelle."
+          message="Téléchargez le modèle SRS, conservez les en-têtes Date des soins · Date du virement · Montant · Intitulé · Référence, remplacez les lignes d’exemple par vos remboursements, puis importez le .xlsx. Un ancien fichier Date · Montant · Intitulé · Référence reste lisible. Images et PDF ne sont pas acceptés pour la mutuelle."
         />
       )}
 
@@ -429,7 +429,7 @@ export default function AjouterPreuveScreen() {
       ) : (
         <Text style={styles.hint}>
           {isMutuelle
-            ? 'Aucun fichier pour l’instant. Téléchargez le modèle, remplissez Date · Montant · Intitulé · Référence, puis importez le .xlsx.'
+            ? 'Aucun fichier pour l’instant. Téléchargez le modèle, remplissez Date des soins · Date du virement · Montant · Intitulé · Référence, puis importez le .xlsx.'
             : isVirement
               ? 'Aucun fichier pour l’instant. Importez une ou plusieurs images, Excel ou PDF d’extrait bancaire — même bouton, envoi multiple.'
               : isCpam

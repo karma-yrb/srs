@@ -1,6 +1,7 @@
 /**
- * Modèle Excel calibré pour l’import mutuelle (date · montant · intitulé · réf).
- * Remplace le parse multi-formats : seuls ces en-têtes sont acceptés.
+ * Modèle Excel calibré pour l’import mutuelle.
+ * Nouveau modèle : Date des soins · Date du virement · Montant · Intitulé · Référence.
+ * Ancien modèle (Date · Montant · Intitulé · Référence) reste lisible.
  */
 
 import * as XLSX from 'xlsx';
@@ -8,16 +9,34 @@ import { extractAmountCents, extractDate } from '@/ocr/parseOcrText';
 import type { LineExtractionSource } from '@/types/preuve';
 import { normalizeSearchText } from '@/utils/text';
 
-/** En-têtes exacts du modèle (affichage Excel). */
+/** En-têtes exacts du modèle actuel (affichage Excel). */
 export const MUTUELLE_TEMPLATE_HEADERS = [
+  'Date des soins',
+  'Date du virement',
+  'Montant',
+  'Intitulé',
+  'Référence',
+] as const;
+
+/** Ancien modèle à une seule colonne Date — encore accepté à l’import. */
+export const MUTUELLE_LEGACY_TEMPLATE_HEADERS = [
   'Date',
   'Montant',
   'Intitulé',
   'Référence',
 ] as const;
 
-/** Noms normalisés (compact) attendus — alignés sur MutualReimbursement. */
+/** Noms normalisés (compact) du modèle actuel. */
 export const MUTUELLE_REQUIRED_HEADERS = [
+  'datedessoins',
+  'dateduvirement',
+  'montant',
+  'intitule',
+  'reference',
+] as const;
+
+/** Noms normalisés de l’ancien modèle. */
+export const MUTUELLE_LEGACY_REQUIRED_HEADERS = [
   'date',
   'montant',
   'intitule',
@@ -29,14 +48,20 @@ export const MUTUELLE_TEMPLATE_FILENAME =
 
 export const MUTUELLE_TEMPLATE_SHEET = 'Mutuelle';
 
+export const MUTUELLE_TEMPLATE_HEADERS_LABEL =
+  'Date des soins · Date du virement · Montant · Intitulé · Référence';
+
 /** Lignes d’exemple fictives — pas de PII. */
 export const MUTUELLE_TEMPLATE_EXAMPLE_ROWS: readonly (string | number)[][] = [
-  ['15/01/2026', '12,50', 'Consultation généraliste', 'EXEMPLE-1'],
-  ['03/02/2026', '8,40', 'Soins infirmiers', 'EXEMPLE-2'],
+  ['15/01/2026', '20/01/2026', '12,50', 'Consultation généraliste', 'EXEMPLE-1'],
+  ['03/02/2026', '10/02/2026', '8,40', 'Soins infirmiers', 'EXEMPLE-2'],
 ];
 
 export type MutuelleExcelRow = {
+  /** Date des soins, ou date unique de l’ancien modèle. */
   date?: string;
+  /** Date du virement. Absente sur l’ancien modèle (pas de date inventée). */
+  paymentDate?: string;
   amountCents?: number;
   label?: string;
   reference?: string;
@@ -138,6 +163,16 @@ function findColumnIndex(
   return idx >= 0 ? idx : undefined;
 }
 
+function unexpectedHeaderLabels(
+  headerCells: string[],
+  normalizedHeaders: string[],
+  allowed: Set<string>,
+): string {
+  return headerCells
+    .filter((_, i) => normalizedHeaders[i] && !allowed.has(normalizedHeaders[i]))
+    .join(', ');
+}
+
 /**
  * Construit le classeur modèle (ArrayBuffer .xlsx) prêt à télécharger / remplir.
  */
@@ -148,7 +183,8 @@ export function buildMutuelleTemplateBuffer(): ArrayBuffer {
   ];
   const sheet = XLSX.utils.aoa_to_sheet(rows);
   sheet['!cols'] = [
-    { wch: 12 },
+    { wch: 16 },
+    { wch: 16 },
     { wch: 10 },
     { wch: 32 },
     { wch: 14 },
@@ -162,8 +198,9 @@ export function buildMutuelleTemplateBuffer(): ArrayBuffer {
 }
 
 /**
- * Parse strict du modèle mutuelle. Rejette tout autre jeu d’en-têtes.
- * Pas de rawText (minimisation) — uniquement date / montant / intitulé / réf.
+ * Parse strict du modèle mutuelle. Accepte le modèle actuel (deux dates)
+ * et l’ancien modèle à une seule colonne Date. Rejette tout autre jeu d’en-têtes.
+ * Pas de rawText (minimisation) — uniquement dates / montant / intitulé / réf.
  */
 export function parseMutuelleExcelBuffer(data: ArrayBuffer): MutuelleExcelRow[] {
   const workbook = XLSX.read(data, {
@@ -188,7 +225,7 @@ export function parseMutuelleExcelBuffer(data: ArrayBuffer): MutuelleExcelRow[] 
 
   if (rows.length === 0) {
     throw new MutuelleExcelFormatError(
-      'Fichier Excel vide. Téléchargez le modèle mutuelle SRS (colonnes Date, Montant, Intitulé, Référence).',
+      `Fichier Excel vide. Téléchargez le modèle mutuelle SRS (colonnes ${MUTUELLE_TEMPLATE_HEADERS_LABEL}).`,
     );
   }
 
@@ -197,33 +234,45 @@ export function parseMutuelleExcelBuffer(data: ArrayBuffer): MutuelleExcelRow[] 
 
   if (normalizedHeaders.length === 0) {
     throw new MutuelleExcelFormatError(
-      'En-têtes manquants. Le fichier doit commencer par : Date · Montant · Intitulé · Référence.',
+      `En-têtes manquants. Le fichier doit commencer par : ${MUTUELLE_TEMPLATE_HEADERS_LABEL}.`,
     );
   }
 
-  const dateCol = findColumnIndex(normalizedHeaders, 'date');
+  const careDateCol = findColumnIndex(normalizedHeaders, 'datedessoins');
+  const transferDateCol = findColumnIndex(normalizedHeaders, 'dateduvirement');
+  const legacyDateCol = findColumnIndex(normalizedHeaders, 'date');
   const amountCol = findColumnIndex(normalizedHeaders, 'montant');
   const labelCol = findColumnIndex(normalizedHeaders, 'intitule');
   const refCol = findColumnIndex(normalizedHeaders, 'reference');
 
+  const hasNewDateHeaders = careDateCol != null || transferDateCol != null;
+  const isLegacy = !hasNewDateHeaders && legacyDateCol != null;
+
   const missing: string[] = [];
-  if (dateCol == null) missing.push('Date');
+  if (hasNewDateHeaders) {
+    if (careDateCol == null) missing.push('Date des soins');
+    if (transferDateCol == null) missing.push('Date du virement');
+  } else if (legacyDateCol == null) {
+    missing.push('Date des soins');
+    missing.push('Date du virement');
+  }
   if (amountCol == null) missing.push('Montant');
   if (labelCol == null) missing.push('Intitulé');
   if (refCol == null) missing.push('Référence');
 
   if (missing.length > 0) {
     throw new MutuelleExcelFormatError(
-      `Format mutuelle non reconnu (colonnes manquantes : ${missing.join(', ')}). Téléchargez le modèle SRS et conservez les en-têtes Date, Montant, Intitulé, Référence.`,
+      `Format mutuelle non reconnu (colonnes manquantes : ${missing.join(', ')}). Téléchargez le modèle SRS et conservez les en-têtes ${MUTUELLE_TEMPLATE_HEADERS_LABEL}. Un ancien fichier Date, Montant, Intitulé, Référence reste lisible.`,
     );
   }
 
-  // Rejette les en-têtes « proches » d’autres formats (Débit, Libellé, Amount…).
-  const allowed = new Set<string>(MUTUELLE_REQUIRED_HEADERS);
+  const allowed = new Set<string>(
+    isLegacy ? MUTUELLE_LEGACY_REQUIRED_HEADERS : MUTUELLE_REQUIRED_HEADERS,
+  );
   const unexpected = normalizedHeaders.filter((header) => !allowed.has(header));
   if (unexpected.length > 0) {
     throw new MutuelleExcelFormatError(
-      `Colonnes non supportées (${headerCells.filter((_, i) => normalizedHeaders[i] && !allowed.has(normalizedHeaders[i])).join(', ')}). Utilisez uniquement le modèle mutuelle SRS.`,
+      `Colonnes non supportées (${unexpectedHeaderLabels(headerCells, headerCells.map(normalizeHeader), allowed)}). Utilisez uniquement le modèle mutuelle SRS.`,
     );
   }
 
@@ -234,29 +283,41 @@ export function parseMutuelleExcelBuffer(data: ArrayBuffer): MutuelleExcelRow[] 
       continue;
     }
 
-    const dateRaw = cells[dateCol!] ?? '';
+    const dateRaw = isLegacy
+      ? (cells[legacyDateCol!] ?? '')
+      : (cells[careDateCol!] ?? '');
+    const paymentDateRaw = isLegacy ? '' : (cells[transferDateCol!] ?? '');
     const amountRaw = cells[amountCol!] ?? '';
     const labelRaw = (cells[labelCol!] ?? '').trim();
     const refRaw = (cells[refCol!] ?? '').trim();
 
     // Ignore les lignes d’exemple encore présentes (facultatif : l’utilisateur peut les garder ou les effacer).
     const date = dateFromCell(dateRaw);
+    const paymentDate = isLegacy ? undefined : dateFromCell(paymentDateRaw);
     const amountCents = amountFromCell(amountRaw);
     const reference = refRaw || undefined;
     const label = labelRaw || undefined;
 
-    if (date == null && amountCents == null && !label && !reference) {
+    if (
+      date == null &&
+      paymentDate == null &&
+      amountCents == null &&
+      !label &&
+      !reference
+    ) {
       continue;
     }
 
     let confidence = 0.55;
     if (date) confidence += 0.15;
+    if (paymentDate) confidence += 0.05;
     if (amountCents != null) confidence += 0.2;
     if (label) confidence += 0.05;
     if (reference) confidence += 0.05;
 
     results.push({
       date,
+      ...(paymentDate ? { paymentDate } : {}),
       amountCents,
       label,
       reference,

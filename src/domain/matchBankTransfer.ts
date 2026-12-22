@@ -35,6 +35,7 @@ export type BankTransferSuggestionKind =
   | 'cpam_line'
   | 'cpam_total'
   | 'cpam_ecart'
+  | 'mutuelle_line'
   | 'care_heuristic'
   | 'label';
 
@@ -45,7 +46,7 @@ export type BankTransferSuggestion = {
   careIds: string[];
   reimbursementIds: string[];
   suggestedLabel?: string;
-  suggestedSource?: 'cpam';
+  suggestedSource?: 'cpam' | 'mutuelle';
   /** false : écart à vérifier, aucun rattachement. Défaut : confirmation requise. */
   confirmable?: boolean;
   /** Lot Ameli associé, pour afficher dates et détail de calcul. */
@@ -293,6 +294,28 @@ function unmatchedCpamReimbursements(input: {
   transfers: BankTransfer[];
   transferDate?: string;
 }): CpamReimbursement[] {
+  const careIds = new Set(input.cares.map((care) => care.id));
+  const already = linkedReimbursementIds(input.transfers);
+  return input.reimbursements.filter((item) => {
+    if (!careIds.has(item.careExpenseId)) {
+      return false;
+    }
+    if (already.has(item.id)) {
+      return false;
+    }
+    if (!lotExpectsBankCredit(item.amountCents)) {
+      return false;
+    }
+    return bankDateOnOrAfterLot(input.transferDate, item.paymentDate ?? '');
+  });
+}
+
+function unmatchedMutualReimbursements(input: {
+  reimbursements: MutualReimbursement[];
+  cares: CareExpense[];
+  transfers: BankTransfer[];
+  transferDate?: string;
+}): MutualReimbursement[] {
   const careIds = new Set(input.cares.map((care) => care.id));
   const already = linkedReimbursementIds(input.transfers);
   return input.reimbursements.filter((item) => {
@@ -640,6 +663,53 @@ export function suggestBankTransferMatches(input: {
         detail: `Payé ${centsToEuroLabel(care.amountPaidCents)} → CPAM plausible ${centsToEuroLabel(hit)} (taux / participation, pas une certitude)`,
         careIds: [care.id],
         reimbursementIds: [],
+      });
+    }
+  }
+
+  const looksMutuelle = /mutuel/i.test(
+    `${input.line.label ?? ''} ${input.line.reference ?? ''}`,
+  );
+  const hasCpamSuggestion = suggestions.some(
+    (item) =>
+      item.kind === 'cpam_line' ||
+      item.kind === 'cpam_total' ||
+      item.kind === 'cpam_ecart' ||
+      item.kind === 'care_heuristic',
+  );
+  if (looksMutuelle || (!hasCpamSuggestion && recordedLots.length === 0)) {
+    const unmatchedMutual = unmatchedMutualReimbursements({
+      reimbursements: input.mutualReimbursements ?? [],
+      cares,
+      transfers: input.bankTransfers,
+      transferDate: input.line.date,
+    }).filter((item) => {
+      const care = cares.find((entry) => entry.id === item.careExpenseId);
+      return care ? !careAlreadyHasTransfer(care, context) : false;
+    });
+
+    for (const item of unmatchedMutual) {
+      if (!amountClose(item.amountCents, amount)) {
+        continue;
+      }
+      const care = cares.find((entry) => entry.id === item.careExpenseId);
+      suggestions.push({
+        kind: 'mutuelle_line',
+        title: `Relevé mutuelle · ${centsToEuroLabel(item.amountCents)}`,
+        detail: [
+          care?.label,
+          item.paymentDate ? formatDisplayDate(item.paymentDate) : undefined,
+          'montant identique, date du virement',
+          'suggestion, confirmation requise',
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        careIds: [item.careExpenseId],
+        reimbursementIds: [],
+        suggestedLabel:
+          input.line.label?.trim() || 'Virement mutuelle',
+        suggestedSource: 'mutuelle',
+        confirmable: true,
       });
     }
   }

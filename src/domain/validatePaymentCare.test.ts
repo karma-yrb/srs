@@ -110,4 +110,25 @@ describe('minimizeValidatedLine', () => {
     assert.equal(next.paymentTotalCents, 900);
     assert.equal(next.rawText, undefined);
   });
+
+  it('conserve la date du virement mutuelle après validation', () => {
+    const source = line({
+      id: 'l-mut',
+      proofType: 'releve_mutuelle',
+      date: '2026-01-15',
+      paymentDate: '2026-01-20',
+      amountCents: 1250,
+      label: 'Consultation généraliste',
+      rawText: undefined,
+    });
+    const next = minimizeValidatedLine(source, {
+      date: '2026-01-15',
+      paymentDate: '2026-01-20',
+      amountCents: 1250,
+      label: 'Consultation généraliste',
+    });
+    assert.equal(next.date, '2026-01-15');
+    assert.equal(next.paymentDate, '2026-01-20');
+    assert.equal(next.rawText, undefined);
+  });
 });

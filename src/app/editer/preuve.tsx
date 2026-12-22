@@ -97,6 +97,9 @@ export default function EditerPreuveScreen() {
     line?.proofType ?? 'paiement_soin',
   );
   const [date, setDate] = useState(toInputDate(line?.date));
+  const [paymentDate, setPaymentDate] = useState(
+    toInputDate(line?.paymentDate),
+  );
   const [amount, setAmount] = useState(centsToInput(line?.amountCents));
   const [label, setLabel] = useState(line?.label ?? '');
   const [reference, setReference] = useState(line?.reference ?? '');
@@ -137,6 +140,10 @@ export default function EditerPreuveScreen() {
     updateLine(line!.id, {
       proofType,
       date: toStorageDate(date) || undefined,
+      paymentDate:
+        proofType === 'releve_mutuelle'
+          ? toStorageDate(paymentDate) || undefined
+          : line!.paymentDate,
       amountCents: euroInputToCents(amount),
       label: label || undefined,
       reference: reference.trim() || undefined,
@@ -205,11 +212,25 @@ export default function EditerPreuveScreen() {
       />
 
       <FieldEditor
-        label={DATE_FIELD_LABEL}
+        label={
+          proofType === 'releve_mutuelle'
+            ? paymentDate || line.paymentDate
+              ? 'Date des soins (JJ/MM/AAAA)'
+              : DATE_FIELD_LABEL
+            : DATE_FIELD_LABEL
+        }
         value={date}
         onChangeText={setDate}
         placeholder="JJ/MM/AAAA"
       />
+      {proofType === 'releve_mutuelle' ? (
+        <FieldEditor
+          label="Date du virement (JJ/MM/AAAA)"
+          value={paymentDate}
+          onChangeText={setPaymentDate}
+          placeholder="JJ/MM/AAAA"
+        />
+      ) : null}
       <FieldEditor
         label="Montant (€)"
         value={amount}

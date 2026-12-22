@@ -17,6 +17,7 @@ import {
   isCpamDestinatairePayment,
   isCpamInformationLine,
 } from '@/domain/cpamLineRole';
+import { mutuellePaymentMatchDate } from '@/domain/mutuelleDates';
 import type { ExtractedLine } from '@/types/preuve';
 import type {
   BankTransfer,
@@ -132,13 +133,14 @@ function upsertMutual(
     return prev;
   }
   const existing = prev.find((item) => item.careExpenseId === careExpenseId);
+  const paymentDate = mutuellePaymentMatchDate(line);
   if (existing) {
     return prev.map((item) =>
       item.id === existing.id
         ? {
             ...item,
             amountCents: line.amountCents ?? item.amountCents,
-            paymentDate: line.date ?? item.paymentDate,
+            paymentDate: paymentDate ?? item.paymentDate,
             status: 'attendu' as ReimbursementStatus,
             reference: line.reference ?? item.reference,
           }
@@ -152,7 +154,7 @@ function upsertMutual(
       careExpenseId,
       insurerName: line.label ?? 'Mutuelle',
       amountCents: line.amountCents,
-      paymentDate: line.date,
+      paymentDate,
       status: 'attendu' as const,
       reference: line.reference,
     },

@@ -257,6 +257,65 @@ describe('suggestCareMatchesDetailed', () => {
       ['needs-mutual'],
     );
   });
+
+  it('depuis mutuelle : rattache sur la date des soins, pas sur la date du virement', () => {
+    const mutualLine = line({
+      id: 'mut-dates',
+      proofType: 'releve_mutuelle',
+      date: '2026-04-27',
+      paymentDate: '2026-05-12',
+      amountCents: 800,
+      label: 'Consultation généraliste',
+    });
+    const cares = [
+      care({
+        id: 'care-soin',
+        label: 'Consultation généraliste',
+        careDate: '2026-04-27',
+        amountPaidCents: 3000,
+        status: 'cpam_annonce',
+      }),
+      care({
+        id: 'care-virement',
+        label: 'Consultation généraliste',
+        careDate: '2026-05-12',
+        amountPaidCents: 3000,
+        status: 'cpam_annonce',
+      }),
+    ];
+    const suggestions = suggestCareMatchesDetailed(mutualLine, cares);
+    assert.equal(suggestions[0]?.care.id, 'care-soin');
+    assert.ok(suggestions[0]?.reasons.some((reason) => reason === 'même date'));
+    const virementCare = suggestions.find(
+      (item) => item.care.id === 'care-virement',
+    );
+    assert.equal(
+      virementCare?.reasons.some((reason) => reason === 'même date') ?? false,
+      false,
+    );
+  });
+
+  it('depuis un ancien fichier mutuelle : la date unique reste utilisable pour le soin', () => {
+    const mutualLine = line({
+      id: 'mut-legacy',
+      proofType: 'releve_mutuelle',
+      date: '2026-04-27',
+      amountCents: 800,
+      label: 'Consultation généraliste',
+    });
+    const cares = [
+      care({
+        id: 'care-legacy',
+        label: 'Consultation généraliste',
+        careDate: '2026-04-27',
+        amountPaidCents: 3000,
+        status: 'cpam_annonce',
+      }),
+    ];
+    const suggestions = suggestCareMatchesDetailed(mutualLine, cares);
+    assert.equal(suggestions[0]?.care.id, 'care-legacy');
+    assert.ok(suggestions[0]?.reasons.some((reason) => reason === 'même date'));
+  });
 });
 
 describe('careJourneyPresence / isComplementaryCareSuggestion', () => {

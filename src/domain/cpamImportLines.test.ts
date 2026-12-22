@@ -150,4 +150,26 @@ describe('buildImportedExtractedLines', () => {
     ]);
     assert.equal(lines[1]?.validationStatus, 'classee');
   });
+
+  it('conserve la date du virement d’un import mutuelle', () => {
+    const lines = buildImportedExtractedLines({
+      batchId: 'batch-mut',
+      drafts: [
+        {
+          proofType: 'releve_mutuelle',
+          date: '2026-01-15',
+          paymentDate: '2026-01-20',
+          amountCents: 1250,
+          label: 'Consultation généraliste',
+          reference: 'MUT-1',
+          confidence: 0.95,
+          ocrSource: 'excel',
+        },
+      ],
+      createId: sequentialIds(),
+    });
+    assert.equal(lines[0]?.date, '2026-01-15');
+    assert.equal(lines[0]?.paymentDate, '2026-01-20');
+    assert.equal(lines[0]?.rawText, undefined);
+  });
 });

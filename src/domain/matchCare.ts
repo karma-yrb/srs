@@ -8,6 +8,7 @@ import {
 } from '@/domain/cpamMatching';
 import { careMatchProximity } from '@/domain/careLabelMatch';
 import { paymentAmountCents } from '@/domain/carePaidFromProof';
+import { mutuelleCareMatchDate } from '@/domain/mutuelleDates';
 import type { ExtractedLine, ProofType } from '@/types/preuve';
 import type {
   BankTransfer,
@@ -265,6 +266,10 @@ export function suggestCareMatchesDetailed(
   const refGroup = refGroupForLine(line, allLines);
   const isPayment = line.proofType === 'paiement_soin';
   const step = proofTypeToJourneyStep(line.proofType);
+  const careMatchDate =
+    line.proofType === 'releve_mutuelle'
+      ? mutuelleCareMatchDate(line)
+      : line.date;
 
   const scored = scoped.map((care) => {
     const cpamForCare = cpamReimbursements.find(
@@ -304,8 +309,8 @@ export function suggestCareMatchesDetailed(
       reasons.push('même montant ligne');
     }
 
-    if (line.date && score < 4) {
-      const gap = daysBetweenIso(line.date, care.careDate);
+    if (careMatchDate && score < 4) {
+      const gap = daysBetweenIso(careMatchDate, care.careDate);
       const alreadyDated = reasons.some(
         (r) => r.startsWith('date') || r.includes('même date'),
       );
@@ -381,7 +386,7 @@ export function suggestCareMatchesDetailed(
       if (
         !careSuggestionDateAllowed(
           line.proofType,
-          line.date,
+          careMatchDate,
           item.care.careDate,
         )
       ) {

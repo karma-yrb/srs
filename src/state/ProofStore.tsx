@@ -251,6 +251,7 @@ export type LineEditablePatch = Partial<
     | 'beneficiaryId'
     | 'careExpenseId'
     | 'validationStatus'
+    | 'paymentDate'
   >
 >;
 

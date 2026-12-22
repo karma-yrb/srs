@@ -252,7 +252,8 @@ function dateFromCell(raw: string, fallbackYear?: number): string | undefined {
  * Un relevé CPAM conserve le signe des retenues et n’applique pas ce filtre.
  *
  * **Mutuelle** (`releve_mutuelle`) : utiliser `parseMutuelleExcelBuffer`
- * (modèle strict Date · Montant · Intitulé · Référence) — pas ce parseur.
+ * (modèle strict Date des soins · Date du virement · Montant · Intitulé · Référence ;
+ * l’ancien modèle Date · Montant · Intitulé · Référence reste lisible) — pas ce parseur.
  */
 export function parseExcelBuffer(
   data: ArrayBuffer,

@@ -13,6 +13,7 @@ export type ValidationLinePatch = Partial<
     | 'beneficiaryId'
     | 'careExpenseId'
     | 'validationStatus'
+    | 'paymentDate'
   >
 >;
 

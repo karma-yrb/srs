@@ -51,7 +51,11 @@ export type CpamPersistedLineFields = {
   ratePercent?: number;
   section?: CpamReleveSection;
   role?: CpamLineRole;
-  /** Date du total de versement du lot (`le JJ/MM/AAAA`). Distincte de `date` (acte). */
+  /**
+   * Date de versement : lot CPAM (`le JJ/MM/AAAA`) ou Date du virement mutuelle.
+   * Distincte de `date` (acte / Date des soins). Absente des anciens imports
+   * mutuelle à une seule colonne Date.
+   */
   paymentDate?: string;
   /** Montant du total de versement du lot, en centimes. */
   paymentTotalCents?: number;

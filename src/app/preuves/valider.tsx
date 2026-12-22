@@ -140,6 +140,9 @@ export default function ValiderOcrScreen() {
     }) ?? 'autre',
   );
   const [date, setDate] = useState(toInputDate(line?.date));
+  const [paymentDate, setPaymentDate] = useState(
+    toInputDate(line?.paymentDate),
+  );
   const [amount, setAmount] = useState(centsToInput(line?.amountCents));
   const [label, setLabel] = useState(line?.label ?? '');
   const [reference, setReference] = useState(line?.reference ?? '');
@@ -157,6 +160,7 @@ export default function ValiderOcrScreen() {
     setFormLineId(lineId);
     const nextLine = lines.find((item) => item.id === lineId);
     setDate(toInputDate(nextLine?.date));
+    setPaymentDate(toInputDate(nextLine?.paymentDate));
     setAmount(centsToInput(nextLine?.amountCents));
     setLabel(nextLine?.label ?? '');
     setReference(nextLine?.reference ?? '');
@@ -210,6 +214,7 @@ export default function ValiderOcrScreen() {
 
   const isVirement = line?.proofType === 'virement_banque';
   const isCpamLine = line?.proofType === 'releve_cpam';
+  const isMutuelleLine = line?.proofType === 'releve_mutuelle';
   const isInformationLine = line ? isCpamInformationLine(line) : false;
   const isDestinataireLine = line ? isCpamDestinatairePayment(line) : false;
   const bankSuggestions = useMemo(() => {
@@ -266,6 +271,7 @@ export default function ValiderOcrScreen() {
   );
   const isCurrentVirement = currentLine.proofType === 'virement_banque';
   const isCurrentCpam = currentLine.proofType === 'releve_cpam';
+  const isCurrentMutuelle = currentLine.proofType === 'releve_mutuelle';
   const isCurrentInformation =
     isCpamInformationLine(currentLine) || isCpamDestinatairePayment(currentLine);
   const cpamDates = isCurrentCpam
@@ -289,7 +295,11 @@ export default function ValiderOcrScreen() {
     ? 'Date du crédit bancaire (JJ/MM/AAAA)'
     : isCurrentCpam
       ? 'Date de l’acte (JJ/MM/AAAA)'
-      : DATE_FIELD_LABEL;
+      : isCurrentMutuelle
+        ? currentLine.paymentDate || paymentDate
+          ? 'Date des soins (JJ/MM/AAAA)'
+          : DATE_FIELD_LABEL
+        : DATE_FIELD_LABEL;
   const hasMoreInBatch =
     nextPendingValidationInBatch(lines, currentLine.batchId, currentLine.id) !=
     null;
@@ -297,6 +307,9 @@ export default function ValiderOcrScreen() {
   function saveAndContinue(mode: ValidationContinueMode) {
     const patch = {
       date: toStorageDate(date) || undefined,
+      paymentDate: isCurrentMutuelle
+        ? toStorageDate(paymentDate) || undefined
+        : currentLine.paymentDate,
       amountCents,
       label: label || undefined,
       reference: reference || undefined,
@@ -401,6 +414,11 @@ export default function ValiderOcrScreen() {
         undefined,
       reference: undefined,
     };
+    if (suggestion.suggestedSource === 'mutuelle' && patch.label) {
+      if (!/mutuel/i.test(patch.label)) {
+        patch.label = `${patch.label} · mutuelle`;
+      }
+    }
     confirmLineValidation(currentLine.id, patch);
 
     const reimbursementIds =
@@ -528,7 +546,9 @@ export default function ValiderOcrScreen() {
               ? 'Ligne pour information : enregistrez-la sans la traiter comme un remboursement reçu.'
               : isCpamLine
                 ? 'Vérifiez la date de l’acte, le montant versé et le détail du calcul, puis validez.'
-                : 'Corrigez date, montant et intitulé, puis validez.'
+                : isMutuelleLine
+                  ? 'Vérifiez la date des soins, la date du virement, le montant et l’intitulé, puis validez.'
+                  : 'Corrigez date, montant et intitulé, puis validez.'
       }
     >
       {partialImportMessage ? (
@@ -554,6 +574,9 @@ export default function ValiderOcrScreen() {
         </Text>
         <Text style={styles.metaText}>
           {formatDisplayDate(date || currentLine.date)}
+          {isCurrentMutuelle && (paymentDate || currentLine.paymentDate)
+            ? ` · virement ${formatDisplayDate(paymentDate || currentLine.paymentDate)}`
+            : ''}
           {' · '}
           {sourceLabel}
           {` · ${Math.round(currentLine.confidence * 100)}%`}
@@ -569,6 +592,19 @@ export default function ValiderOcrScreen() {
 
       {isCurrentCpam || isCurrentVirement ? (
         <CpamDatesBlock dates={cpamDates} />
+      ) : null}
+
+      {isCurrentMutuelle && currentLine.paymentDate ? (
+        <View style={styles.metaBox}>
+          {currentLine.date ? (
+            <Text style={styles.metaText}>
+              Date des soins · {formatDisplayDate(currentLine.date)}
+            </Text>
+          ) : null}
+          <Text style={styles.metaText}>
+            Date du virement · {formatDisplayDate(currentLine.paymentDate)}
+          </Text>
+        </View>
       ) : null}
 
       {isCurrentInformation ? (
@@ -602,6 +638,14 @@ export default function ValiderOcrScreen() {
         onChangeText={setDate}
         placeholder="JJ/MM/AAAA"
       />
+      {isCurrentMutuelle ? (
+        <FieldEditor
+          label="Date du virement (JJ/MM/AAAA)"
+          value={paymentDate}
+          onChangeText={setPaymentDate}
+          placeholder="JJ/MM/AAAA"
+        />
+      ) : null}
       <FieldEditor
         label="Montant (€)"
         value={amount}
