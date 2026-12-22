@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.40.0",
+    "date": "2026-12-22",
+    "summary": "séparer Date des soins et Date du virement.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "mutuelle: séparer Date des soins et Date du virement"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.39.4",
     "date": "2026-12-22",
     "summary": "lire les retenues différées, G + PC, CNPMCS et PHN sans versé.",
