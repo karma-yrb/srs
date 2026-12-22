@@ -59,7 +59,7 @@ export type ParseCpamReleveOptions = {
  * coefficient optionnel après (`AMI 1.5`, `B 136.0`) — gérés hors de cette alt.
  */
 const CODE_ALT =
-  'PH[1247N]|PG7|PMR|HD[1247]|HG[1247]|HDR|HDA|HDE|HC|FRT|FRR|PFH|PFR|PFT|APC|ADI|CS|MAU|PSS|APS|UPH|PAN|AMI|G|C|B|[A-Z0-9]{2,4}(?:\\+PC)?';
+  'CNPMCS|PH[1247N]|PG7|PMR|HD[1247]|HG[1247]|HDR|HDA|HDE|HC|FRT|FRR|PFH|PFR|PFT|APC|ADI|CNP|CS|MAU|PSS|APS|UPH|PAN|AMI|G(?:\\s*\\+\\s*PC)?|C|B|[A-Z0-9]{2,6}(?:\\s*\\+\\s*PC)?';
 
 /** `( 2 HD7 )` / `( AMI 1.5 )` / `( B 136.0 )` / `( PSS )`. */
 const CODE_IN_PARENS = `\\(\\s*(?:\\d{1,3}\\s+)?(?<code>${CODE_ALT})(?:\\s+\\d+(?:[.,]\\d+)?)?\\s*\\)`;
@@ -81,9 +81,10 @@ const TAUX_RE = /(\d+)\s*%/;
 /**
  * Franchise / participation différée sous « vos remboursements de soins » :
  * `24/09/2026 PHARMACIE pour ALPHA né(e) le 01/01/90 (2614464117) -1,00`
+ * Toute nature avant « pour … né(e) le » est lue (G, C GENERALISTE, PHARMACIE 15%…).
  */
 const DEFERRED_FRANCHISE_RE =
-  /^(?<date>\d{2}\/\d{2}\/\d{4})?\s*(?<kind>PHARMACIE|C\.\s*SPECIFIQUE)\s+pour\s+\S+\s+n[eé](?:\(e\)|e)?\s+le\b[^]*?\((?<opid>\d{6,})\)\s*(?<verse>-?\d+[.,]\d{2})\s*$/i;
+  /^(?<date>\d{2}\/\d{2}\/\d{4})?\s*(?<kind>\S(?:.*?\S)?)\s+pour\s+\S+\s+n[eé](?:\(e\)|e)?\s+le\b[^]*?\((?<opid>\d{6,})\)\s*(?<verse>-?\d+[.,]\d{2})\s*$/i;
 
 const DATE_FR_RE = /\b(\d{2})\/(\d{2})\/(\d{4})\b/;
 const AMOUNT_TOKEN_RE = /-?\d{1,3}(?:[\s\u00a0]\d{3})*[.,]\d{2}/g;
@@ -185,7 +186,9 @@ export function looksLikeCpamReleve(text: string): boolean {
     /montant\s+vers[eé]/i.test(hay);
   const hasRef = REF_RE.test(hay);
   const hasCodes =
-    /\(\s*(?:PH[1247N]|HD[1247]|HDR|FRT|PFH|G|CS|MAU)\s*\)/i.test(hay) ||
+    /\(\s*(?:PH[1247N]|HD[1247]|HDR|FRT|PFH|G(?:\s*\+\s*PC)?|CS|MAU|CNPMCS)\s*\)/i.test(
+      hay,
+    ) ||
     /franchise\s+[aà]\s+retenir/i.test(hay);
   return (
     (hasColumns && hasRef) ||
@@ -422,8 +425,18 @@ function parseActeLoose(
   const label = cleanNatureLabel(match.groups.rest ?? '', natureCode);
   const tail = match.groups.tail ?? '';
   const amounts = extractAmounts(tail);
-  // Heuristique : dernier montant = versé.
-  const paidOut = amounts.length > 0 ? amounts[amounts.length - 1] : undefined;
+  const calculation = calculationFromTail(tail);
+  // PHN : si seul le payé est écrit, ce n’est pas un versé.
+  const phnPaidOnly =
+    natureCode === 'PHN' &&
+    amounts.length === 1 &&
+    calculation.ratePercent == null;
+  // Heuristique : dernier montant = versé, sauf PHN sans colonne versé.
+  const paidOut = phnPaidOnly
+    ? 0
+    : amounts.length > 0
+      ? amounts[amounts.length - 1]
+      : undefined;
   if (paidOut == null || !date) {
     return null;
   }
@@ -434,8 +447,25 @@ function parseActeLoose(
     reference: currentRef,
     natureCode,
     confidence: amounts.length >= 3 ? 0.9 : 0.75,
-    ...calculationFromTail(tail),
+    ...calculation,
+    ...(phnPaidOnly ? { paidCents: amounts[0] } : {}),
   });
+}
+
+function deferredDateFromLine(line: string): string | undefined {
+  const match = line.match(DEFERRED_FRANCHISE_RE);
+  if (!match?.groups?.date) {
+    return undefined;
+  }
+  return toIsoDate(
+    match.groups.date.slice(0, 2),
+    match.groups.date.slice(3, 5),
+    match.groups.date.slice(6, 10),
+  );
+}
+
+function deferredNatureCode(kind: string): 'FRT' | 'PFT' {
+  return /pharmacie/i.test(kind) ? 'FRT' : 'PFT';
 }
 
 function parseDeferredFranchise(
@@ -459,8 +489,8 @@ function parseDeferredFranchise(
       match.groups.date.slice(6, 10),
     );
   }
-  const kind = (match.groups.kind ?? 'PHARMACIE').toUpperCase();
-  const natureCode = /SPECIFIQUE/i.test(kind) ? 'PFT' : 'FRT';
+  const kind = match.groups.kind ?? 'PHARMACIE';
+  const natureCode = deferredNatureCode(kind);
   return rowWithCode({
     date,
     label:
@@ -744,7 +774,12 @@ export function parseCpamReleve(
     }
 
     const parsed = parseLine(line, currentRef, lastActeDate);
+    const deferredDate = deferredDateFromLine(line);
     if (!parsed) {
+      // Date d’une retenue différée, même si la nature n’a pas produit de ligne.
+      if (deferredDate) {
+        lastActeDate = deferredDate;
+      }
       continue;
     }
     parsed.section = currentSection;
@@ -753,6 +788,8 @@ export function parseCpamReleve(
     // pour les wraps suivants (FRT sans date, PHARMACIE pour … sans date).
     if (parsed.date) {
       lastActeDate = parsed.date;
+    } else if (deferredDate) {
+      lastActeDate = deferredDate;
     }
     rows.push(parsed);
   }

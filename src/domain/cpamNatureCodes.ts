@@ -48,6 +48,8 @@ export const CPAM_NATURE_CODES: Record<string, CpamNatureCodeInfo> = {
   PFR: { code: 'PFR', family: 'retenue', label: 'Participation forfaitaire retenue' },
   G: { code: 'G', family: 'consultation', label: 'Généraliste' },
   C: { code: 'C', family: 'consultation', label: 'Consultation' },
+  CNP: { code: 'CNP', family: 'consultation', label: 'Psychiatre' },
+  CNPMCS: { code: 'CNPMCS', family: 'consultation', label: 'Urgence psychiatre' },
   CS: { code: 'CS', family: 'consultation', label: 'Consultation spécialiste' },
   APC: { code: 'APC', family: 'consultation', label: 'Avis ponctuel de consultant' },
   ADI: { code: 'ADI', family: 'acte_technique', label: 'Imagerie' },

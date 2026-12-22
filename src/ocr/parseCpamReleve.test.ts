@@ -239,7 +239,12 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
     const beta = parseCpamReleveText(text, {
       activeFirstName: 'Beta',
     });
-    assert.ok(beta.some((row) => row.natureCode === 'PHN'));
+    const phn = beta.find((row) => row.natureCode === 'PHN');
+    assert.ok(phn);
+    assert.equal(phn?.paidCents, 590);
+    assert.equal(phn?.amountCents, 0);
+    assert.equal(phn?.baseCents, undefined);
+    assert.equal(phn?.ratePercent, undefined);
     assert.ok(beta.some((row) => row.natureCode === 'PAN'));
     assert.ok(
       beta.some((row) => row.natureCode === 'HD7' && row.amountCents === 133),
@@ -447,6 +452,171 @@ réf 0010 2601150099999
     assert.equal(generaliste?.ratePercent, 70);
     assert.equal(generaliste?.amountCents, 1650);
     assert.equal(generaliste?.role, 'versement_assure');
+  });
+
+  it('lit toute retenue différée et reporte sa date sur la ligne suivante', () => {
+    const text = `
+Nature des prestations montant payé base du rembours. taux montant versé
+vos remboursements de soins
+pour ALPHA né(e) le
+maladie
+réf 0051 2603340012201
+16/10/2025 PHARMACIE pour ALPHA né(e) le (2514553329) -4,00
+G pour ALPHA né(e) le (2514553330) -2,00
+28/10/2025 PHARMACIE pour ALPHA né(e) le (2515018869) -1,00
+29/10/2025 ACTE D IMAGERIE pour ALPHA né(e) le (2515018871) -2,00
+18/11/2025 G pour ALPHA né(e) le (2515563490) -2,00
+PHARMACIE pour ALPHA né(e) le (2515648573) -1,00
+le 03/02/2026 : 0,00 euro(s)
+réf 0101 2612492500911
+25/03/2026 PHARMACIE pour ALPHA né(e) le (2606185607) -1,00
+24/04/2026 G pour ALPHA né(e) le (2607770161) -2,00
+PHARMACIE pour ALPHA né(e) le (2607905072) -5,00
+PHARMACIE pour ALPHA né(e) le (2607905073) -0,85
+PHARMACIE pour ALPHA né(e) le (2607905074) -2,00
+réf 8954 2620580006443
+26/06/2026 PHARMACIE pour ALPHA né(e) le (2610719760) -2,00
+08/07/2026 C GENERALISTE pour ALPHA né(e) le (2611411828) -2,00
+09/07/2026 PHARMACIE 15% pour ALPHA né(e) le (2611595256) -0,45
+PHARMACIE pour ALPHA né(e) le (2611595257) -1,00
+réf 8954 2624480007356
+20/08/2026 CONSULTATION SPE. pour ALPHA né(e) le (2612897053) -4,00
+19/08/2026 C GENERALISTE pour ALPHA né(e) le (2612951464) -2,00
+21/08/2026 ACTE D IMAGERIE pour ALPHA né(e) le (2612993832) -2,00
+26/08/2026 C GENERALISTE pour ALPHA né(e) le (2613070370) -2,00
+`;
+    const releve = parseCpamReleve(text);
+    const rows = releve.rows;
+
+    const gSansDate = rows.find((row) => row.amountCents === -200 && row.date === '2025-10-16');
+    assert.ok(gSansDate, 'retenue G sans date hérite du 16/10/2025');
+    assert.equal(gSansDate?.natureCode, 'PFT');
+
+    assert.ok(
+      rows.some(
+        (row) =>
+          row.natureCode === 'PFT' &&
+          row.amountCents === -200 &&
+          row.date === '2025-10-29',
+      ),
+    );
+    assert.ok(
+      rows.some(
+        (row) =>
+          row.natureCode === 'PFT' &&
+          row.amountCents === -200 &&
+          row.date === '2025-11-18',
+      ),
+    );
+
+    const pharmaApresG = rows.find(
+      (row) => row.natureCode === 'FRT' && row.amountCents === -100 && row.reference === '0051-2603340012201' && row.date === '2025-11-18',
+    );
+    assert.ok(pharmaApresG, 'PHARMACIE sans date reprend le 18/11/2025');
+
+    const mai = rows.filter((row) => row.reference === '0101-2612492500911');
+    assert.deepEqual(
+      mai.map((row) => [row.date, row.natureCode, row.amountCents]),
+      [
+        ['2026-03-25', 'FRT', -100],
+        ['2026-04-24', 'PFT', -200],
+        ['2026-04-24', 'FRT', -500],
+        ['2026-04-24', 'FRT', -85],
+        ['2026-04-24', 'FRT', -200],
+      ],
+    );
+
+    const juillet = rows.filter((row) => row.reference === '8954-2620580006443');
+    assert.deepEqual(
+      juillet.map((row) => [row.date, row.natureCode, row.amountCents]),
+      [
+        ['2026-06-26', 'FRT', -200],
+        ['2026-07-08', 'PFT', -200],
+        ['2026-07-09', 'FRT', -45],
+        ['2026-07-09', 'FRT', -100],
+      ],
+    );
+
+    const septembre = rows.filter((row) => row.reference === '8954-2624480007356');
+    assert.equal(septembre.length, 4);
+    assert.ok(septembre.every((row) => row.natureCode === 'PFT'));
+    assert.deepEqual(
+      septembre.map((row) => row.amountCents),
+      [-400, -200, -200, -200],
+    );
+
+    assert.equal(
+      rows.some((row) => JSON.stringify(row).includes('né(e)')),
+      false,
+      'aucune date de naissance ni mention né(e) n’est stockée',
+    );
+  });
+
+  it('lit G + PC comme une consultation G et le versement de 21,00 €', () => {
+    const text = `
+Nature des prestations montant payé base du rembours. taux montant versé
+vos remboursements de soins
+pour BETA né(e) le
+maladie
+réf 0051 2616040002576
+04/06/2026 PARCOURS COORDONNE - MEDECIN TRAITANT C GENERALISTE Sect1 ( G + PC ) 30,00 30,00 70 % 21,00
+le 10/06/2026 : 21,00 euro(s)
+`;
+    const releve = parseCpamReleve(text);
+    assert.equal(releve.paymentTotals.length, 1);
+    assert.equal(releve.paymentTotals[0]?.date, '2026-06-10');
+    assert.equal(releve.paymentTotals[0]?.amountCents, 2100);
+    assert.equal(releve.rows.length, 1);
+    const acte = releve.rows[0];
+    assert.equal(acte?.natureCode, 'G');
+    assert.equal(acte?.date, '2026-06-04');
+    assert.equal(acte?.amountCents, 2100);
+    assert.equal(acte?.paidCents, 3000);
+    assert.equal(acte?.reference, '0051-2616040002576');
+    assert.equal(acte?.role, 'versement_assure');
+    assert.equal(acte?.paymentDate, '2026-06-10');
+  });
+
+  it('lit le code CNPMCS', () => {
+    const text = `
+Nature des prestations montant payé base du rembours. taux montant versé
+vos remboursements de soins
+réf 0051 2623340009185
+20/08/2026 URGENCE PSYCHIATRE Coord ( CNPMCS ) 57,00 57,00 70 % 39,90
+`;
+    const rows = parseCpamReleveText(text);
+    const acte = rows.find((row) => row.natureCode === 'CNPMCS');
+    assert.ok(acte);
+    assert.equal(acte?.amountCents, 3990);
+    assert.equal(acte?.date, '2026-08-20');
+  });
+
+  it('écarte encore un bloc hors pharmacie G + PC clos par réglé le', () => {
+    const text = `
+Nature des prestations montant payé base du rembours. taux montant versé
+pour information
+réf 0051 2628940018272
+15/10/2026 PARCOURS COORDONNE - MEDECIN TRAITANT C GENERALISTE Sect1 (G + PC) 30,00 30,00 70 % 21,00
+réglé le 19/10/2026 au destinataire : 21,00 euro(s)
+`;
+    const rows = parseCpamReleveText(text);
+    assert.equal(rows.length, 0);
+  });
+
+  it('PHN : le payé seul n’est pas un versé', () => {
+    const text = `
+Nature des prestations montant payé base du rembours. taux montant versé
+pour information
+réf 0010 2630110008254
+24/10/2026 pharmacie non remboursable (PHN) 5,90
+`;
+    const rows = parseCpamReleveText(text);
+    const phn = rows.find((row) => row.natureCode === 'PHN');
+    assert.ok(phn);
+    assert.equal(phn?.paidCents, 590);
+    assert.equal(phn?.amountCents, 0);
+    assert.equal(phn?.date, '2026-10-24');
+    assert.equal(phn?.role, 'acte_information');
   });
 });
 
