@@ -214,7 +214,25 @@ function indexOfAny(headers: string[], candidates: string[]): number {
   return headers.findIndex((header) => candidates.includes(header));
 }
 
-function headerLayout(first: Cell[]): Layout | null {
+const BANK_LABEL_PREFIX_RE =
+  /^(?:virement|vir|prlv|prelevement|carte|cb|chq|cheque|retrait|avoir|remise)\b/;
+
+/**
+ * Export trois colonnes Date · Libellé · Montant (La Banque Postale) :
+ * aucun en-tête bancaire, ce sont les libellés qui signent l’export.
+ */
+function labelsLookBanking(rows: Cell[][], labelCol: number): boolean {
+  const labels = rows
+    .map((row) => normalizeSearchText(cellText(row[labelCol])))
+    .filter(Boolean);
+  if (labels.length === 0) {
+    return false;
+  }
+  const banking = labels.filter((label) => BANK_LABEL_PREFIX_RE.test(label));
+  return banking.length / labels.length >= 0.6;
+}
+
+function headerLayout(first: Cell[], body: Cell[][]): Layout | null {
   const headers = first.map(normalizeHeader);
   const opCol = indexOfAny(headers, HEADER_OPERATION_DATE);
   const valCol = indexOfAny(headers, HEADER_VALUE_DATE);
@@ -229,7 +247,10 @@ function headerLayout(first: Cell[]): Layout | null {
   // Signal bancaire requis : les tableurs de dépenses Date · Montant · Intitulé
   // restent au parseur générique.
   const bankSignal =
-    valCol >= 0 || (debitCol >= 0 && creditCol >= 0) || categoryCols.length > 0;
+    valCol >= 0 ||
+    (debitCol >= 0 && creditCol >= 0) ||
+    categoryCols.length > 0 ||
+    (labelCol >= 0 && labelsLookBanking(body, labelCol));
   if (opCol < 0 || labelCol < 0 || !hasAmount || !bankSignal) {
     return null;
   }
@@ -281,7 +302,7 @@ function detectLayout(rows: Cell[][]): Layout | null {
   if (data.length === 0) {
     return null;
   }
-  const fromHeader = headerLayout(data[0] ?? []);
+  const fromHeader = headerLayout(data[0] ?? [], data.slice(1));
   if (fromHeader) {
     return fromHeader;
   }

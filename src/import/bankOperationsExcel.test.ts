@@ -132,6 +132,54 @@ describe('parseBankOperationsRows', () => {
   });
 });
 
+/** Export fictif La Banque Postale : Date · Libellé · Montant(EUROS), crédits seuls. */
+const LBP_ROWS: unknown[][] = [
+  ['Date', 'Libellé', 'Montant(EUROS)'],
+  [46363, 'VIREMENT DE M PERSONNE FICTIVE Cotisation CC REFERENCE : 1111111111111111', 5],
+  [46330, 'VIREMENT DE CPAM 77 000000000001 000000000002 REFERENCE : 2222222222222222', 9],
+  [46340, 'VIREMENT INSTANTANE WERO DE AMI FICTIF raclette', 20],
+  [46300, 'VIREMENT DE CPAM 77 000000000003 000000000004 REFERENCE : 3333333333333333', 79.4],
+  [46310, 'VIREMENT DE MUTUELLE FICTIVE PRESTATIONS SANTE REF 4444', 12.6],
+  [46320, 'VIREMENT DE MACIF REMBOURSEMENT SINISTRE', 150],
+  [46350, 'VIREMENT DE M PERSONNE FICTIVE AVANCE REFERENCE : 5555555555555555', 300],
+];
+
+describe('export La Banque Postale Date · Libellé · Montant', () => {
+  it('reconnu comme export bancaire grâce aux libellés', () => {
+    assert.equal(looksLikeBankOperationsSheet(LBP_ROWS as never), true);
+  });
+
+  it('Virements reçus : CPAM et mutuelle gardés, Macif écartée, reste compté', () => {
+    const result = parseExcelBufferDetailed(workbookBuffer(LBP_ROWS), 'virement_banque');
+    assert.equal(result.bankOperations, true);
+    assert.equal(result.excludedCount, 1);
+    assert.equal(result.ignoredCount, 3);
+    assert.deepEqual(
+      result.rows.map((row) => [row.date, row.amountCents, row.bankSource]),
+      [
+        ['2026-11-04', 900, 'cpam'],
+        ['2026-10-05', 7940, 'cpam'],
+        ['2026-10-15', 1260, 'mutuelle'],
+      ],
+    );
+    const serialized = JSON.stringify(result.rows);
+    for (const forbidden of ['PERSONNE', 'FICTIF', '000000000001', '2222222222222222', 'REFERENCE', 'MACIF', '4444']) {
+      assert.equal(serialized.includes(forbidden), false, forbidden);
+    }
+  });
+
+  it('dates texte JJ/MM/AAAA lues comme date d’opération', () => {
+    const parsed = parseBankOperationsRows([
+      ['Date', 'Libellé', 'Montant(EUROS)'],
+      ['05/11/2026', 'VIREMENT DE CPAM 77 REFERENCE : 1', '9,00'],
+      ['06/11/2026', 'VIREMENT INSTANTANE DE AMI', '10,00'],
+    ]);
+    assert.equal(parsed.rows[0]?.operationDate, '2026-11-05');
+    assert.equal(parsed.rows[0]?.kind, 'credit_cpam');
+    assert.equal(parsed.rows[1]?.kind, 'autre');
+  });
+});
+
 describe('parseExcelBufferDetailed · export bancaire', () => {
   it('Dépenses engagées : débits de soin seulement, sans carte, nom ni note', () => {
     const result = parseExcelBufferDetailed(workbookBuffer(HEADERLESS_ROWS), 'paiement_soin');
