@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.51.0] — 2026-12-24
+
+éclater un lot Plusieurs soins quand le détail par soin est saisi.
+
+### Fonctionnalités
+
+- mutuelle: éclater un lot Plusieurs soins quand le détail par soin est saisi
+
 ## [0.50.0] — 2026-12-24
 
 confirmer qu’aucune part CPAM n’est due.
@@ -882,3 +890,4 @@ déploiement GitHub Pages.
 [0.48.0]: https://github.com/karma-yrb/srs/releases/tag/v0.48.0
 [0.49.0]: https://github.com/karma-yrb/srs/releases/tag/v0.49.0
 [0.50.0]: https://github.com/karma-yrb/srs/releases/tag/v0.50.0
+[0.51.0]: https://github.com/karma-yrb/srs/releases/tag/v0.51.0

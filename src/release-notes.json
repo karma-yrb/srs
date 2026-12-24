@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.51.0",
+    "date": "2026-12-24",
+    "summary": "éclater un lot Plusieurs soins quand le détail par soin est saisi.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "mutuelle: éclater un lot Plusieurs soins quand le détail par soin est saisi"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.50.0",
     "date": "2026-12-24",
     "summary": "confirmer qu’aucune part CPAM n’est due.",
