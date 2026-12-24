@@ -8,7 +8,7 @@ export type ProofType =
   | 'virement_banque';
 
 /** Provenance d’un lot — sans URI / octets persistés. */
-export type ProofSourceKind = 'image' | 'excel' | 'pdf';
+export type ProofSourceKind = 'image' | 'excel' | 'pdf' | 'manual';
 
 export type ExtractedLineValidationStatus =
   | 'a_valider'
@@ -17,7 +17,12 @@ export type ExtractedLineValidationStatus =
   | 'classee'
   | 'ignoree';
 
-export type LineExtractionSource = 'native' | 'fallback' | 'excel' | 'pdf';
+export type LineExtractionSource =
+  | 'native'
+  | 'fallback'
+  | 'excel'
+  | 'pdf'
+  | 'manual';
 
 /** Partie du relevé Ameli. */
 export type CpamReleveSection = 'remboursements' | 'pour_information';

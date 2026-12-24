@@ -97,6 +97,17 @@ export default function SoinsScreen() {
           })
         }
       />
+      <PrimaryButton
+        label="Saisir sans fichier"
+        variant="secondary"
+        tint={colors.iconSoins}
+        onPress={() =>
+          router.push({
+            pathname: '/preuves/saisir',
+            params: { proofType: 'paiement_soin' },
+          })
+        }
+      />
       <CareFilterBar
         categories={filterCategories}
         onCategoriesChange={setFilterCategories}

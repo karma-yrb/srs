@@ -174,6 +174,34 @@ export default function RemboursementsScreen() {
           />
         </View>
       </View>
+      <View style={styles.shortcuts}>
+        <View style={styles.shortcutFlex}>
+          <PrimaryButton
+            label="Saisir sans fichier"
+            variant="secondary"
+            tint={colors.iconRemboursements}
+            onPress={() =>
+              router.push({
+                pathname: '/preuves/saisir',
+                params: { proofType: 'releve_cpam' },
+              })
+            }
+          />
+        </View>
+        <View style={styles.shortcutFlex}>
+          <PrimaryButton
+            label="Saisir sans fichier"
+            variant="secondary"
+            tint={colors.iconMutuelle}
+            onPress={() =>
+              router.push({
+                pathname: '/preuves/saisir',
+                params: { proofType: 'releve_mutuelle' },
+              })
+            }
+          />
+        </View>
+      </View>
       <View style={styles.section}>
         <Text style={[styles.sectionTitle, styles.sectionCpam]}>CPAM</Text>
         <ListToolbar

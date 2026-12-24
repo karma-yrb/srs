@@ -34,6 +34,7 @@ import {
   nextRouteAfterLink,
 } from '@/domain/linkBatchNavigation';
 import { firstSearchParam } from '@/domain/createCareMeta';
+import { sortCareSuggestionsByDateAndAmount } from '@/domain/manualEntry';
 import {
   splitCareSuggestionsForDisplay,
   suggestCareMatchesDetailed,
@@ -267,9 +268,24 @@ export default function LierPreuveScreen() {
       mutualReimbursements,
     ],
   );
-  const splitSuggestions = useMemo(
-    () => splitCareSuggestionsForDisplay(suggestions),
-    [suggestions],
+  const splitSuggestions = useMemo(() => {
+    const split = splitCareSuggestionsForDisplay(suggestions);
+    return {
+      visible: sortCareSuggestionsByDateAndAmount(split.visible),
+      folded: sortCareSuggestionsByDateAndAmount(split.folded),
+    };
+  }, [suggestions]);
+
+  const caresSorted = useMemo(
+    () =>
+      [...activeCareExpenses].sort((a, b) => {
+        const dateCmp = a.careDate.localeCompare(b.careDate);
+        if (dateCmp !== 0) {
+          return dateCmp;
+        }
+        return a.amountPaidCents - b.amountPaidCents;
+      }),
+    [activeCareExpenses],
   );
 
   const siblings = useMemo(
@@ -626,7 +642,7 @@ export default function LierPreuveScreen() {
       )}
 
       <Text style={styles.section}>Dépenses engagées du bénéficiaire actif</Text>
-      {activeCareExpenses.map((care) => (
+      {caresSorted.map((care) => (
         <Pressable
           key={care.id}
           style={styles.careRow}

@@ -102,4 +102,19 @@ describe('findDuplicateLines / countDuplicateDrafts', () => {
     ];
     assert.equal(countDuplicateDrafts(drafts, existing, 'ben-1'), 2);
   });
+
+  it('traite une saisie sans réf comme doublon d’un import avec réf', () => {
+    const existing = [line({ id: 'manual', reference: undefined })];
+    const matches = findDuplicateLines(
+      {
+        date: '2026-04-27',
+        amountCents: 1670,
+        label: 'Consultation générale',
+        reference: '0034-1',
+        beneficiaryId: 'ben-1',
+      },
+      existing,
+    );
+    assert.equal(matches.length, 1);
+  });
 });

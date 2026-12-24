@@ -106,6 +106,17 @@ export default function VirementsScreen() {
           })
         }
       />
+      <PrimaryButton
+        label="Saisir sans fichier"
+        variant="secondary"
+        tint={colors.iconBanque}
+        onPress={() =>
+          router.push({
+            pathname: '/preuves/saisir',
+            params: { proofType: 'virement_banque' },
+          })
+        }
+      />
       <ListToolbar
         total={visibleTransfers.length}
         itemLabel="virement(s)"

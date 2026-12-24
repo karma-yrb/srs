@@ -689,8 +689,12 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         createId,
       });
 
-      setBatches((prev) => [batch, ...prev]);
-      setLines((prev) => [...createdLines, ...prev]);
+      const nextBatches = [batch, ...batchesRef.current];
+      const nextLines = [...createdLines, ...linesRef.current];
+      batchesRef.current = nextBatches;
+      linesRef.current = nextLines;
+      setBatches(nextBatches);
+      setLines(nextLines);
       return {
         batchId,
         lineIds: createdLines.map((line) => line.id),

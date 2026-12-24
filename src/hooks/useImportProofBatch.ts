@@ -14,7 +14,10 @@ import {
   pickBankPersistedLineFields,
   pickCpamPersistedLineFields,
 } from '@/domain/cpamPersistedFields';
-import { countDuplicateDrafts } from '@/domain/duplicateProof';
+import {
+  countDuplicateDrafts,
+  findRecordedManualDuplicates,
+} from '@/domain/duplicateProof';
 import {
   excludedRowsNotice,
   partitionExcludedRows,
@@ -554,6 +557,47 @@ export function useImportProofBatch() {
                 .map((file) => file.fileName)
                 .filter((name): name is string => Boolean(name));
 
+        const alreadyManual: LineDraft[] = [];
+        const freshDrafts: LineDraft[] = [];
+        for (const draft of drafts) {
+          const recorded = findRecordedManualDuplicates(
+            {
+              date: draft.date,
+              amountCents: draft.amountCents,
+              label: draft.label,
+              reference: draft.reference,
+              beneficiaryId: draft.beneficiaryId ?? activeBeneficiaryId,
+            },
+            lines,
+            activeBeneficiaryId,
+          );
+          if (recorded.length > 0) {
+            alreadyManual.push(draft);
+          } else {
+            freshDrafts.push(draft);
+          }
+        }
+        drafts.length = 0;
+        drafts.push(...freshDrafts);
+
+        const manualSkipNotice =
+          alreadyManual.length > 0
+            ? `${alreadyManual.length} ligne(s) déjà saisie(s) sans fichier, non réimportée(s).`
+            : undefined;
+        const importNoticeWithManual = [importNotice, manualSkipNotice]
+          .filter(Boolean)
+          .join('\n');
+
+        if (drafts.length === 0) {
+          setNotice(
+            (
+              importNoticeWithManual ||
+              'Toutes les lignes de ce fichier sont déjà enregistrées.'
+            ).trim(),
+          );
+          return;
+        }
+
         const duplicateCount = countDuplicateDrafts(
           drafts.map((draft) => ({
             date: draft.date,
@@ -601,7 +645,9 @@ export function useImportProofBatch() {
               ...(fileFailures.length > 0
                 ? { importFailures: formatFileFailures(fileFailures) }
                 : {}),
-              ...(importNotice ? { importNotice } : {}),
+              ...(importNoticeWithManual
+                ? { importNotice: importNoticeWithManual }
+                : {}),
             },
           });
         } else {

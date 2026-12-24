@@ -737,7 +737,9 @@ export default function ValiderOcrScreen() {
         ? 'PDF'
         : currentLine.ocrSource === 'fallback'
           ? 'OCR'
-          : 'native';
+          : currentLine.ocrSource === 'manual'
+            ? 'saisie'
+            : 'native';
 
   const lotLabel =
     progress && progress.total > 1
