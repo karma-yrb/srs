@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.51.2] — 2026-12-24
+
+distinguer les retenues différées par leur numéro d’opération.
+
+### Correctifs
+
+- cpam: distinguer les retenues différées par leur numéro d’opération
+
 ## [0.51.1] — 2026-12-24
 
 ne comparer les doublons qu’au même type de preuve.
@@ -900,3 +908,4 @@ déploiement GitHub Pages.
 [0.50.0]: https://github.com/karma-yrb/srs/releases/tag/v0.50.0
 [0.51.0]: https://github.com/karma-yrb/srs/releases/tag/v0.51.0
 [0.51.1]: https://github.com/karma-yrb/srs/releases/tag/v0.51.1
+[0.51.2]: https://github.com/karma-yrb/srs/releases/tag/v0.51.2

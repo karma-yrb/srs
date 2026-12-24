@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.51.2",
+    "date": "2026-12-24",
+    "summary": "distinguer les retenues différées par leur numéro d’opération.",
+    "sections": [
+      {
+        "heading": "Correctifs",
+        "items": [
+          "cpam: distinguer les retenues différées par leur numéro d’opération"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.51.1",
     "date": "2026-12-24",
     "summary": "ne comparer les doublons qu’au même type de preuve.",
