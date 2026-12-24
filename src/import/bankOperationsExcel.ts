@@ -4,7 +4,7 @@
  *
  * - Date d’opération : date écrite dans le libellé carte, sinon la plus
  *   ancienne des deux dates (jamais la date de valeur).
- * - Lignes exclues (Macif, LEMOINE LUDOVIC) avant tout classement, comptées, puis oubliées.
+ * - Lignes exclues (Macif, LEMOINE LUDOVIC, Smartphon) avant tout classement, comptées, puis oubliées.
  * - Seuls sortent date, montant signé, intitulé assaini et niveau de
  *   classement : ni carte, ni nom, ni note, ni catégorie bancaire.
  */
@@ -33,7 +33,7 @@ export type BankOperationRow = {
 
 export type BankOperationsParse = {
   rows: BankOperationRow[];
-  /** Lignes exclues (Macif, LEMOINE LUDOVIC). */
+  /** Lignes exclues (Macif, LEMOINE LUDOVIC, Smartphon). */
   excludedCount: number;
 };
 

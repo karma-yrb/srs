@@ -1,8 +1,8 @@
 /**
  * Entrées dont les lignes ne sont jamais des dépenses de santé
- * (cotisations Macif, paiements LEMOINE LUDOVIC). Exclusion à l’import,
- * quel que soit le relevé, avant tout classement. Rien n’est conservé
- * de ces lignes.
+ * (cotisations Macif, paiements LEMOINE LUDOVIC, SumUp *Smartphon).
+ * Exclusion à l’import, quel que soit le relevé, avant tout classement.
+ * Rien n’est conservé de ces lignes.
  */
 
 import { normalizeSearchText } from '@/utils/text';
@@ -15,6 +15,7 @@ import { normalizeSearchText } from '@/utils/text';
 export const EXCLUDED_LINE_ENTRIES = [
   ['macif'],
   ['lemoine', 'ludovic'],
+  ['smartphon'],
 ] as const;
 
 export function mentionsExcludedOrganism(

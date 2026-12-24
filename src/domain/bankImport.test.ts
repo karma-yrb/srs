@@ -50,7 +50,7 @@ function mutual(partial: Partial<MutualReimbursement> & { id: string; careExpens
   };
 }
 
-describe('exclusion Macif et Lemoine', () => {
+describe('exclusion Macif, Lemoine et Smartphon', () => {
   it('reconnaît la Macif quelle que soit la casse ou la ponctuation', () => {
     assert.equal(mentionsExcludedOrganism('PRLV SEPA MACIF'), true);
     assert.equal(mentionsExcludedOrganism('prlv sepa Macif-Mutualité'), true);
@@ -65,18 +65,37 @@ describe('exclusion Macif et Lemoine', () => {
     assert.equal(mentionsExcludedOrganism('Virement LEMOINE'), false);
   });
 
+  it('reconnaît Smartphon quelle que soit la casse ou la ponctuation', () => {
+    assert.equal(mentionsExcludedOrganism('CARTE 18/06/26 SumUp *Smartphon'), true);
+    assert.equal(mentionsExcludedOrganism('paiement home smartphon'), true);
+    assert.equal(mentionsExcludedOrganism('SUMUP *SMARTPHON'), true);
+    assert.equal(mentionsExcludedOrganism('application ameli pour smartphone'), false);
+    assert.equal(mentionsExcludedOrganism('Pharmacie du centre'), false);
+  });
+
   it('compte les lignes écartées et ne garde que les autres', () => {
     const rows = [
       { text: 'MACIF' },
       { text: 'Pharmacie' },
       { text: 'Assurance macif auto' },
       { text: 'CARTE FICTIVE LEMOINE LUDOVIC' },
+      { text: 'CARTE FICTIVE SumUp *Smartphon' },
     ];
     const result = partitionExcludedRows(rows, (row) => row.text);
-    assert.equal(result.excludedCount, 3);
+    assert.equal(result.excludedCount, 4);
     assert.deepEqual(result.kept, [{ text: 'Pharmacie' }]);
-    assert.match(excludedRowsNotice(3) ?? '', /3 ligne\(s\) exclue\(s\)/);
+    assert.match(excludedRowsNotice(4) ?? '', /4 ligne\(s\) exclue\(s\)/);
     assert.equal(excludedRowsNotice(0), undefined);
+  });
+
+  it('relevé bancaire texte : un débit Smartphon fictif n’est pas une dépense santé', () => {
+    const parsed = parseBanqueReleveDetailed(`
+Date Opération Débit Crédit
+05/03/2026 VIREMENT DE CPAM 16,10
+06/03/2026 CARTE 06/03/26 SumUp *Smartphon 40,00
+`);
+    assert.equal(parsed.excludedCount, 1);
+    assert.ok(parsed.rows.every((row) => !/smartphon/i.test(row.label ?? '')));
   });
 
   it('relevé bancaire texte : un crédit Lemoine fictif n’est pas un virement santé', () => {

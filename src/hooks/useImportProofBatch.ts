@@ -67,7 +67,7 @@ type LineDraft = {
 } & CpamPersistedLineFields &
   BankPersistedLineFields;
 
-/** Texte d’une ligne extraite, pour la règle d’exclusion (Macif, Lemoine). */
+/** Texte d’une ligne extraite, pour la règle d’exclusion (Macif, Lemoine, Smartphon). */
 function excludableText(row: {
   rawText?: string;
   label?: string;
