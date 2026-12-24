@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.49.0",
+    "date": "2026-12-24",
+    "summary": "saisir sans fichier une dépense, un remboursement ou un virement.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "saisie: saisir sans fichier une dépense, un remboursement ou un virement"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.48.0",
     "date": "2026-12-24",
     "summary": "rendre corrigeable la date de versement Ameli à la validation.",
