@@ -9,6 +9,16 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.41.0] — 2026-12-24
+
+Fonctionnalités : présenter l'import d'exports bancaires (CPAM, mutuelle, Macif ignorée) · couvrir export bancaire, Macif, actes CPAM de référence et virements mutuelle · rapprocher virements mutuelle et actes CPAM réglés au praticien, replier les pistes faibles….
+
+### Fonctionnalités
+
+- preuves: présenter l'import d'exports bancaires (CPAM, mutuelle, Macif ignorée)
+- preuves: rapprocher virements mutuelle et actes CPAM réglés au praticien, replier les pistes faibles
+- import: lire les exports d'opérations bancaires et ignorer les lignes Macif
+
 ## [0.40.0] — 2026-12-22
 
 séparer Date des soins et Date du virement.
@@ -789,3 +799,4 @@ déploiement GitHub Pages.
 [0.39.3]: https://github.com/karma-yrb/srs/releases/tag/v0.39.3
 [0.39.4]: https://github.com/karma-yrb/srs/releases/tag/v0.39.4
 [0.40.0]: https://github.com/karma-yrb/srs/releases/tag/v0.40.0
+[0.41.0]: https://github.com/karma-yrb/srs/releases/tag/v0.41.0
