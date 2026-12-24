@@ -9,6 +9,15 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.42.0] — 2026-12-24
+
+Fonctionnalités : détailler chaque soin avec dates, virements CPAM et mutuelle séparés, reste annoncé et confirmé · calculer « soldé » par soin, en cases payé, CPAM, mutuelle indépendantes.
+
+### Fonctionnalités
+
+- synthese: détailler chaque soin avec dates, virements CPAM et mutuelle séparés, reste annoncé et confirmé
+- synthese: calculer « soldé » par soin, en cases payé, CPAM, mutuelle indépendantes
+
 ## [0.41.0] — 2026-12-24
 
 Fonctionnalités : présenter l'import d'exports bancaires (CPAM, mutuelle, Macif ignorée) · couvrir export bancaire, Macif, actes CPAM de référence et virements mutuelle · rapprocher virements mutuelle et actes CPAM réglés au praticien, replier les pistes faibles….
@@ -800,3 +809,4 @@ déploiement GitHub Pages.
 [0.39.4]: https://github.com/karma-yrb/srs/releases/tag/v0.39.4
 [0.40.0]: https://github.com/karma-yrb/srs/releases/tag/v0.40.0
 [0.41.0]: https://github.com/karma-yrb/srs/releases/tag/v0.41.0
+[0.42.0]: https://github.com/karma-yrb/srs/releases/tag/v0.42.0

@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.42.0",
+    "date": "2026-12-24",
+    "summary": "Fonctionnalités : détailler chaque soin avec dates, virements CPAM et mutuelle séparés, reste annoncé et confirmé · calculer « soldé » par soin, en cases payé, CPAM, mutuelle indépendantes.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "synthese: détailler chaque soin avec dates, virements CPAM et mutuelle séparés, reste annoncé et confirmé",
+          "synthese: calculer « soldé » par soin, en cases payé, CPAM, mutuelle indépendantes"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.41.0",
     "date": "2026-12-24",
     "summary": "Fonctionnalités : présenter l'import d'exports bancaires (CPAM, mutuelle, Macif ignorée) · couvrir export bancaire, Macif, actes CPAM de référence et virements mutuelle · rapprocher virements mutuelle et actes CPAM réglés au praticien, replier les pistes faibles….",
