@@ -739,4 +739,71 @@ describe('suggestBankTransferMatches · total de versement Ameli', () => {
       false,
     );
   });
+
+  it('rattache le crédit au total du lot éclaté, pas à un soin isolé', () => {
+    const suggestions = suggestBankTransferMatches({
+      line: line({
+        id: 'vir-lot',
+        amountCents: 4900,
+        date: '2026-03-21',
+        label: 'Virement mutuelle',
+        bankSource: 'mutuelle',
+      }),
+      cares: [
+        care({
+          id: 'care-a',
+          careDate: '2026-03-12',
+          status: 'mutuelle_annonce',
+        }),
+        care({
+          id: 'care-b',
+          careDate: '2026-03-13',
+          status: 'mutuelle_annonce',
+        }),
+      ],
+      cpamReimbursements: [],
+      mutualReimbursements: [
+        {
+          id: 'mut-a',
+          careExpenseId: 'care-a',
+          insurerName: 'Consultation',
+          amountCents: 2900,
+          paymentDate: '2026-03-20',
+          status: 'attendu',
+          mutualLotId: 'lot-1',
+        },
+        {
+          id: 'mut-b',
+          careExpenseId: 'care-b',
+          insurerName: 'Séance',
+          amountCents: 2000,
+          paymentDate: '2026-03-20',
+          status: 'attendu',
+          mutualLotId: 'lot-1',
+        },
+      ],
+      bankTransfers: [],
+      allLines: [
+        line({
+          id: 'lot-1',
+          proofType: 'releve_mutuelle',
+          amountCents: 4900,
+          paymentDate: '2026-03-20',
+          label: 'Plusieurs soins',
+          validationStatus: 'classee',
+          mutualLotId: 'lot-1',
+          mutualLotRole: 'parent',
+        }),
+      ],
+    });
+    assert.equal(
+      suggestions.some((item) => item.kind === 'mutuelle_line'),
+      false,
+    );
+    const lot = suggestions.find((item) => item.kind === 'mutuelle_total');
+    assert.ok(lot);
+    assert.match(lot?.title ?? '', /Lot mutuelle/);
+    assert.deepEqual(lot?.reimbursementIds, ['mut-a', 'mut-b']);
+    assert.match(lot?.detail ?? '', /total du lot/);
+  });
 });

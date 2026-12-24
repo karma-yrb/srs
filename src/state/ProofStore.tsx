@@ -60,6 +60,16 @@ import {
   pickCpamPersistedLineFields,
 } from '@/domain/cpamPersistedFields';
 import { applyCpamLotPaymentDate as applyCpamLotPaymentDateState } from '@/domain/cpamPaymentDate';
+import {
+  isZeroMutualLotCare,
+  pickMutualLotPersistedLineFields,
+} from '@/domain/mutualLotFields';
+import {
+  applyMutualLotSplit,
+  isHiddenFromClassifyQueue,
+  isHiddenFromRegisteredProofs,
+  type MutualLotSplitPart,
+} from '@/domain/mutualLotSplit';
 import { minimizeValidatedLine } from '@/domain/validatePaymentCare';
 import { purgeExceptExpenses } from '@/domain/purgeExceptExpenses';
 import {
@@ -329,6 +339,14 @@ type ProofStoreValue = {
     nextPaymentDate: string,
     applyToLot: boolean,
   ) => void;
+  /**
+   * Éclate un lot mutuelle « Plusieurs soins » après saisie du détail.
+   * Refusé si la somme n’égale pas le lot. Rien n’est découpé tout seul.
+   */
+  splitMutualLot: (
+    lineId: string,
+    parts: MutualLotSplitPart[],
+  ) => { ok: true; lotId: string } | { ok: false; message: string };
   linkLineToCare: (lineId: string, careExpenseId: string) => void;
   /** Rattache plusieurs lignes (ex. sœurs même réf) au même soin. */
   linkLinesToCare: (lineIds: string[], careExpenseId: string) => void;
@@ -785,27 +803,76 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const deleteLine = useCallback((lineId: string) => {
-    setLines((prev) => {
-      const target = prev.find((line) => line.id === lineId);
-      const next = prev.filter((line) => line.id !== lineId);
-      if (target) {
-        const batchStillUsed = next.some(
-          (line) => line.batchId === target.batchId,
-        );
-        if (!batchStillUsed) {
-          setBatches((batchesPrev) =>
-            batchesPrev.filter((batch) => batch.id !== target.batchId),
-          );
+    const current = linesRef.current;
+    const target = current.find((line) => line.id === lineId);
+    const removeIds = new Set<string>([lineId]);
+    if (target?.mutualLotRole === 'parent' && target.mutualLotId) {
+      for (const line of current) {
+        if (line.mutualLotId === target.mutualLotId) {
+          removeIds.add(line.id);
         }
       }
-      return next;
-    });
+    }
+    const removedCareIds = new Set(
+      current
+        .filter((line) => removeIds.has(line.id) && line.careExpenseId)
+        .map((line) => line.careExpenseId as string),
+    );
+    const removedMutualIds = new Set(
+      sideEffectStateRef.current.mutualReimbursements
+        .filter((item) => removedCareIds.has(item.careExpenseId))
+        .map((item) => item.id),
+    );
+    const next = current.filter((line) => !removeIds.has(line.id));
+    linesRef.current = next;
+    setLines(next);
+    if (removedMutualIds.size > 0) {
+      const nextMutual = sideEffectStateRef.current.mutualReimbursements.filter(
+        (item) => !removedMutualIds.has(item.id),
+      );
+      const nextTransfers = sideEffectStateRef.current.bankTransfers.map(
+        (transfer) => ({
+          ...transfer,
+          linkedReimbursementIds: transfer.linkedReimbursementIds.filter(
+            (id) => !removedMutualIds.has(id),
+          ),
+        }),
+      );
+      sideEffectStateRef.current = {
+        ...sideEffectStateRef.current,
+        mutualReimbursements: nextMutual,
+        bankTransfers: nextTransfers,
+      };
+      setMutualReimbursements(nextMutual);
+      setBankTransfers(nextTransfers);
+    }
+    if (target) {
+      const batchStillUsed = next.some((line) => line.batchId === target.batchId);
+      if (!batchStillUsed) {
+        setBatches((batchesPrev) =>
+          batchesPrev.filter((batch) => batch.id !== target.batchId),
+        );
+      }
+    }
   }, []);
 
   const deleteLines = useCallback((lineIds: string[]) => {
     const remove = new Set(lineIds.filter(Boolean));
     if (remove.size === 0) {
       return;
+    }
+    for (const line of linesRef.current) {
+      if (
+        line.mutualLotRole === 'parent' &&
+        line.mutualLotId &&
+        remove.has(line.id)
+      ) {
+        for (const child of linesRef.current) {
+          if (child.mutualLotId === line.mutualLotId) {
+            remove.add(child.id);
+          }
+        }
+      }
     }
     setLines((prev) => {
       const removedBatches = new Set(
@@ -860,6 +927,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
           ocrSource: line.ocrSource,
           validationStatus: 'ignoree' as const,
           ...pickCpamPersistedLineFields(line),
+          ...pickMutualLotPersistedLineFields(line),
         };
       }),
     );
@@ -902,6 +970,43 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       setCpamReimbursements(next.cpamReimbursements);
     },
     [batches],
+  );
+
+  const splitMutualLot = useCallback(
+    (
+      lineId: string,
+      parts: MutualLotSplitPart[],
+    ): { ok: true; lotId: string } | { ok: false; message: string } => {
+      const parent = linesRef.current.find((line) => line.id === lineId);
+      if (!parent) {
+        return { ok: false, message: 'Lot mutuelle introuvable.' };
+      }
+      const next = applyMutualLotSplit({
+        parent,
+        parts,
+        state: {
+          lines: linesRef.current,
+          careExpenses: sideEffectStateRef.current.careExpenses,
+          mutualReimbursements: sideEffectStateRef.current.mutualReimbursements,
+          bankTransfers: sideEffectStateRef.current.bankTransfers,
+        },
+        createId,
+      });
+      if ('error' in next) {
+        return { ok: false, message: next.error };
+      }
+      linesRef.current = next.lines;
+      sideEffectStateRef.current = {
+        ...sideEffectStateRef.current,
+        mutualReimbursements: next.mutualReimbursements,
+        bankTransfers: next.bankTransfers,
+      };
+      setLines(next.lines);
+      setMutualReimbursements(next.mutualReimbursements);
+      setBankTransfers(next.bankTransfers);
+      return { ok: true, lotId: parent.id };
+    },
+    [],
   );
 
   const linkBankTransferToCpamReimbursements = useCallback(
@@ -951,7 +1056,9 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
           ? {
               ...line,
               careExpenseId: undefined,
-              validationStatus: 'a_classer',
+              validationStatus: isZeroMutualLotCare(line)
+                ? 'classee'
+                : 'a_classer',
             }
           : line,
       ),
@@ -962,6 +1069,11 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   const collectLinkableSiblingIds = useCallback(
     (target: ExtractedLine, allLines: ExtractedLine[]): string[] => {
       if (!target.reference) {
+        return [];
+      }
+      // Mutuelle : une ligne (ou un soin de lot) = un soin. La référence
+      // du lot est partagée, elle ne doit pas tout rattacher d’un coup.
+      if (target.proofType !== 'releve_cpam') {
         return [];
       }
       return findSiblingLinesByReference(target, allLines)
@@ -1475,7 +1587,8 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
           (line.beneficiaryId == null ||
             line.beneficiaryId === activeBeneficiaryId) &&
           (line.validationStatus === 'a_classer' ||
-            (line.validationStatus === 'validee' && !line.careExpenseId)),
+            (line.validationStatus === 'validee' && !line.careExpenseId)) &&
+          !isHiddenFromClassifyQueue(line),
       ),
     [activeBeneficiaryId, lines],
   );
@@ -1486,7 +1599,8 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         (line) =>
           line.validationStatus === 'classee' &&
           (line.beneficiaryId == null ||
-            line.beneficiaryId === activeBeneficiaryId),
+            line.beneficiaryId === activeBeneficiaryId) &&
+          !isHiddenFromRegisteredProofs(line),
       ),
     [activeBeneficiaryId, lines],
   );
@@ -1520,6 +1634,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       ignoreLine,
       confirmLineValidation,
       applyCpamLotPaymentDate,
+      splitMutualLot,
       linkLineToCare,
       linkLinesToCare,
       linkBankTransferToCpamReimbursements,
@@ -1556,6 +1671,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       careExpenses,
       confirmLineValidation,
       applyCpamLotPaymentDate,
+      splitMutualLot,
       cpamReimbursements,
       createBatchWithLines,
       createCareFromLine,

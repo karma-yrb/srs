@@ -8,6 +8,7 @@ import {
 } from '@/domain/cpamMatching';
 import { careMatchProximity } from '@/domain/careLabelMatch';
 import { paymentAmountCents } from '@/domain/carePaidFromProof';
+import { isMutualLotParent, isZeroMutualLotCare } from '@/domain/mutualLotFields';
 import { mutuelleCareMatchDate } from '@/domain/mutuelleDates';
 import type { ExtractedLine, ProofType } from '@/types/preuve';
 import type {
@@ -251,6 +252,10 @@ export function suggestCareMatchesDetailed(
     'lineCategory' | 'lineTagLabels' | 'careTagLabelsById'
   > = {},
 ): CareMatchSuggestion[] {
+  if (isMutualLotParent(line) || isZeroMutualLotCare(line)) {
+    return [];
+  }
+
   const scoped = line.beneficiaryId
     ? cares.filter((care) => care.beneficiaryId === line.beneficiaryId)
     : cares;

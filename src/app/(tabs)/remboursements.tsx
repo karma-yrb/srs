@@ -320,11 +320,7 @@ export default function RemboursementsScreen() {
               : 'Date à confirmer'
           }
           meta={`${item.insurerName}${item.reference ? ` · ${item.reference}` : ''}`}
-          amount={
-            item.amountCents !== 0
-              ? centsToEuroLabel(item.amountCents)
-              : undefined
-          }
+          amount={centsToEuroLabel(item.amountCents)}
           amountColor={colors.iconMutuelle}
           badge={`Mutuelle · ${item.status}`}
           badgeTone={item.status === 'attendu' ? 'warning' : 'mutuelle'}

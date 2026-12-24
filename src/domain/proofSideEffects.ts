@@ -145,6 +145,7 @@ function upsertMutual(
             paymentDate: paymentDate ?? item.paymentDate,
             status: 'attendu' as ReimbursementStatus,
             reference: line.reference ?? item.reference,
+            ...(line.mutualLotId ? { mutualLotId: line.mutualLotId } : {}),
           }
         : item,
     );
@@ -159,6 +160,7 @@ function upsertMutual(
       paymentDate,
       status: 'attendu' as const,
       reference: line.reference,
+      ...(line.mutualLotId ? { mutualLotId: line.mutualLotId } : {}),
     },
   ];
 }

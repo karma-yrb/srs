@@ -59,6 +59,18 @@ export type BankPersistedLineFields = {
 };
 
 /**
+ * Rôle d’une ligne mutuelle après éclatement humain d’un lot « Plusieurs soins ».
+ * Absent : remboursement simple, ou lot pas encore éclaté.
+ */
+export type MutualLotRole = 'parent' | 'care';
+
+export type MutualLotPersistedLineFields = {
+  /** Id de la ligne-lot (le parent porte son propre id). */
+  mutualLotId?: string;
+  mutualLotRole?: MutualLotRole;
+};
+
+/**
  * Acte CPAM réglé directement au professionnel (« réglé le … au destinataire »).
  * Soin de référence pour rapprocher un paiement : jamais une ligne à valider,
  * jamais un virement reçu.
@@ -128,7 +140,8 @@ export type ExtractedLine = {
   careExpenseId?: EntityId;
   ocrSource: LineExtractionSource;
 } & CpamPersistedLineFields &
-  BankPersistedLineFields;
+  BankPersistedLineFields &
+  MutualLotPersistedLineFields;
 
 export type ProofBatch = {
   id: EntityId;

@@ -34,6 +34,8 @@ import {
   nextRouteAfterLink,
 } from '@/domain/linkBatchNavigation';
 import { firstSearchParam } from '@/domain/createCareMeta';
+import { canSplitMutualLotLine } from '@/domain/mutualLotSplit';
+import { isZeroMutualLotCare } from '@/domain/mutualLotFields';
 import { sortCareSuggestionsByDateAndAmount } from '@/domain/manualEntry';
 import {
   splitCareSuggestionsForDisplay,
@@ -289,7 +291,10 @@ export default function LierPreuveScreen() {
   );
 
   const siblings = useMemo(
-    () => (line ? findSiblingLinesByReference(line, lines) : []),
+    () =>
+      line?.proofType === 'releve_cpam'
+        ? findSiblingLinesByReference(line, lines)
+        : [],
     [line, lines],
   );
 
@@ -489,6 +494,33 @@ export default function LierPreuveScreen() {
               Date du virement · {formatDisplayDate(line.paymentDate)}
             </Text>
           </View>
+        ) : null}
+        {canSplitMutualLotLine(line) ? (
+          <NoticeBanner
+            tone="mutuelle"
+            title="Lot Plusieurs soins"
+            message="Sans détail, rattachez ce lot comme un seul remboursement. Si vous avez le détail par soin, éclatez-le : la somme des montants doit égaler le lot."
+          />
+        ) : null}
+        {canSplitMutualLotLine(line) ? (
+          <PrimaryButton
+            label="Éclater le lot"
+            variant="secondary"
+            tint={colors.edit}
+            onPress={() =>
+              router.push({
+                pathname: '/preuves/eclater',
+                params: { lineId: line.id },
+              })
+            }
+          />
+        ) : null}
+        {isZeroMutualLotCare(line) ? (
+          <NoticeBanner
+            tone="info"
+            title="Soin à 0,00 €"
+            message="Ce soin n’attend aucun virement. Il reste visible dans le détail du lot. Choisissez le soin ci-dessous, sans suggestion automatique."
+          />
         ) : null}
         {line.proofType === 'releve_cpam'
           ? (() => {

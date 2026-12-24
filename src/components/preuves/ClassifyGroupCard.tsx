@@ -14,6 +14,8 @@ import {
   cpamPrincipalAmountLabel,
   datesForCpamLine,
 } from '@/domain/cpamScreenDisplay';
+import { canSplitMutualLotLine } from '@/domain/mutualLotSplit';
+import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS, type ExtractedLine } from '@/types/preuve';
 import { formatDisplayDate } from '@/utils/date';
 import { centsToEuroLabel } from '@/utils/money';
@@ -158,6 +160,19 @@ export function ClassifyLineCard({
           }
         />
       )}
+      {canSplitMutualLotLine(line) ? (
+        <PrimaryButton
+          label="Éclater le lot"
+          variant="secondary"
+          tint={colors.edit}
+          onPress={() =>
+            router.push({
+              pathname: '/preuves/eclater',
+              params: { lineId: line.id },
+            })
+          }
+        />
+      ) : null}
     </InfoCard>
   );
 }

@@ -5,6 +5,7 @@ import {
   pickBankPersistedLineFields,
   pickCpamPersistedLineFields,
 } from '@/domain/cpamPersistedFields';
+import { pickMutualLotPersistedLineFields } from '@/domain/mutualLotFields';
 import type { ExtractedLine, ProofBatch } from '@/types/preuve';
 import type {
   BankTransfer,
@@ -49,12 +50,15 @@ export function minimizeLine(line: ExtractedLine): ExtractedLine {
     paymentTotalCents: _paymentTotal,
     bankSource: _bankSource,
     bankClassification: _bankClassification,
+    mutualLotId: _mutualLotId,
+    mutualLotRole: _mutualLotRole,
     ...rest
   } = line;
   return {
     ...rest,
     ...pickCpamPersistedLineFields(line),
     ...pickBankPersistedLineFields(line),
+    ...pickMutualLotPersistedLineFields(line),
   };
 }
 

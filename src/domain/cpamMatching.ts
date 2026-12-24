@@ -192,6 +192,7 @@ export function findSiblingLinesByReference(
   return allLines.filter(
     (item) =>
       item.id !== line.id &&
+      item.proofType === line.proofType &&
       matchingKeyFromReference(item.reference) === key,
   );
 }

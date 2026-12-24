@@ -468,4 +468,47 @@ describe('snapshot schemaVersion 1', () => {
     assert.equal(legacy?.paymentDate, undefined);
     assert.equal(loaded?.mutualReimbursements[0]?.paymentDate, '2026-01-20');
   });
+
+  it('conserve le rôle d’un lot mutuelle éclaté', () => {
+    const snapshot = {
+      schemaVersion: 1 as const,
+      beneficiaries: [{ id: 'ben-1', firstName: 'Alpha', lastName: 'Test' }],
+      activeBeneficiaryId: 'ben-1',
+      careExpenses: [],
+      cpamReimbursements: [],
+      mutualReimbursements: [],
+      bankTransfers: [],
+      batches: [
+        {
+          id: 'batch-mut',
+          proofType: 'releve_mutuelle' as const,
+          createdAt: '2026-03-21T08:00:00.000Z',
+        },
+      ],
+      lines: [
+        {
+          id: 'lot-1',
+          batchId: 'batch-mut',
+          proofType: 'releve_mutuelle' as const,
+          date: '2026-03-12',
+          paymentDate: '2026-03-20',
+          amountCents: 4900,
+          label: 'Plusieurs soins',
+          reference: 'LOT-FICTIF',
+          beneficiaryId: 'ben-1',
+          confidence: 0.95,
+          validationStatus: 'classee' as const,
+          ocrSource: 'excel' as const,
+          mutualLotId: 'lot-1',
+          mutualLotRole: 'parent' as const,
+        },
+      ],
+      updatedAt: '2026-03-21T08:00:00.000Z',
+    };
+    const memory = installMemoryStorage();
+    memory.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(snapshot));
+    const loaded = loadLocalSnapshot();
+    assert.equal(loaded?.lines[0]?.mutualLotRole, 'parent');
+    assert.equal(loaded?.lines[0]?.mutualLotId, 'lot-1');
+  });
 });

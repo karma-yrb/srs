@@ -509,8 +509,57 @@ function suggestMutuelleTransferMatches(
   const careLabel = (careId: string) =>
     cares.find((entry) => entry.id === careId)?.label;
   const suggestions: BankTransferSuggestion[] = [];
-
+  const lotParents = new Map(
+    input.allLines
+      .filter(
+        (line) =>
+          line.proofType === 'releve_mutuelle' &&
+          line.mutualLotRole === 'parent' &&
+          line.mutualLotId,
+      )
+      .map((line) => [line.mutualLotId as string, line]),
+  );
+  const unmatchedLots = new Map<string, MutualReimbursement[]>();
+  const unmatchedSingles: MutualReimbursement[] = [];
   for (const item of unmatched) {
+    if (item.mutualLotId && lotParents.has(item.mutualLotId)) {
+      const list = unmatchedLots.get(item.mutualLotId) ?? [];
+      list.push(item);
+      unmatchedLots.set(item.mutualLotId, list);
+    } else {
+      unmatchedSingles.push(item);
+    }
+  }
+
+  for (const [lotId, items] of unmatchedLots) {
+    const parent = lotParents.get(lotId);
+    const lotAmount = parent?.amountCents;
+    if (lotAmount == null || !amountClose(lotAmount, amount)) {
+      continue;
+    }
+    const paymentDate = parent?.paymentDate ?? items[0]?.paymentDate;
+    suggestions.push({
+      kind: 'mutuelle_total',
+      title: `Lot mutuelle · ${centsToEuroLabel(lotAmount)}`,
+      detail: [
+        paymentDate ? `versé le ${formatDisplayDate(paymentDate)}` : undefined,
+        'crédit rattaché au total du lot, pas à chaque soin',
+        'suggestion, confirmation requise',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      careIds: [...new Set(items.map((item) => item.careExpenseId))],
+      reimbursementIds: items.map((item) => item.id),
+      suggestedLabel: 'Virement mutuelle',
+      suggestedSource: 'mutuelle',
+      confirmable: true,
+      probability: 'forte',
+      lotDate: paymentDate,
+      lotAmountCents: lotAmount,
+    });
+  }
+
+  for (const item of unmatchedSingles) {
     if (!amountClose(item.amountCents, amount)) {
       continue;
     }
@@ -536,7 +585,7 @@ function suggestMutuelleTransferMatches(
   }
 
   const byPaymentDate = new Map<string, MutualReimbursement[]>();
-  for (const item of unmatched) {
+  for (const item of unmatchedSingles) {
     if (!item.paymentDate) {
       continue;
     }

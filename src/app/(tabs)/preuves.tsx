@@ -22,6 +22,9 @@ import {
   datesForCpamLine,
 } from '@/domain/cpamScreenDisplay';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
+import { MutualLotDetail } from '@/components/preuves/MutualLotDetail';
+import { canSplitMutualLotLine } from '@/domain/mutualLotSplit';
+import { isMutualLotParent } from '@/domain/mutualLotFields';
 import { findDuplicateLines } from '@/domain/duplicateProof';
 import { useListSelection } from '@/hooks/useListSelection';
 import { useConfirm } from '@/state/ConfirmDialog';
@@ -317,7 +320,11 @@ export default function PreuvesScreen() {
                     : undefined
               }
               badge={
-                isCpamInformationLine(line) ? 'Pour information' : 'Classée'
+                isCpamInformationLine(line)
+                  ? 'Pour information'
+                  : isMutualLotParent(line)
+                    ? 'Lot éclaté'
+                    : 'Classée'
               }
               selectable={registeredSelection.active}
               selected={registeredSelection.isSelected(line.id)}
@@ -342,7 +349,7 @@ export default function PreuvesScreen() {
                 <CpamDatesBlock dates={{ bankCreditDate: line.date }} />
               ) : line.proofType === 'releve_mutuelle' && line.paymentDate ? (
                 <>
-                  {line.date ? (
+                  {line.date && !isMutualLotParent(line) ? (
                     <Text style={styles.metaLine}>
                       Date des soins · {formatDisplayDate(line.date)}
                     </Text>
@@ -351,6 +358,26 @@ export default function PreuvesScreen() {
                     Date du virement · {formatDisplayDate(line.paymentDate)}
                   </Text>
                 </>
+              ) : null}
+              {isMutualLotParent(line) ? (
+                <MutualLotDetail
+                  lot={line}
+                  lines={lines}
+                  careLabel={careLabel}
+                />
+              ) : null}
+              {canSplitMutualLotLine(line) ? (
+                <PrimaryButton
+                  label="Éclater le lot"
+                  variant="secondary"
+                  tint={colors.edit}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/preuves/eclater',
+                      params: { lineId: line.id },
+                    })
+                  }
+                />
               ) : null}
             </InfoCard>
           ))

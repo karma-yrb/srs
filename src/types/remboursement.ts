@@ -78,6 +78,11 @@ export type MutualReimbursement = {
   paymentDate?: string;
   status: ReimbursementStatus;
   reference?: string;
+  /**
+   * Lot « Plusieurs soins » dont cette part est issue.
+   * Absent des remboursements simples et des anciens snapshots.
+   */
+  mutualLotId?: string;
 };
 
 /**
