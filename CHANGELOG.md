@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.46.0] — 2026-12-24
+
+exclure les lignes Smartphon (SumUp *Smartphon / Home Smartphon).
+
+### Fonctionnalités
+
+- import: exclure les lignes Smartphon (SumUp *Smartphon / Home Smartphon)
+
 ## [0.45.0] — 2026-12-24
 
 exclure les lignes LEMOINE LUDOVIC et garder un débit boutique en catégorie santé à confirmer.
@@ -837,3 +845,4 @@ déploiement GitHub Pages.
 [0.43.0]: https://github.com/karma-yrb/srs/releases/tag/v0.43.0
 [0.44.0]: https://github.com/karma-yrb/srs/releases/tag/v0.44.0
 [0.45.0]: https://github.com/karma-yrb/srs/releases/tag/v0.45.0
+[0.46.0]: https://github.com/karma-yrb/srs/releases/tag/v0.46.0

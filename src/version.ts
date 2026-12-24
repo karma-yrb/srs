@@ -5,7 +5,7 @@
  */
 import releaseNotesJson from './release-notes.json';
 
-export const APP_VERSION = '0.45.0';
+export const APP_VERSION = '0.46.0';
 
 export type ReleaseSection = {
   heading: string;
