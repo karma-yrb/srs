@@ -18,6 +18,14 @@ import {
   parseBanqueReleveDetailed,
 } from '@/ocr/parseBanqueReleve';
 import {
+  looksLikeBankStatementPdf,
+  parseBankStatementPdf,
+  toPdfTextItems,
+  type PdfTextItem,
+} from '@/import/banquePostalePdf';
+import { bankSourceForKind } from '@/import/bankOperationsExcel';
+import { centsToPlainEuro } from '@/utils/money';
+import {
   extractAmountCents,
   extractDate,
   parseOcrText,
@@ -49,11 +57,15 @@ export type PdfParseResult = {
   referenceActs?: CpamReferenceAct[];
   /** Lignes Macif écartées. */
   excludedCount?: number;
+  /** Opérations bancaires lues hors du parcours choisi, non importées. */
+  ignoredCount?: number;
 };
 
 type PdfjsTextItem = {
   str?: string;
   hasEOL?: boolean;
+  transform?: number[];
+  width?: number;
 };
 
 type PdfjsModule = {
@@ -175,6 +187,72 @@ function blockLooksUseful(block: string): boolean {
 }
 
 /**
+ * Relevé bancaire à colonnes Débit / Crédit : « Virements reçus » garde les
+ * crédits CPAM et mutuelle, « Dépenses engagées » les paiements de soins,
+ * comme l’export Excel. Le reste du compte courant est compté, non importé.
+ */
+function bankStatementToPdfRows(
+  pages: PdfTextItem[][],
+  proofType: 'virement_banque' | 'paiement_soin',
+): PdfParseResult {
+  const parsed = parseBankStatementPdf(pages);
+  const rows: PdfParsedRow[] = [];
+  let ignoredCount = 0;
+  for (const op of parsed.operations) {
+    const wanted =
+      proofType === 'virement_banque'
+        ? op.kind === 'credit_cpam' || op.kind === 'credit_mutuelle'
+        : op.kind === 'paiement_soin';
+    if (!wanted) {
+      ignoredCount += 1;
+      continue;
+    }
+    const amountCents = Math.abs(op.amountCents);
+    const bankSource = bankSourceForKind(op.kind);
+    rows.push({
+      date: op.operationDate,
+      amountCents,
+      label: op.label,
+      confidence: op.confidence,
+      rawText: [op.operationDate, op.label, centsToPlainEuro(amountCents)].join(' · '),
+      ocrSource: 'pdf',
+      bankClassification: op.classification,
+      ...(bankSource ? { bankSource } : {}),
+    });
+  }
+  return {
+    rows,
+    paymentTotals: [],
+    excludedCount: parsed.excludedCount,
+    ignoredCount,
+  };
+}
+
+export type PdfPageContent = {
+  text: string;
+  items: PdfTextItem[];
+};
+
+async function readPdfPages(data: ArrayBuffer): Promise<PdfPageContent[]> {
+  const pdfjs = await loadPdfjs();
+  const loadingTask = pdfjs.getDocument({
+    data: data.slice(0),
+    verbosity: 0,
+  });
+  const pdf = await loadingTask.promise;
+  const pages: PdfPageContent[] = [];
+  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+    const page = await pdf.getPage(pageNumber);
+    const content = await page.getTextContent();
+    pages.push({
+      text: itemsToText(content.items),
+      items: toPdfTextItems(content.items),
+    });
+  }
+  return pages;
+}
+
+/**
  * Parse un PDF textuel en lignes date / montant / intitulé.
  * Les PDF scannés (sans couche texte) renvoient [].
  */
@@ -184,26 +262,29 @@ export async function parsePdfBuffer(
   careCategory?: CareImportCategory,
   options?: ParseCpamReleveOptions,
 ): Promise<PdfParseResult> {
-  const pdfjs = await loadPdfjs();
-  const loadingTask = pdfjs.getDocument({
-    data: data.slice(0),
-    verbosity: 0,
-  });
-  const pdf = await loadingTask.promise;
+  return parsePdfPages(await readPdfPages(data), proofType, careCategory, options);
+}
 
-  const pageTexts: string[] = [];
-  for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-    const page = await pdf.getPage(pageNumber);
-    const content = await page.getTextContent();
-    const pageText = itemsToText(content.items);
-    if (pageText) {
-      pageTexts.push(pageText);
-    }
-  }
-
-  const fullText = pageTexts.join('\f');
+/** Interprétation des pages déjà extraites (testable sans worker pdf.js). */
+export function parsePdfPages(
+  pages: PdfPageContent[],
+  proofType: ProofType,
+  careCategory?: CareImportCategory,
+  options?: ParseCpamReleveOptions,
+): PdfParseResult {
+  const fullText = pages
+    .map((page) => page.text)
+    .filter(Boolean)
+    .join('\f');
   if (!fullText.trim()) {
     return { rows: [], paymentTotals: [] };
+  }
+
+  if (proofType === 'virement_banque' || proofType === 'paiement_soin') {
+    const items = pages.map((page) => page.items);
+    if (looksLikeBankStatementPdf(items)) {
+      return bankStatementToPdfRows(items, proofType);
+    }
   }
 
   if (proofType === 'virement_banque' && looksLikeBanqueReleve(fullText)) {

@@ -62,6 +62,8 @@ export function isCpamBankCreditLabel(label: string): boolean {
   );
 }
 
+const END_BALANCE_RE = /nouveau\s+solde\s+au\s+\d{2}[./](\d{2})[./](20\d{2})/i;
+
 function detectYear(text: string, fallbackYear: number): number {
   const full = text.match(FULL_DATE_RE);
   if (full?.[1]) {
@@ -148,14 +150,31 @@ type RawOp = {
   extra: string[];
 };
 
+/** En-têtes de section : un compte d’épargne porte son numéro (« Livret … n° »). */
+const SAVINGS_SECTION_RE = /^(?:comptes? d epargne\b|livret\b.*\bn o?\b)/;
+const CURRENT_SECTION_RE = /^(?:vos operations )?compte courant\b/;
+
 function collectOperations(text: string): RawOp[] {
   const lines = text.replace(/\r\n/g, '\n').replace(/\f/g, '\n').split('\n');
   const ops: RawOp[] = [];
   let current: RawOp | null = null;
+  let inSavings = false;
 
   for (const raw of lines) {
     const line = raw.replace(/[\u00a0\u202f]/g, ' ').trim();
     if (!line) {
+      continue;
+    }
+    const section = normalizeSearchText(line.replace(/n°/gi, ' n o '));
+    if (SAVINGS_SECTION_RE.test(section) || CURRENT_SECTION_RE.test(section)) {
+      if (current) {
+        ops.push(current);
+        current = null;
+      }
+      inSavings = SAVINGS_SECTION_RE.test(section);
+      continue;
+    }
+    if (inSavings) {
       continue;
     }
     const match = matchOperationLine(line);
@@ -197,6 +216,10 @@ export function parseBanqueReleveDetailed(
 ): { rows: BanqueCpamCredit[]; excludedCount: number } {
   const fallbackYear = options.defaultYear ?? new Date().getFullYear();
   const year = detectYear(text, fallbackYear);
+  // Fin de relevé connue : un JJ/MM d’un mois postérieur date de l’année d’avant.
+  const end = text.match(END_BALANCE_RE);
+  const yearOf = (month: string) =>
+    end && Number(month) > Number(end[1]) ? Number(end[2]) - 1 : end ? Number(end[2]) : year;
   const ops = collectOperations(text);
   const rows: BanqueCpamCredit[] = [];
   let excludedCount = 0;
@@ -210,7 +233,7 @@ export function parseBanqueReleveDetailed(
     if (!isCpamBankCreditLabel(combined) && !isCpamBankCreditLabel(op.head)) {
       continue;
     }
-    const date = toIsoDate(op.day, op.month, op.yearRaw, year);
+    const date = toIsoDate(op.day, op.month, op.yearRaw, yearOf(op.month));
     const amountCents = parseCreditCents(op.amountRaw);
     if (!date || amountCents == null) {
       continue;

@@ -324,6 +324,10 @@ export function looksLikeBankOperationsSheet(rows: Cell[][]): boolean {
 
 const CPAM_CREDIT_RE =
   /\bcpam\b|\bassurance maladie\b|\bameli\b|\bcaisse primaire\b/;
+
+export function mentionsCpamIssuer(label: string): boolean {
+  return CPAM_CREDIT_RE.test(normalizeSearchText(label));
+}
 const MUTUELLE_CREDIT_RE =
   /\bprestations? sante\b|\bmutuelle\b|\bmutualite\b|\bprevoyance\b|\bmalakoff\b|\bharmonie\b|\bmgen\b|\bremboursements? (?:frais )?(?:de )?sante\b/;
 const PHARMACY_RE = /\bphar\w*|\bparapharm\w*/;
@@ -340,7 +344,7 @@ const CATEGORY_PRACTITIONER_RE = /\bmedecins?\b|\bfrais medicaux\b|\bsoins?\b/;
 const CATEGORY_HEALTH_RE = /\bsante\b/;
 
 function operationPrefix(hay: string): string {
-  if (/^(?:carte|cb|paiement)\b/.test(hay)) return 'Carte';
+  if (/^(?:carte|cb|paiement|achat cb)\b/.test(hay)) return 'Carte';
   if (/^(?:vir|virement)\b/.test(hay)) return 'Virement émis';
   if (/^(?:prlv|prelevement)\b/.test(hay)) return 'Prélèvement';
   if (/^(?:chq|cheque)\b/.test(hay)) return 'Chèque';

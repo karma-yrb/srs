@@ -379,10 +379,20 @@ export function useImportProofBatch() {
                 cpamOptions,
               );
               excludedCount += parsedPdf.excludedCount ?? 0;
+              ignoredBankCount += parsedPdf.ignoredCount ?? 0;
               addReferenceActs(parsedPdf.referenceActs);
               const rows = keepRows(parsedPdf.rows);
               if (rows.length === 0 && (parsedPdf.referenceActs?.length ?? 0) > 0) {
                 successFileNames.push(fileName);
+                continue;
+              }
+              if (rows.length === 0 && parsedPdf.ignoredCount != null) {
+                fileFailures.push({
+                  fileName,
+                  reason: isVirement
+                    ? 'Relevé bancaire lu : aucun crédit CPAM ou mutuelle sur le compte courant'
+                    : 'Relevé bancaire lu : aucun paiement de soin sur le compte courant',
+                });
                 continue;
               }
               if (rows.length === 0) {
