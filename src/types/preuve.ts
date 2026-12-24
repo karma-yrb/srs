@@ -109,6 +109,12 @@ export type CpamPersistedLineFields = {
   paymentDate?: string;
   /** Montant du total de versement du lot, en centimes. */
   paymentTotalCents?: number;
+  /**
+   * Numéro d’opération Ameli entre parenthèses sur une retenue différée
+   * (`(2614464117)`). Absent des consultations, pharmacies, franchises
+   * à retenir et honoraires de dispensation, qui n’en portent pas.
+   */
+  operationNumber?: string;
 };
 
 /**

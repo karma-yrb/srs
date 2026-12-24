@@ -25,7 +25,10 @@ import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import { MutualLotDetail } from '@/components/preuves/MutualLotDetail';
 import { canSplitMutualLotLine } from '@/domain/mutualLotSplit';
 import { isMutualLotParent } from '@/domain/mutualLotFields';
-import { findDuplicateLines } from '@/domain/duplicateProof';
+import {
+  findDuplicateLines,
+  proofIdentityFromLine,
+} from '@/domain/duplicateProof';
 import { useListSelection } from '@/hooks/useListSelection';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
@@ -58,12 +61,8 @@ export default function PreuvesScreen() {
     for (const line of [...pendingValidation, ...linesToClassify]) {
       const matches = findDuplicateLines(
         {
-          date: line.date,
-          amountCents: line.amountCents,
-          label: line.label,
-          reference: line.reference,
+          ...proofIdentityFromLine(line),
           beneficiaryId: line.beneficiaryId ?? activeBeneficiaryId,
-          proofType: line.proofType,
         },
         lines,
         {

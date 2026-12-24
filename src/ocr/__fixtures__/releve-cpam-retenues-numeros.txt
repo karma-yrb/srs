@@ -1,0 +1,11 @@
+Page 1/1
+Voici le détail des versements vous concernant pour la période du 01/11/2026 au 30/11/2026 .
+vos remboursements de soins
+dates nature des prestations montant payé base du rembours. taux montant versé
+pour ALPHA né(e) le 01/01/1990
+maladie
+réf 8954 2630880004999
+15/10/2026 TELESEANCE ( PSS ) 50,00 50,00 60 % 30,00
+15/10/2026 PHARMACIE pour ALPHA né(e) le 01/01/90 (2600000001) -1,00
+15/10/2026 PHARMACIE pour ALPHA né(e) le 01/01/90 (2600000002) -1,00
+le 04/11/2026 : 28,00 euro(s)

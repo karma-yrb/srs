@@ -28,6 +28,7 @@ export type ManualEntryForm = {
   amount: string;
   label: string;
   reference: string;
+  operationNumber: string;
   category: CareExpenseCategory;
   bankSource: BankCreditSource;
 };
@@ -39,6 +40,7 @@ export type ManualEntryDraft = {
   amountCents: number;
   label: string;
   reference?: string;
+  operationNumber?: string;
   category?: CareExpenseCategory;
   bankSource?: BankCreditSource;
 };
@@ -53,6 +55,7 @@ export const EMPTY_MANUAL_ENTRY_FORM: ManualEntryForm = {
   amount: '',
   label: '',
   reference: '',
+  operationNumber: '',
   category: 'autre',
   bankSource: 'cpam',
 };
@@ -146,6 +149,7 @@ export function parseManualEntry(
     const label = requireLabel(form.label);
     if (!label.ok) return label;
     const reference = form.reference.trim();
+    const operationNumber = form.operationNumber.replace(/\D/g, '');
     return {
       ok: true,
       draft: {
@@ -155,6 +159,7 @@ export function parseManualEntry(
         amountCents: amount.cents,
         label: label.label,
         ...(reference ? { reference } : {}),
+        ...(operationNumber.length >= 6 ? { operationNumber } : {}),
       },
     };
   }
@@ -226,6 +231,7 @@ export function identityFromManualDraft(
     reference: draft.reference,
     beneficiaryId,
     proofType: draft.proofType,
+    operationNumber: draft.operationNumber,
   };
 }
 

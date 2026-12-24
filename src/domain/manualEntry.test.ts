@@ -151,6 +151,48 @@ describe('doublon saisie manuelle puis import', () => {
     assert.equal(imported.length, 1);
   });
 
+  it('refuse une retenue manuelle seulement si le numéro d’opération est le même', () => {
+    const existing = [
+      line({
+        id: 'retenue-a',
+        proofType: 'releve_cpam',
+        ocrSource: 'pdf',
+        date: '2026-10-15',
+        amountCents: -100,
+        label: 'franchise différée pharmacie (FRT)',
+        reference: '8954-1',
+        natureCode: 'FRT',
+        role: 'retenue_prelevee',
+        operationNumber: '2600000001',
+        validationStatus: 'a_classer',
+      }),
+    ];
+    const draft = {
+      proofType: 'releve_cpam' as const,
+      date: '2026-10-15',
+      paymentDate: '2026-11-04',
+      amountCents: -100,
+      label: 'franchise différée pharmacie (FRT)',
+      reference: '8954-1',
+    };
+    assert.equal(
+      findManualEntryDuplicates(
+        { ...draft, operationNumber: '2600000001' },
+        existing,
+        'ben-1',
+      ).length,
+      1,
+    );
+    assert.equal(
+      findManualEntryDuplicates(
+        { ...draft, operationNumber: '2600000002' },
+        existing,
+        'ben-1',
+      ).length,
+      0,
+    );
+  });
+
   it('ne fusionne pas deux réfs CPAM distinctes', () => {
     const existing = [
       line({

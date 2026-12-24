@@ -208,3 +208,147 @@ describe('findDuplicateLines / countDuplicateDrafts', () => {
     assert.match(summary, /déjà classée/);
   });
 });
+
+describe('retenues CPAM et numéro d’opération', () => {
+  const retenue = {
+    date: '2026-10-15',
+    amountCents: -100,
+    label: 'franchise différée pharmacie (FRT)',
+    reference: '8954-2630880004999',
+    beneficiaryId: 'ben-1',
+    proofType: 'releve_cpam' as const,
+    natureCode: 'FRT',
+    role: 'retenue_prelevee' as const,
+  };
+
+  it('ne compte pas deux retenues du même jour si les numéros diffèrent', () => {
+    const drafts = [
+      { ...retenue, operationNumber: '2600000001' },
+      { ...retenue, operationNumber: '2600000002' },
+    ];
+    assert.equal(countDuplicateDrafts(drafts, [], 'ben-1'), 0);
+    assert.notEqual(
+      proofDuplicateKey(drafts[0]),
+      proofDuplicateKey(drafts[1]),
+    );
+  });
+
+  it('garde l’alerte si la même retenue revient avec le même numéro', () => {
+    const drafts = [
+      { ...retenue, operationNumber: '2600000001' },
+      { ...retenue, operationNumber: '2600000001' },
+    ];
+    const hits = listDuplicateDrafts(drafts, [], 'ben-1');
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0]?.cause, 'batch');
+
+    const existing = [
+      line({
+        id: 'retenue-1',
+        date: retenue.date,
+        amountCents: retenue.amountCents,
+        label: retenue.label,
+        reference: retenue.reference,
+        natureCode: 'FRT',
+        role: 'retenue_prelevee',
+        operationNumber: '2600000001',
+      }),
+    ];
+    assert.equal(
+      findDuplicateLines(
+        { ...retenue, operationNumber: '2600000001' },
+        existing,
+      ).length,
+      1,
+    );
+  });
+
+  it('laisse un ancien enregistrement sans numéro compatible', () => {
+    const existing = [
+      line({
+        id: 'retenue-old',
+        date: retenue.date,
+        amountCents: retenue.amountCents,
+        label: retenue.label,
+        reference: retenue.reference,
+        natureCode: 'FRT',
+        role: 'retenue_prelevee',
+      }),
+    ];
+    assert.equal(
+      findDuplicateLines(
+        { ...retenue, operationNumber: '2600000001' },
+        existing,
+      ).length,
+      1,
+    );
+  });
+
+  it('ne change pas la règle des consultations ni des pharmacies', () => {
+    const consultation = {
+      date: '2026-10-15',
+      amountCents: 3000,
+      label: 'TELESEANCE (PSS)',
+      reference: '8954-2630880004999',
+      beneficiaryId: 'ben-1',
+      proofType: 'releve_cpam' as const,
+      natureCode: 'PSS',
+      role: 'versement_assure' as const,
+    };
+    assert.equal(
+      countDuplicateDrafts(
+        [
+          { ...consultation, operationNumber: '2600000001' },
+          { ...consultation, operationNumber: '2600000002' },
+        ],
+        [],
+        'ben-1',
+      ),
+      1,
+    );
+
+    const pharmacie = {
+      ...consultation,
+      amountCents: 780,
+      label: 'PHARMACIE (PH7)',
+      natureCode: 'PH7',
+    };
+    assert.equal(
+      countDuplicateDrafts(
+        [
+          { ...pharmacie, operationNumber: '2600000001' },
+          { ...pharmacie, operationNumber: '2600000002' },
+        ],
+        [],
+        'ben-1',
+      ),
+      1,
+    );
+  });
+
+  it('garde l’alerte des franchises à retenir et des honoraires sans numéro', () => {
+    const franchise = {
+      date: '2026-10-24',
+      amountCents: -100,
+      label: 'franchise à retenir (FRT)',
+      reference: '0010-2630110008252',
+      beneficiaryId: 'ben-1',
+      proofType: 'releve_cpam' as const,
+      natureCode: 'FRT',
+      role: 'retenue_constatee' as const,
+    };
+    assert.equal(countDuplicateDrafts([franchise, franchise], [], 'ben-1'), 1);
+
+    const honoraire = {
+      date: '2026-10-24',
+      amountCents: 66,
+      label: 'HONOR. DISPENS. (HD7)',
+      reference: '0010-2630110008252',
+      beneficiaryId: 'ben-1',
+      proofType: 'releve_cpam' as const,
+      natureCode: 'HD7',
+      role: 'acte_information' as const,
+    };
+    assert.equal(countDuplicateDrafts([honoraire, honoraire], [], 'ben-1'), 1);
+  });
+});

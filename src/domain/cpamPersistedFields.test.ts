@@ -17,6 +17,7 @@ describe('pickCpamPersistedLineFields', () => {
       role: 'versement_assure',
       paymentDate: '2026-11-04',
       paymentTotalCents: 900,
+      operationNumber: '2614464117',
     });
     assert.deepEqual(picked, {
       paidCents: 5000,
@@ -26,6 +27,7 @@ describe('pickCpamPersistedLineFields', () => {
       role: 'versement_assure',
       paymentDate: '2026-11-04',
       paymentTotalCents: 900,
+      operationNumber: '2614464117',
     });
   });
 
@@ -37,6 +39,7 @@ describe('pickCpamPersistedLineFields', () => {
         section: 'autre' as never,
         role: 'reglement' as never,
         ratePercent: 140,
+        operationNumber: '12',
       }),
       {},
     );

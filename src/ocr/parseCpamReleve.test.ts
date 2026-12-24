@@ -345,6 +345,15 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
     assert.equal(retenueLot4?.section, 'remboursements');
     assert.equal(retenueLot4?.role, 'retenue_prelevee');
     assert.equal(retenueLot4?.paymentDate, '2026-11-04');
+    assert.equal(retenueLot4?.operationNumber, '2616531376');
+
+    const franchiseOctobre = rows.find(
+      (row) =>
+        row.reference === '8954-2630880004861' &&
+        row.date === '2026-10-24' &&
+        row.amountCents === -100,
+    );
+    assert.equal(franchiseOctobre?.operationNumber, '2616419418');
 
     const pharmacieInfo = rows.find(
       (row) =>
@@ -366,6 +375,14 @@ réglé le 02/01/2026 au destinataire SELAS PHARMACIE : 1,38 euro(s)
     assert.ok(franchiseConstatee);
     assert.equal(franchiseConstatee?.section, 'pour_information');
     assert.equal(franchiseConstatee?.role, 'retenue_constatee');
+    assert.equal(franchiseConstatee?.operationNumber, undefined);
+
+    const honoraire = rows.find(
+      (row) => row.natureCode === 'HD7' && row.amountCents === 66,
+    );
+    assert.ok(honoraire);
+    assert.equal(honoraire?.operationNumber, undefined);
+    assert.equal(teleséance?.operationNumber, undefined);
 
     const urgence = rows.find((row) => row.natureCode === 'UPH');
     assert.ok(urgence);
@@ -550,6 +567,36 @@ réf 8954 2624480007356
       false,
       'aucune date de naissance ni mention né(e) n’est stockée',
     );
+    assert.equal(
+      rows.find((row) => row.amountCents === -400)?.operationNumber,
+      '2514553329',
+    );
+  });
+
+  it('conserve le numéro d’opération des retenues différées, sans rien retirer', () => {
+    const text = readFileSync(
+      join(fixtureDir, 'releve-cpam-retenues-numeros.txt'),
+      'utf8',
+    );
+    const imported = parseCpamReleveForImport(text, {
+      activeFirstName: 'Alpha',
+    });
+    const retenues = imported.rows.filter((row) => row.amountCents === -100);
+    assert.equal(retenues.length, 2, 'les deux retenues restent à l’extraction');
+    assert.deepEqual(
+      retenues.map((row) => row.operationNumber).sort(),
+      ['2600000001', '2600000002'],
+    );
+    assert.equal(
+      imported.rows.some((row) => JSON.stringify(row).includes('né(e)')),
+      false,
+    );
+    assert.equal(
+      imported.rows.some((row) => JSON.stringify(row).includes('01/01/90')),
+      false,
+    );
+    const consultation = imported.rows.find((row) => row.natureCode === 'PSS');
+    assert.equal(consultation?.operationNumber, undefined);
   });
 
   it('lit G + PC comme une consultation G et le versement de 21,00 €', () => {

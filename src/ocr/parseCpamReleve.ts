@@ -14,6 +14,7 @@ import {
   stripCpamTiersPayantLines,
 } from '@/domain/cpamTiersPayant';
 import {
+  normalizeCpamOperationNumber,
   pickCpamPersistedLineFields,
   stampPaymentTotalCents,
 } from '@/domain/cpamPersistedFields';
@@ -47,7 +48,8 @@ export {
  * Un relevé mensuel mélange consultations et pharmacie dans le même lot de
  * versement : pas de filtre Consultation / Pharmacie.
  * Champs structurés persistés à l’import : montant payé, base, taux, partie
- * du relevé, rôle de ligne, date et total `le JJ/MM/AAAA : X euro(s)`.
+ * du relevé, rôle de ligne, date et total `le JJ/MM/AAAA : X euro(s)`,
+ * et le numéro d’opération des retenues différées.
  * Les totaux restent hors des lignes à valider ; ils voyagent avec le lot.
  * « réglé le … au destinataire » ne crée ni ligne à valider ni virement.
  */
@@ -500,6 +502,7 @@ function parseDeferredFranchise(
   }
   const kind = match.groups.kind ?? 'PHARMACIE';
   const natureCode = deferredNatureCode(kind);
+  const operationNumber = normalizeCpamOperationNumber(match.groups.opid);
   return rowWithCode({
     date,
     label:
@@ -510,6 +513,7 @@ function parseDeferredFranchise(
     reference: currentRef,
     natureCode,
     confidence: date ? 0.88 : 0.7,
+    ...(operationNumber ? { operationNumber } : {}),
   });
 }
 

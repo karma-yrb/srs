@@ -28,6 +28,8 @@ Décision : **extraction dès le départ** (OCR image, parse Excel ou PDF textue
 
 Critère : **même type de preuve** + **même date** + **même montant** + **même intitulé** + **même référence** si les deux sont renseignées, pour le **bénéficiaire actif**. Une dépense n’est pas un doublon d’une ligne CPAM, mutuelle ou virement. L’intitulé est comparé sans tenir compte de la casse, des accents ni de la ponctuation.
 
+Pour une **retenue différée** CPAM (franchise ou participation prélevée plus tard), le **numéro d’opération** entre parenthèses entre aussi dans la comparaison lorsqu’il est lu des deux côtés. Deux numéros différents : ce ne sont pas des doublons. Le même numéro : l’alerte reste. Un numéro absent reste compatible avec un ancien enregistrement. Les consultations et les pharmacies gardent la règle précédente. Les franchises à retenir et les honoraires de dispensation n’affichent pas ce numéro sur le relevé : leur comparaison ne change pas.
+
 - À l’**import** : si des lignes du lot correspondent déjà à des preuves existantes du même type (ou se répètent dans ces fichiers), une modal interne liste les lignes retenues, avec la cause (**déjà enregistrée** ou **déjà vue dans ces fichiers**). Au-delà de 8 lignes, le reliquat est annoncé. L’extraction ne retire aucune ligne en silence.
 - À la **validation** : bandeau d’alerte + badge ; actions **Ignorer ce doublon** (statut `ignoree`) ou **Conserver quand même** (confirmation explicite).
 - Liste **Preuves** : badge « Doublon » sur les lignes concernées.
@@ -80,7 +82,7 @@ Pour `releve_cpam`, un parseur dédié (`src/ocr/parseCpamReleve.ts`) lit le tab
 - sections **`pour [prénom] né(e) le …`** : ne garder que le bloc du **bénéficiaire actif** ; les autres « pour » sont ignorés ;
 - **multi-pages** : ne garder que le corps sous « Voici le détail des versements… » (re-coupé à chaque page) ; en-têtes/pieds (n° page, logo, assuré social, NIR, « Pour toute démarche », adresses) ignorés ; un acte page N + « réglé le » page N+1 reste le même bloc ;
 - **codes Ameli** : quantité / coefficient dans les parenthèses (`2 HD7`, `AMI 1.5`, `B 136.0`) ; `PFT` = participation forfaitaire à retenir ; franchises différées `PHARMACIE pour … né(e) le` sous « vos remboursements » ;
-- champs structurés persistés à l’import (`schemaVersion: 1`, optionnels) : **montant payé**, **base**, **taux**, **partie** (`remboursements` / `pour information`), **rôle** (versement à l’assuré, retenue prélevée, retenue constatée, acte d’information), **date de versement** et **total du lot** ;
+- champs structurés persistés à l’import (`schemaVersion: 1`, optionnels) : **montant payé**, **base**, **taux**, **partie** (`remboursements` / `pour information`), **rôle** (versement à l’assuré, retenue prélevée, retenue constatée, acte d’information), **date de versement**, **total du lot**, et **numéro d’opération** des retenues différées ;
 - totaux `le JJ/MM/AAAA : X euro(s)` enregistrés sur le lot d’import, hors des lignes à valider ; les lignes « vos remboursements » portent la date et le montant du total ;
 - les snapshots antérieurs, sans ces champs, restent lisibles ; les montants déjà saisis ne sont pas réécrits ;
 - PII (nom, adresse, date de naissance) **ignorées** ;

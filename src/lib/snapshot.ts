@@ -48,6 +48,7 @@ export function minimizeLine(line: ExtractedLine): ExtractedLine {
     role: _role,
     paymentDate: _paymentDate,
     paymentTotalCents: _paymentTotal,
+    operationNumber: _operationNumber,
     bankSource: _bankSource,
     bankClassification: _bankClassification,
     mutualLotId: _mutualLotId,

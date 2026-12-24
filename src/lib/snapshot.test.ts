@@ -200,6 +200,7 @@ describe('snapshot schemaVersion 1', () => {
       role: row.role,
       paymentDate: row.paymentDate,
       paymentTotalCents: row.paymentTotalCents,
+      operationNumber: row.operationNumber,
     }));
 
     const validated = pending.map((line) =>
@@ -277,6 +278,16 @@ describe('snapshot schemaVersion 1', () => {
     assert.equal(pharmacieInfo?.section, 'pour_information');
     assert.equal(pharmacieInfo?.role, 'acte_information');
     assert.equal(pharmacieInfo?.paidCents, 1276);
+    assert.equal(pharmacieInfo?.operationNumber, undefined);
+
+    const franchiseDifferee = loaded?.lines.find(
+      (line) =>
+        line.role === 'retenue_prelevee' &&
+        line.date === '2026-09-24' &&
+        line.amountCents === -100,
+    );
+    assert.equal(franchiseDifferee?.operationNumber, '2614464117');
+    assert.equal(franchiseDifferee?.rawText, undefined);
 
     assert.equal(
       loaded?.lines.some(

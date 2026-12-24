@@ -127,6 +127,7 @@ export default function SaisirSansFichierScreen() {
           amountCents: parsed.draft.amountCents,
           label: parsed.draft.label,
           reference: parsed.draft.reference,
+          operationNumber: parsed.draft.operationNumber,
           beneficiaryId: activeBeneficiaryId,
           confidence: 1,
           ocrSource: 'manual',
@@ -259,6 +260,13 @@ export default function SaisirSansFichierScreen() {
           label="Référence (facultatif)"
           value={form.reference}
           onChangeText={(reference) => patch({ reference })}
+        />
+      ) : null}
+      {isCpam ? (
+        <FieldEditor
+          label="Numéro d’opération (facultatif)"
+          value={form.operationNumber}
+          onChangeText={(operationNumber) => patch({ operationNumber })}
         />
       ) : null}
       {isMutuelle ? (

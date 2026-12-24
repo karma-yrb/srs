@@ -40,6 +40,17 @@ function optionalIsoDate(value: unknown): string | undefined {
     : undefined;
 }
 
+/** Numéro d’opération Ameli : uniquement les chiffres, 6 caractères ou plus. */
+export function normalizeCpamOperationNumber(
+  value: unknown,
+): string | undefined {
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    return undefined;
+  }
+  const digits = String(value).replace(/\D/g, '');
+  return digits.length >= 6 ? digits : undefined;
+}
+
 function optionalSection(value: unknown): CpamReleveSection | undefined {
   return typeof value === 'string' && SECTIONS.has(value as CpamReleveSection)
     ? (value as CpamReleveSection)
@@ -70,6 +81,7 @@ export function pickCpamPersistedLineFields(
   const role = optionalRole(source.role);
   const paymentDate = optionalIsoDate(source.paymentDate);
   const paymentTotalCents = optionalCents(source.paymentTotalCents);
+  const operationNumber = normalizeCpamOperationNumber(source.operationNumber);
   if (paidCents != null) next.paidCents = paidCents;
   if (baseCents != null) next.baseCents = baseCents;
   if (ratePercent != null) next.ratePercent = ratePercent;
@@ -77,6 +89,7 @@ export function pickCpamPersistedLineFields(
   if (role) next.role = role;
   if (paymentDate) next.paymentDate = paymentDate;
   if (paymentTotalCents != null) next.paymentTotalCents = paymentTotalCents;
+  if (operationNumber) next.operationNumber = operationNumber;
   return next;
 }
 

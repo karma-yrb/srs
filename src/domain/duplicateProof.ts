@@ -1,4 +1,5 @@
-import type { ExtractedLine, ProofType } from '@/types/preuve';
+import { normalizeCpamOperationNumber } from '@/domain/cpamPersistedFields';
+import type { CpamLineRole, ExtractedLine, ProofType } from '@/types/preuve';
 import { PROOF_TYPE_LABELS } from '@/types/preuve';
 import { formatDisplayDate, toStorageDate } from '@/utils/date';
 import { centsToEuroLabel } from '@/utils/money';
@@ -13,6 +14,13 @@ export type ProofIdentityFields = {
   beneficiaryId?: string;
   /** Un doublon compare uniquement des preuves du même type. */
   proofType?: ProofType;
+  natureCode?: string;
+  role?: CpamLineRole;
+  /**
+   * Numéro d’opération d’une retenue différée. Deux numéros renseignés et
+   * différents ≠ doublon. Consultations et pharmacies n’utilisent pas ce champ.
+   */
+  operationNumber?: string;
 };
 
 export type DuplicateDraftCause = 'recorded' | 'batch';
@@ -42,11 +50,80 @@ function normalizedReference(value: string | undefined): string {
   return (value ?? '').trim().toUpperCase();
 }
 
+const RETENUE_NATURE_CODES = new Set([
+  'FRT',
+  'FRR',
+  'PFT',
+  'PFR',
+  'PFH',
+  'HD1',
+  'HD2',
+  'HD4',
+  'HD7',
+  'HDR',
+  'HDA',
+  'HDE',
+]);
+
+/**
+ * Retenue du même jour visée par le numéro d’opération : franchise à retenir,
+ * franchise / participation différée, honoraire de dispensation.
+ * Une consultation ou une pharmacie n’entre pas dans cette liste.
+ */
+export function isCpamRetenueDuplicateLine(
+  fields: Pick<ProofIdentityFields, 'label' | 'natureCode' | 'role' | 'proofType'>,
+): boolean {
+  if (fields.proofType && fields.proofType !== 'releve_cpam') {
+    return false;
+  }
+  if (fields.role === 'retenue_prelevee' || fields.role === 'retenue_constatee') {
+    return true;
+  }
+  const nature = (fields.natureCode ?? '').trim().toUpperCase();
+  if (RETENUE_NATURE_CODES.has(nature)) {
+    return true;
+  }
+  return /franchise|participation\s+forfaitaire|honor\.?\s*disp|honoraire\s+de\s+dispensation/i.test(
+    fields.label ?? '',
+  );
+}
+
+function operationNumbersConflict(
+  left: ProofIdentityFields,
+  right: ProofIdentityFields,
+): boolean {
+  if (!isCpamRetenueDuplicateLine(left) || !isCpamRetenueDuplicateLine(right)) {
+    return false;
+  }
+  const leftOp = normalizeCpamOperationNumber(left.operationNumber);
+  const rightOp = normalizeCpamOperationNumber(right.operationNumber);
+  return Boolean(leftOp && rightOp && leftOp !== rightOp);
+}
+
+/** Identité de doublon d’une ligne déjà extraite, y compris le numéro d’opération. */
+export function proofIdentityFromLine(
+  line: ExtractedLine,
+): ProofIdentityFields {
+  return {
+    date: line.date,
+    amountCents: line.amountCents,
+    label: line.label,
+    reference: line.reference,
+    beneficiaryId: line.beneficiaryId,
+    proofType: line.proofType,
+    natureCode: line.natureCode,
+    role: line.role,
+    operationNumber: line.operationNumber,
+  };
+}
+
 /**
  * Même type + date + montant + intitulé + bénéficiaire.
  * Deux réfs renseignées et différentes ≠ doublon (ex. HD7).
  * Une réf absente (saisie manuelle) reste compatible avec une réf d’import.
  * Un type absent ou différent empêche le match.
+ * Pour une retenue, deux numéros d’opération renseignés et différents ≠ doublon.
+ * Un numéro absent reste compatible, pour les anciens enregistrements.
  */
 export function proofIdentitiesMatch(
   left: ProofIdentityFields,
@@ -90,6 +167,9 @@ export function proofIdentitiesMatch(
   if (leftRef && rightRef && leftRef !== rightRef) {
     return false;
   }
+  if (operationNumbersConflict(left, right)) {
+    return false;
+  }
   return true;
 }
 
@@ -107,10 +187,13 @@ export function proofDuplicateKey(
   const beneficiaryId = fields.beneficiaryId ?? fallbackBeneficiaryId ?? '';
   const reference = normalizedReference(fields.reference);
   const proofType = fields.proofType ?? '';
+  const operationNumber = isCpamRetenueDuplicateLine(fields)
+    ? (normalizeCpamOperationNumber(fields.operationNumber) ?? '')
+    : '';
   if (!date || !amount || !label || !beneficiaryId || !proofType) {
     return null;
   }
-  return `${proofType}|${beneficiaryId}|${date}|${amount}|${label}|${reference}`;
+  return `${proofType}|${beneficiaryId}|${date}|${amount}|${label}|${reference}|${operationNumber}`;
 }
 
 export function canCheckDuplicate(fields: ProofIdentityFields): boolean {
@@ -125,6 +208,7 @@ export function canCheckDuplicate(fields: ProofIdentityFields): boolean {
 
 /**
  * Doublons = même type + date + montant + intitulé + réf, même bénéficiaire.
+ * Une retenue ajoute le numéro d’opération quand les deux côtés le portent.
  * Les lignes `ignoree` ne comptent pas ; `excludeLineId` évite de se matcher soi-même.
  */
 export function findDuplicateLines(
@@ -147,14 +231,7 @@ export function findDuplicateLines(
     }
     return proofIdentitiesMatch(
       candidate,
-      {
-        date: line.date,
-        amountCents: line.amountCents,
-        label: line.label,
-        reference: line.reference,
-        beneficiaryId: line.beneficiaryId,
-        proofType: line.proofType,
-      },
+      proofIdentityFromLine(line),
       options?.fallbackBeneficiaryId,
     );
   });
@@ -266,6 +343,9 @@ export function describeDuplicateMatch(line: ExtractedLine): string {
   const reference = line.reference?.trim()
     ? ` · réf ${line.reference.trim()}`
     : '';
+  const operationNumber = line.operationNumber?.trim()
+    ? ` · n° ${line.operationNumber.trim()}`
+    : '';
   const status =
     line.validationStatus === 'classee'
       ? 'déjà classée'
@@ -274,5 +354,5 @@ export function describeDuplicateMatch(line: ExtractedLine): string {
         : line.validationStatus === 'a_valider'
           ? 'en cours de validation'
           : line.validationStatus;
-  return `${typeLabel} · ${label} · ${date} · ${amount}${reference} (${status})`;
+  return `${typeLabel} · ${label} · ${date} · ${amount}${reference}${operationNumber} (${status})`;
 }

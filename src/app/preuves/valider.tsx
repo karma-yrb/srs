@@ -236,6 +236,9 @@ export default function ValiderOcrScreen() {
         reference,
         beneficiaryId: line.beneficiaryId ?? activeBeneficiaryId,
         proofType: line.proofType,
+        natureCode: line.natureCode,
+        role: line.role,
+        operationNumber: line.operationNumber,
       },
       lines,
       {
