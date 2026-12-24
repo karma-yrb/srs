@@ -11,22 +11,30 @@ import {
 } from '@/domain/careCategory';
 import {
   mergePaymentTotals,
+  pickBankPersistedLineFields,
   pickCpamPersistedLineFields,
 } from '@/domain/cpamPersistedFields';
 import { countDuplicateDrafts } from '@/domain/duplicateProof';
+import {
+  EXCLUDED_ORGANISM_LABEL,
+  excludedRowsNotice,
+  partitionExcludedRows,
+} from '@/domain/excludedLines';
 import { type ImportKind } from '@/import/detectImport';
 import {
   MutuelleExcelFormatError,
   parseMutuelleExcelBuffer,
 } from '@/import/mutuelleExcel';
-import { fetchArrayBuffer, parseExcelBuffer } from '@/import/parseExcel';
+import { fetchArrayBuffer, parseExcelBufferDetailed } from '@/import/parseExcel';
 import { parsePdfBuffer } from '@/import/parsePdf';
 import { runOcrOnImages } from '@/ocr/runOcr';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import type {
+  BankPersistedLineFields,
   CpamPaymentTotal,
   CpamPersistedLineFields,
+  CpamReferenceAct,
   LineExtractionSource,
   ProofSourceKind,
   ProofType,
@@ -57,7 +65,35 @@ type LineDraft = {
   rawText?: string;
   confidence: number;
   ocrSource: LineExtractionSource;
-} & CpamPersistedLineFields;
+} & CpamPersistedLineFields &
+  BankPersistedLineFields;
+
+/** Texte d’une ligne extraite, pour la règle d’exclusion Macif. */
+function excludableText(row: {
+  rawText?: string;
+  label?: string;
+  reference?: string;
+}): string {
+  return [row.rawText, row.label, row.reference].filter(Boolean).join(' ');
+}
+
+/** Avis d’import affiché à la validation, jamais enregistré. */
+function composeImportNotice(input: {
+  excludedCount: number;
+  ignoredBankCount: number;
+  referenceActCount: number;
+}): string | undefined {
+  const parts = [
+    excludedRowsNotice(input.excludedCount),
+    input.ignoredBankCount > 0
+      ? `${input.ignoredBankCount} opération(s) bancaire(s) hors de ce parcours (autre sens, cotisations ou hors santé) non importée(s).`
+      : undefined,
+    input.referenceActCount > 0
+      ? `${input.referenceActCount} acte(s) réglé(s) par la CPAM au praticien gardé(s) en référence pour rapprocher vos paiements (pas des virements reçus).`
+      : undefined,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join('\n') : undefined;
+}
 
 function draftFromParsedRow(
   proofType: ProofType,
@@ -70,7 +106,8 @@ function draftFromParsedRow(
     rawText?: string;
     confidence: number;
     ocrSource: LineExtractionSource;
-  } & CpamPersistedLineFields,
+  } & CpamPersistedLineFields &
+    BankPersistedLineFields,
   beneficiaryId: string,
 ): LineDraft {
   return {
@@ -85,6 +122,7 @@ function draftFromParsedRow(
     confidence: row.confidence,
     ocrSource: row.ocrSource,
     ...pickCpamPersistedLineFields(row),
+    ...pickBankPersistedLineFields(row),
   };
 }
 
@@ -146,6 +184,7 @@ export function useImportProofBatch() {
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const runImport = useCallback(
     async (input: {
@@ -166,6 +205,7 @@ export function useImportProofBatch() {
 
       setBusy(true);
       setError(null);
+      setNotice(null);
       const isVirement = proofType === 'virement_banque';
       const isCpam = proofType === 'releve_cpam';
       const applyCareCategory = careCategoryAppliesToProofType(proofType);
@@ -179,6 +219,21 @@ export function useImportProofBatch() {
       try {
         const drafts: LineDraft[] = [];
         const paymentTotalLists: CpamPaymentTotal[][] = [];
+        const referenceActs: CpamReferenceAct[] = [];
+        let excludedCount = 0;
+        let ignoredBankCount = 0;
+        const keepRows = <T extends { rawText?: string; label?: string; reference?: string }>(
+          rows: T[],
+        ): T[] => {
+          const split = partitionExcludedRows(rows, excludableText);
+          excludedCount += split.excludedCount;
+          return split.kept;
+        };
+        const addReferenceActs = (acts: CpamReferenceAct[] | undefined) => {
+          for (const act of acts ?? []) {
+            referenceActs.push({ ...act, beneficiaryId: activeBeneficiaryId });
+          }
+        };
         const imageFiles = files.filter((file) => file.kind === 'image');
         const excelFiles = files.filter((file) => file.kind === 'excel');
         const pdfFiles = files.filter((file) => file.kind === 'pdf');
@@ -204,8 +259,10 @@ export function useImportProofBatch() {
             importCategory,
             cpamOptions,
           );
+          excludedCount += ocrParse.excludedCount ?? 0;
+          addReferenceActs(ocrParse.referenceActs);
           const kept = filterRowsForActiveBeneficiary(
-            ocrParse.rows,
+            keepRows(ocrParse.rows),
             activeBeneficiary,
             beneficiaries,
           );
@@ -227,7 +284,15 @@ export function useImportProofBatch() {
           try {
             const buffer = await fetchArrayBuffer(excel.uri);
             if (isMutuelle) {
-              const rows = parseMutuelleExcelBuffer(buffer);
+              const allRows = parseMutuelleExcelBuffer(buffer);
+              const rows = keepRows(allRows);
+              if (rows.length === 0 && allRows.length > 0) {
+                fileFailures.push({
+                  fileName,
+                  reason: `Seulement des lignes ${EXCLUDED_ORGANISM_LABEL}, ignorées`,
+                });
+                continue;
+              }
               if (rows.length === 0) {
                 fileFailures.push({
                   fileName,
@@ -253,11 +318,22 @@ export function useImportProofBatch() {
               continue;
             }
 
-            const rows = parseExcelBuffer(buffer, proofType, importCategory);
+            const parsedExcel = parseExcelBufferDetailed(
+              buffer,
+              proofType,
+              importCategory,
+            );
+            excludedCount += parsedExcel.excludedCount;
+            ignoredBankCount += parsedExcel.ignoredCount;
+            const rows = keepRows(parsedExcel.rows);
             if (rows.length === 0) {
               fileFailures.push({
                 fileName,
-                reason: `Aucune ligne ${careLabel.toLowerCase()} exploitable`,
+                reason: parsedExcel.bankOperations
+                  ? isVirement
+                    ? 'Export bancaire lu : aucun crédit CPAM ou mutuelle dans ce fichier'
+                    : 'Export bancaire lu : aucun paiement de soin dans ce fichier'
+                  : `Aucune ligne ${careLabel.toLowerCase()} exploitable`,
               });
               continue;
             }
@@ -302,7 +378,13 @@ export function useImportProofBatch() {
                 importCategory,
                 cpamOptions,
               );
-              const rows = parsedPdf.rows;
+              excludedCount += parsedPdf.excludedCount ?? 0;
+              addReferenceActs(parsedPdf.referenceActs);
+              const rows = keepRows(parsedPdf.rows);
+              if (rows.length === 0 && (parsedPdf.referenceActs?.length ?? 0) > 0) {
+                successFileNames.push(fileName);
+                continue;
+              }
               if (rows.length === 0) {
                 fileFailures.push({
                   fileName,
@@ -355,7 +437,34 @@ export function useImportProofBatch() {
           }
         }
 
+        const importNotice = composeImportNotice({
+          excludedCount,
+          ignoredBankCount,
+          referenceActCount: referenceActs.length,
+        });
+
+        if (drafts.length === 0 && referenceActs.length > 0) {
+          createBatchWithLines({
+            proofType,
+            drafts: [],
+            sourceKind: uniqueSourceKind(files.map((file) => file.kind)),
+            sourceFileNames:
+              successFileNames.length > 0 ? successFileNames : undefined,
+            paymentTotals: mergePaymentTotals(paymentTotalLists),
+            referenceActs,
+          });
+          setNotice(
+            `${importNotice ?? ''}\nAucune ligne à valider dans ce relevé.`.trim(),
+          );
+          return;
+        }
+
         if (drafts.length === 0) {
+          if (excludedCount > 0 && fileFailures.length === 0) {
+            throw new Error(
+              `Aucune ligne de santé : ${excludedCount} ligne(s) ${EXCLUDED_ORGANISM_LABEL} ignorée(s).`,
+            );
+          }
           if (fileFailures.length > 0) {
             throw new Error(
               `Aucun fichier exploitable.\n${formatFileFailures(fileFailures)}`,
@@ -365,7 +474,7 @@ export function useImportProofBatch() {
             isMutuelle
               ? 'Aucune ligne exploitable dans le modèle mutuelle. Vérifiez Date des soins, Date du virement, Montant et Intitulé, puis réessayez.'
               : isVirement
-                ? 'Aucun virement CPAM trouvé (crédits « VIREMENT DE CPAM » ou « VIREMENT INSTANTANE » + « Remboursements CPAM »). Cotisations, virements perso et remises de chèques sont ignorés.'
+                ? 'Aucun crédit CPAM ou mutuelle trouvé (« VIREMENT DE CPAM », « … PRESTATIONS SANTE », mutuelle…). Cotisations, virements perso et remises de chèques sont ignorés.'
                 : applyCareCategory
                   ? `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}. Changez de catégorie (Consultation / Pharmacie), de bénéficiaire actif, ou vérifiez le fichier.`
                   : `Aucune ligne ${careLabel.toLowerCase()} pour ${activeName}. Changez de bénéficiaire actif, ou vérifiez le fichier.`,
@@ -415,6 +524,7 @@ export function useImportProofBatch() {
             sourceFileNames.length > 0 ? sourceFileNames : undefined,
           note: composeBatchNote(kinds, fileFailures),
           paymentTotals: paymentTotals.length > 0 ? paymentTotals : undefined,
+          referenceActs: referenceActs.length > 0 ? referenceActs : undefined,
         });
 
         const firstLineId = pendingLineIds[0];
@@ -426,6 +536,7 @@ export function useImportProofBatch() {
               ...(fileFailures.length > 0
                 ? { importFailures: formatFileFailures(fileFailures) }
                 : {}),
+              ...(importNotice ? { importNotice } : {}),
             },
           });
         } else {
@@ -455,6 +566,7 @@ export function useImportProofBatch() {
     busy,
     error,
     setError,
+    notice,
     runImport,
   };
 }

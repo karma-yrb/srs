@@ -2,9 +2,13 @@ import {
   isCpamInformationLine,
   isCpamRetenueARetenirLabel,
 } from '@/domain/cpamLineRole';
-import { pickCpamPersistedLineFields } from '@/domain/cpamPersistedFields';
+import {
+  pickBankPersistedLineFields,
+  pickCpamPersistedLineFields,
+} from '@/domain/cpamPersistedFields';
 import { minimizeValidatedLine } from '@/domain/validatePaymentCare';
 import type {
+  BankPersistedLineFields,
   CpamPersistedLineFields,
   ExtractedLine,
   LineExtractionSource,
@@ -22,7 +26,8 @@ export type CpamImportDraft = {
   rawText?: string;
   confidence: number;
   ocrSource: LineExtractionSource;
-} & CpamPersistedLineFields;
+} & CpamPersistedLineFields &
+  BankPersistedLineFields;
 
 /**
  * Construit les lignes d’un import.
@@ -59,6 +64,7 @@ export function buildImportedExtractedLines(input: {
       validationStatus: 'a_valider',
       ocrSource: draft.ocrSource,
       ...persisted,
+      ...pickBankPersistedLineFields(draft),
       ...(role ? { role } : {}),
     };
     if (isCpamInformationLine(line)) {

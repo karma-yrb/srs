@@ -1,7 +1,11 @@
 import type {
+  BankClassification,
+  BankCreditSource,
+  BankPersistedLineFields,
   CpamLineRole,
   CpamPaymentTotal,
   CpamPersistedLineFields,
+  CpamReferenceAct,
   CpamReleveSection,
 } from '@/types/preuve';
 
@@ -93,6 +97,75 @@ export function normalizePaymentTotals(
     if (date && amountCents != null) {
       next.push({ date, amountCents });
     }
+  }
+  return next.length > 0 ? next : undefined;
+}
+
+const BANK_SOURCES = new Set<BankCreditSource>(['cpam', 'mutuelle']);
+const BANK_CLASSIFICATIONS = new Set<BankClassification>([
+  'libelle',
+  'categorie_banque',
+  'incertain',
+]);
+
+/** Champs bancaires : niveau de classement et émetteur, rien d’autre. */
+export function pickBankPersistedLineFields(
+  source: BankPersistedLineFields | null | undefined,
+): BankPersistedLineFields {
+  if (!source) {
+    return {};
+  }
+  const next: BankPersistedLineFields = {};
+  if (
+    typeof source.bankSource === 'string' &&
+    BANK_SOURCES.has(source.bankSource)
+  ) {
+    next.bankSource = source.bankSource;
+  }
+  if (
+    typeof source.bankClassification === 'string' &&
+    BANK_CLASSIFICATIONS.has(source.bankClassification)
+  ) {
+    next.bankClassification = source.bankClassification;
+  }
+  return next;
+}
+
+/** Actes réglés au professionnel valides uniquement. */
+export function normalizeReferenceActs(
+  acts: unknown,
+): CpamReferenceAct[] | undefined {
+  if (!Array.isArray(acts) || acts.length === 0) {
+    return undefined;
+  }
+  const next: CpamReferenceAct[] = [];
+  for (const item of acts) {
+    if (!item || typeof item !== 'object') {
+      continue;
+    }
+    const raw = item as CpamReferenceAct;
+    const date = optionalIsoDate(raw.date);
+    const paidCents = optionalCents(raw.paidCents);
+    const settledCents = optionalCents(raw.settledCents);
+    if (!date || paidCents == null || settledCents == null) {
+      continue;
+    }
+    const act: CpamReferenceAct = {
+      date,
+      natureCodes:
+        typeof raw.natureCodes === 'string' ? raw.natureCodes.slice(0, 40) : '',
+      paidCents,
+      settledCents,
+    };
+    const settledDate = optionalIsoDate(raw.settledDate);
+    if (settledDate) act.settledDate = settledDate;
+    if (typeof raw.reference === 'string' && raw.reference) {
+      act.reference = raw.reference;
+    }
+    if (typeof raw.beneficiaryId === 'string' && raw.beneficiaryId) {
+      act.beneficiaryId = raw.beneficiaryId;
+    }
+    next.push(act);
   }
   return next.length > 0 ? next : undefined;
 }

@@ -5,11 +5,17 @@ import {
   type CareImportCategory,
 } from '@/domain/careCategory';
 import { isCpamTiersPayantLine } from '@/domain/cpamTiersPayant';
+import { mentionsExcludedOrganism } from '@/domain/excludedLines';
+import {
+  bankSourceForKind,
+  looksLikeBankOperationsSheet,
+  parseBankOperationsRows,
+} from '@/import/bankOperationsExcel';
 import {
   banqueCreditRawSummary,
   isCpamBankCreditLabel,
   looksLikeBanqueReleve,
-  parseBanqueReleveText,
+  parseBanqueReleveDetailed,
 } from '@/ocr/parseBanqueReleve';
 import {
   extractAmountCents,
@@ -18,7 +24,12 @@ import {
   extractReference,
   parseOcrText,
 } from '@/ocr/parseOcrText';
-import type { LineExtractionSource, ProofType } from '@/types/preuve';
+import type {
+  BankPersistedLineFields,
+  LineExtractionSource,
+  ProofType,
+} from '@/types/preuve';
+import { centsToPlainEuro } from '@/utils/money';
 import { normalizeSearchText } from '@/utils/text';
 
 export type ExcelParsedRow = {
@@ -32,6 +43,16 @@ export type ExcelParsedRow = {
   confidence: number;
   rawText: string;
   ocrSource: LineExtractionSource;
+} & BankPersistedLineFields;
+
+export type ExcelParseResult = {
+  rows: ExcelParsedRow[];
+  /** Lignes Macif écartées (comptées, rien n’est conservé). */
+  excludedCount: number;
+  /** Export bancaire « opérations » reconnu. */
+  bankOperations: boolean;
+  /** Lignes bancaires hors du parcours choisi (autre sens, cotisations, hors santé). */
+  ignoredCount: number;
 };
 
 const DATE_HEADERS = ['date', 'jour', 'caredate', 'care_date', 'datedusoins'];
@@ -260,6 +281,58 @@ export function parseExcelBuffer(
   proofType: ProofType,
   careCategory?: CareImportCategory,
 ): ExcelParsedRow[] {
+  return parseExcelBufferDetailed(data, proofType, careCategory).rows;
+}
+
+/**
+ * Export bancaire « opérations » : « Virements reçus » garde les crédits CPAM
+ * et mutuelle, « Dépenses engagées » les paiements de soins. Montant en
+ * valeur absolue, sens porté par le parcours.
+ */
+function bankOperationsToExcelRows(
+  rows: (string | number | Date | null)[][],
+  proofType: ProofType,
+): ExcelParseResult {
+  const parsed = parseBankOperationsRows(rows);
+  const kept: ExcelParsedRow[] = [];
+  let ignoredCount = 0;
+  for (const row of parsed.rows) {
+    const wanted =
+      proofType === 'virement_banque'
+        ? row.kind === 'credit_cpam' || row.kind === 'credit_mutuelle'
+        : row.kind === 'paiement_soin';
+    if (!wanted) {
+      ignoredCount += 1;
+      continue;
+    }
+    const amountCents = Math.abs(row.amountCents);
+    const bankSource = bankSourceForKind(row.kind);
+    kept.push({
+      date: row.operationDate,
+      amountCents,
+      label: row.label,
+      confidence: row.confidence,
+      rawText: [row.operationDate, row.label, centsToPlainEuro(amountCents)].join(
+        ' · ',
+      ),
+      ocrSource: 'excel',
+      bankClassification: row.classification,
+      ...(bankSource ? { bankSource } : {}),
+    });
+  }
+  return {
+    rows: kept,
+    excludedCount: parsed.excludedCount,
+    bankOperations: true,
+    ignoredCount,
+  };
+}
+
+export function parseExcelBufferDetailed(
+  data: ArrayBuffer,
+  proofType: ProofType,
+  careCategory?: CareImportCategory,
+): ExcelParseResult {
   if (proofType === 'releve_mutuelle') {
     throw new Error(
       'Pour la mutuelle, utilisez le modèle Excel SRS (bouton « Télécharger le modèle ») — parse générique désactivé.',
@@ -271,7 +344,7 @@ export function parseExcelBuffer(
   });
   const sheetName = workbook.SheetNames[0];
   if (!sheetName) {
-    return [];
+    return { rows: [], excludedCount: 0, bankOperations: false, ignoredCount: 0 };
   }
   const sheet = workbook.Sheets[sheetName];
   const rows = XLSX.utils.sheet_to_json<(string | number | Date | null)[]>(
@@ -284,25 +357,40 @@ export function parseExcelBuffer(
   );
 
   if (rows.length === 0) {
-    return [];
+    return { rows: [], excludedCount: 0, bankOperations: false, ignoredCount: 0 };
   }
 
+  if (
+    (proofType === 'virement_banque' || proofType === 'paiement_soin') &&
+    looksLikeBankOperationsSheet(rows)
+  ) {
+    return bankOperationsToExcelRows(rows, proofType);
+  }
+
+  let excludedCount = 0;
   const flat = rows
     .map((row) => (row ?? []).map(cellToString).filter(Boolean).join('  '))
     .filter(Boolean)
     .join('\n');
 
   if (proofType === 'virement_banque' && looksLikeBanqueReleve(flat)) {
-    const bankRows = parseBanqueReleveText(flat);
-    if (bankRows.length > 0) {
-      return bankRows.map((parsed) => ({
-        date: parsed.date,
-        amountCents: parsed.amountCents,
-        label: parsed.label,
-        confidence: parsed.confidence,
-        rawText: banqueCreditRawSummary(parsed),
-        ocrSource: 'excel' as const,
-      }));
+    const banque = parseBanqueReleveDetailed(flat);
+    if (banque.rows.length > 0) {
+      return {
+        rows: banque.rows.map((parsed) => ({
+          date: parsed.date,
+          amountCents: parsed.amountCents,
+          label: parsed.label,
+          confidence: parsed.confidence,
+          rawText: banqueCreditRawSummary(parsed),
+          ocrSource: 'excel' as const,
+          bankSource: 'cpam' as const,
+          bankClassification: 'libelle' as const,
+        })),
+        excludedCount: banque.excludedCount,
+        bankOperations: false,
+        ignoredCount: 0,
+      };
     }
     // Layout BP reconnu mais parse vide (tableau Date / Crédit / Libellé) :
     // repli sur le parseur colonnes ci-dessous.
@@ -347,6 +435,10 @@ export function parseExcelBuffer(
 
     // Ligne Excel = règlement tiers payant CPAM → aucune entrée.
     const rowText = cells.filter(Boolean).join(' ');
+    if (mentionsExcludedOrganism(rowText)) {
+      excludedCount += 1;
+      continue;
+    }
     if (isCpamTiersPayantLine(rowText)) {
       continue;
     }
@@ -433,10 +525,11 @@ export function parseExcelBuffer(
       ? results.filter((row) => isCpamBankCreditLabel(row.label ?? row.rawText))
       : results;
 
-  if (!careCategory || !careCategoryAppliesToProofType(proofType)) {
-    return scoped;
-  }
-  return filterRowsByCareCategory(scoped, careCategory);
+  const filtered =
+    !careCategory || !careCategoryAppliesToProofType(proofType)
+      ? scoped
+      : filterRowsByCareCategory(scoped, careCategory);
+  return { rows: filtered, excludedCount, bankOperations: false, ignoredCount: 0 };
 }
 
 export async function fetchArrayBuffer(uri: string): Promise<ArrayBuffer> {

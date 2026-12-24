@@ -15,7 +15,7 @@ import {
 import {
   banqueCreditRawSummary,
   looksLikeBanqueReleve,
-  parseBanqueReleveText,
+  parseBanqueReleveDetailed,
 } from '@/ocr/parseBanqueReleve';
 import {
   extractAmountCents,
@@ -23,8 +23,10 @@ import {
   parseOcrText,
 } from '@/ocr/parseOcrText';
 import type {
+  BankPersistedLineFields,
   CpamPaymentTotal,
   CpamPersistedLineFields,
+  CpamReferenceAct,
   LineExtractionSource,
   ProofType,
 } from '@/types/preuve';
@@ -38,11 +40,15 @@ export type PdfParsedRow = {
   confidence: number;
   rawText: string;
   ocrSource: LineExtractionSource;
-} & CpamPersistedLineFields;
+} & CpamPersistedLineFields &
+  BankPersistedLineFields;
 
 export type PdfParseResult = {
   rows: PdfParsedRow[];
   paymentTotals: CpamPaymentTotal[];
+  referenceActs?: CpamReferenceAct[];
+  /** Lignes Macif écartées. */
+  excludedCount?: number;
 };
 
 type PdfjsTextItem = {
@@ -201,15 +207,19 @@ export async function parsePdfBuffer(
   }
 
   if (proofType === 'virement_banque' && looksLikeBanqueReleve(fullText)) {
+    const banque = parseBanqueReleveDetailed(fullText);
     return {
       paymentTotals: [],
-      rows: parseBanqueReleveText(fullText).map((parsed) => ({
+      excludedCount: banque.excludedCount,
+      rows: banque.rows.map((parsed) => ({
         date: parsed.date,
         amountCents: parsed.amountCents,
         label: parsed.label,
         confidence: Math.max(0.55, parsed.confidence),
         rawText: banqueCreditRawSummary(parsed),
         ocrSource: 'pdf' as const,
+        bankSource: 'cpam' as const,
+        bankClassification: 'libelle' as const,
       })),
     };
   }
@@ -222,9 +232,15 @@ export async function parsePdfBuffer(
     // Conserver `\f` : le parseur CPAM retire en-têtes/pieds page par page.
     // Relevé mensuel : pas de filtre Consultation / Pharmacie.
     const parsedReleve = parseCpamReleveForImport(fullText, options);
-    if (parsedReleve.rows.length > 0) {
+    if (
+      parsedReleve.rows.length > 0 ||
+      parsedReleve.referenceActs.length > 0 ||
+      parsedReleve.excludedCount > 0
+    ) {
       return {
         paymentTotals: parsedReleve.paymentTotals,
+        referenceActs: parsedReleve.referenceActs,
+        excludedCount: parsedReleve.excludedCount,
         rows: parsedReleve.rows.map((parsed) => ({
           ...parsed,
           confidence: Math.max(0.55, parsed.confidence),

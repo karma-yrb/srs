@@ -38,6 +38,39 @@ export type CpamPaymentTotal = {
   amountCents: number;
 };
 
+/** Émetteur d’un crédit bancaire, déduit du libellé à l’import. */
+export type BankCreditSource = 'cpam' | 'mutuelle';
+
+/**
+ * Comment une ligne bancaire a été classée en soin ou en crédit :
+ * libellé explicite, catégorie de la banque seule, ou incertain.
+ * Seul ce niveau est conservé, jamais la catégorie elle-même.
+ */
+export type BankClassification = 'libelle' | 'categorie_banque' | 'incertain';
+
+export type BankPersistedLineFields = {
+  bankSource?: BankCreditSource;
+  bankClassification?: BankClassification;
+};
+
+/**
+ * Acte CPAM réglé directement au professionnel (« réglé le … au destinataire »).
+ * Soin de référence pour rapprocher un paiement : jamais une ligne à valider,
+ * jamais un virement reçu.
+ */
+export type CpamReferenceAct = {
+  date: string;
+  /** Codes nature du groupe, ex. `G + MCG`. */
+  natureCodes: string;
+  /** Somme de la colonne « montant payé », en centimes. */
+  paidCents: number;
+  /** Montant réglé par la CPAM au professionnel, en centimes. */
+  settledCents: number;
+  settledDate?: string;
+  reference?: string;
+  beneficiaryId?: EntityId;
+};
+
 /**
  * Champs CPAM optionnels (schemaVersion 1). Absents des anciens snapshots
  * et des imports Excel tabulaires / tickets.
@@ -89,7 +122,8 @@ export type ExtractedLine = {
   validationStatus: ExtractedLineValidationStatus;
   careExpenseId?: EntityId;
   ocrSource: LineExtractionSource;
-} & CpamPersistedLineFields;
+} & CpamPersistedLineFields &
+  BankPersistedLineFields;
 
 export type ProofBatch = {
   id: EntityId;
@@ -104,6 +138,8 @@ export type ProofBatch = {
    * et imports hors relevé Ameli n’en ont pas.
    */
   paymentTotals?: CpamPaymentTotal[];
+  /** Actes réglés par la CPAM au professionnel, pour rapprocher les paiements. */
+  referenceActs?: CpamReferenceAct[];
 };
 
 /** Libellés alignés sur le parcours menu (CPAM / mutuelle restent séparés). */
@@ -112,6 +148,12 @@ export const PROOF_TYPE_LABELS: Record<ProofType, string> = {
   releve_cpam: 'Remboursements annoncés · CPAM',
   releve_mutuelle: 'Remboursements annoncés · Mutuelle',
   virement_banque: 'Virements reçus',
+};
+
+export const BANK_CLASSIFICATION_LABELS: Record<BankClassification, string> = {
+  libelle: 'Classée par le libellé bancaire',
+  categorie_banque: 'Classée par la catégorie de la banque seule : vérifiez que c’est un soin',
+  incertain: 'Confiance basse : libellé et catégorie peu explicites',
 };
 
 export const PROOF_TYPES: ProofType[] = [

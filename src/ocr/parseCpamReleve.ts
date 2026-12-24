@@ -16,10 +16,12 @@ import {
   pickCpamPersistedLineFields,
   stampPaymentTotalCents,
 } from '@/domain/cpamPersistedFields';
+import { mentionsExcludedOrganism } from '@/domain/excludedLines';
 import type { ParsedOcrFields } from '@/ocr/parseOcrText';
 import type {
   CpamLineRole,
   CpamPaymentTotal,
+  CpamReferenceAct,
   CpamReleveSection,
 } from '@/types/preuve';
 
@@ -114,6 +116,10 @@ export type { CpamLineRole, CpamPaymentTotal, CpamReleveSection };
 export type CpamParsedReleve = {
   rows: CpamParsedRow[];
   paymentTotals: CpamPaymentTotal[];
+  /** Actes hors pharmacie réglés au professionnel : référence, pas des lignes. */
+  referenceActs: CpamReferenceAct[];
+  /** Lignes Macif écartées. */
+  excludedCount: number;
 };
 
 export type CpamParsedRow = ParsedOcrFields & {
@@ -602,14 +608,14 @@ export function parseCpamReleve(
   options?: ParseCpamReleveOptions,
 ): CpamParsedReleve {
   if (!text.trim()) {
-    return { rows: [], paymentTotals: [] };
+    return { rows: [], paymentTotals: [], referenceActs: [], excludedCount: 0 };
   }
 
   // Multi-pages PDF : `\f` conservé jusqu’ici pour retirer chrome page par page.
   const prepared = prepareAmeliReleveText(text);
   const normalized = normalizeCpamText(prepared || text);
   if (!looksLikeCpamReleve(normalized) && !looksLikeCpamReleve(text)) {
-    return { rows: [], paymentTotals: [] };
+    return { rows: [], paymentTotals: [], referenceActs: [], excludedCount: 0 };
   }
 
   const activeFirstName = options?.activeFirstName?.trim() || undefined;
@@ -688,6 +694,8 @@ export function parseCpamReleve(
 
   const rows: CpamParsedRow[] = [];
   const paymentTotals: CpamPaymentTotal[] = [];
+  const referenceActs: CpamReferenceAct[] = [];
+  let excludedCount = 0;
   let currentRef: string | undefined;
   let lastActeDate: string | undefined;
   let pastHeader = false;
@@ -696,6 +704,10 @@ export function parseCpamReleve(
   let groupStartIndex = 0;
 
   for (const line of lines) {
+    if (mentionsExcludedOrganism(line)) {
+      excludedCount += 1;
+      continue;
+    }
     if (SECTION_REMBOURSEMENTS_RE.test(line)) {
       currentSection = 'remboursements';
       pastHeader = true;
@@ -763,6 +775,10 @@ export function parseCpamReleve(
     if (isCpamTiersPayantLine(line)) {
       const group = rows.slice(groupStartIndex);
       if (shouldDropCpamBlockClosedByTiersPayant(group)) {
+        const act = referenceActFromGroup(group, line, currentRef);
+        if (act) {
+          referenceActs.push(act);
+        }
         rows.length = groupStartIndex;
       }
       groupStartIndex = rows.length;
@@ -794,7 +810,50 @@ export function parseCpamReleve(
     rows.push(parsed);
   }
 
-  return { rows, paymentTotals };
+  return { rows, paymentTotals, referenceActs, excludedCount };
+}
+
+const SETTLED_RE =
+  /r[eé]gl[eé]\s+le\s+(\d{2})\/(\d{2})\/(\d{4}).*?(-?\d{1,3}(?:[\s\u00a0]\d{3})*[.,]\d{2})\s*(?:euro|€)/i;
+
+/**
+ * Acte de référence d’un bloc réglé au professionnel : codes, montant payé
+ * et part CPAM réglée au praticien. Les retenues ne comptent pas.
+ */
+function referenceActFromGroup(
+  group: CpamParsedRow[],
+  settleLine: string,
+  reference: string | undefined,
+): CpamReferenceAct | undefined {
+  const acts = group.filter(
+    (row) => row.date && row.paidCents != null && row.paidCents > 0,
+  );
+  if (acts.length === 0) {
+    return undefined;
+  }
+  const paidCents = acts.reduce((sum, row) => sum + (row.paidCents ?? 0), 0);
+  const settled = settleLine.match(SETTLED_RE);
+  const settledFromLine = settled ? parseEuroToCents(settled[4]) : undefined;
+  const settledCents =
+    settledFromLine ??
+    acts.reduce((sum, row) => sum + Math.max(0, row.amountCents), 0);
+  const codes = [
+    ...new Set(
+      acts
+        .map((row) => row.natureCode ?? row.code)
+        .filter((code): code is string => Boolean(code)),
+    ),
+  ];
+  return {
+    date: acts[0].date!,
+    natureCodes: codes.join(' + '),
+    paidCents,
+    settledCents,
+    ...(settled
+      ? { settledDate: toIsoDate(settled[1], settled[2], settled[3]) }
+      : {}),
+    ...(reference ? { reference } : {}),
+  };
 }
 
 /**
@@ -835,11 +894,18 @@ export function cpamRowsToOcrFields(
 export function parseCpamReleveForImport(
   text: string,
   options?: ParseCpamReleveOptions,
-): { rows: ParsedOcrFields[]; paymentTotals: CpamPaymentTotal[] } {
+): {
+  rows: ParsedOcrFields[];
+  paymentTotals: CpamPaymentTotal[];
+  referenceActs: CpamReferenceAct[];
+  excludedCount: number;
+} {
   const releve = parseCpamReleve(text, options);
   return {
     rows: cpamRowsToOcrFields(releve.rows, releve.paymentTotals),
     paymentTotals: releve.paymentTotals,
+    referenceActs: releve.referenceActs,
+    excludedCount: releve.excludedCount,
   };
 }
 

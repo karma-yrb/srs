@@ -1,6 +1,8 @@
 import type { TagEntry } from '@/domain/careTags';
 import {
   normalizePaymentTotals,
+  normalizeReferenceActs,
+  pickBankPersistedLineFields,
   pickCpamPersistedLineFields,
 } from '@/domain/cpamPersistedFields';
 import type { ExtractedLine, ProofBatch } from '@/types/preuve';
@@ -45,21 +47,30 @@ export function minimizeLine(line: ExtractedLine): ExtractedLine {
     role: _role,
     paymentDate: _paymentDate,
     paymentTotalCents: _paymentTotal,
+    bankSource: _bankSource,
+    bankClassification: _bankClassification,
     ...rest
   } = line;
   return {
     ...rest,
     ...pickCpamPersistedLineFields(line),
+    ...pickBankPersistedLineFields(line),
   };
 }
 
 function minimizeBatch(batch: ProofBatch): ProofBatch {
+  const {
+    paymentTotals: _totals,
+    referenceActs: _acts,
+    ...rest
+  } = batch;
   const paymentTotals = normalizePaymentTotals(batch.paymentTotals);
-  if (!paymentTotals) {
-    const { paymentTotals: _totals, ...rest } = batch;
-    return rest;
-  }
-  return { ...batch, paymentTotals };
+  const referenceActs = normalizeReferenceActs(batch.referenceActs);
+  return {
+    ...rest,
+    ...(paymentTotals ? { paymentTotals } : {}),
+    ...(referenceActs ? { referenceActs } : {}),
+  };
 }
 
 export function buildSnapshot(input: {

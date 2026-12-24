@@ -4,6 +4,7 @@
  * Ignore cotisations, virements perso, remises de chèques, références et noms.
  */
 
+import { mentionsExcludedOrganism } from '@/domain/excludedLines';
 import { centsToPlainEuro } from '@/utils/money';
 import { normalizeSearchText } from '@/utils/text';
 
@@ -186,13 +187,26 @@ export function parseBanqueReleveText(
   text: string,
   options: ParseBanqueReleveOptions = {},
 ): BanqueCpamCredit[] {
+  return parseBanqueReleveDetailed(text, options).rows;
+}
+
+/** Comme `parseBanqueReleveText`, avec le nombre d’opérations Macif écartées. */
+export function parseBanqueReleveDetailed(
+  text: string,
+  options: ParseBanqueReleveOptions = {},
+): { rows: BanqueCpamCredit[]; excludedCount: number } {
   const fallbackYear = options.defaultYear ?? new Date().getFullYear();
   const year = detectYear(text, fallbackYear);
   const ops = collectOperations(text);
   const rows: BanqueCpamCredit[] = [];
+  let excludedCount = 0;
 
   for (const op of ops) {
     const combined = [op.head, ...op.extra].join(' ');
+    if (mentionsExcludedOrganism(combined)) {
+      excludedCount += 1;
+      continue;
+    }
     if (!isCpamBankCreditLabel(combined) && !isCpamBankCreditLabel(op.head)) {
       continue;
     }
@@ -209,7 +223,7 @@ export function parseBanqueReleveText(
     });
   }
 
-  return rows;
+  return { rows, excludedCount };
 }
 
 export function banqueCreditRawSummary(row: BanqueCpamCredit): string {

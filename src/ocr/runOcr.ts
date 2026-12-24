@@ -5,7 +5,9 @@ import {
 } from '@/domain/careCategory';
 import { isCpamTiersPayantLine } from '@/domain/cpamTiersPayant';
 import type {
+  BankPersistedLineFields,
   CpamPaymentTotal,
+  CpamReferenceAct,
   LineExtractionSource,
   ProofType,
 } from '@/types/preuve';
@@ -18,7 +20,7 @@ import {
   banqueCreditRawSummary,
   fallbackBanqueDemoText,
   looksLikeBanqueReleve,
-  parseBanqueReleveText,
+  parseBanqueReleveDetailed,
 } from '@/ocr/parseBanqueReleve';
 import {
   fallbackDemoText,
@@ -27,15 +29,19 @@ import {
 } from '@/ocr/parseOcrText';
 import { centsToPlainEuro } from '@/utils/money';
 
-export type OcrRunResult = ParsedOcrFields & {
-  /** Texte brut temporaire — purgé à la validation. */
-  rawText: string;
-  ocrSource: Exclude<LineExtractionSource, 'excel' | 'pdf'>;
-};
+export type OcrRunResult = ParsedOcrFields &
+  BankPersistedLineFields & {
+    /** Texte brut temporaire — purgé à la validation. */
+    rawText: string;
+    ocrSource: Exclude<LineExtractionSource, 'excel' | 'pdf'>;
+  };
 
 export type OcrParseResult = {
   rows: OcrRunResult[];
   paymentTotals: CpamPaymentTotal[];
+  referenceActs?: CpamReferenceAct[];
+  /** Lignes Macif écartées. */
+  excludedCount?: number;
 };
 
 async function tryNativeExtract(imageUri: string): Promise<string[] | null> {
@@ -65,16 +71,19 @@ function parseImageLines(
   const fullText = rawLines.join('\n');
 
   if (proofType === 'virement_banque' && looksLikeBanqueReleve(fullText)) {
-    const bankRows = parseBanqueReleveText(fullText);
+    const banque = parseBanqueReleveDetailed(fullText);
     return {
       paymentTotals: [],
-      rows: bankRows.map((parsed) => ({
+      excludedCount: banque.excludedCount,
+      rows: banque.rows.map((parsed) => ({
         date: parsed.date,
         amountCents: parsed.amountCents,
         label: parsed.label,
         confidence: parsed.confidence,
         rawText: banqueCreditRawSummary(parsed),
         ocrSource,
+        bankSource: 'cpam' as const,
+        bankClassification: 'libelle' as const,
       })),
     };
   }
@@ -84,9 +93,15 @@ function parseImageLines(
     looksLikeCpamReleve(fullText)
   ) {
     const parsedReleve = parseCpamReleveForImport(fullText, options);
-    if (parsedReleve.rows.length > 0) {
+    if (
+      parsedReleve.rows.length > 0 ||
+      parsedReleve.referenceActs.length > 0 ||
+      parsedReleve.excludedCount > 0
+    ) {
       return {
         paymentTotals: parsedReleve.paymentTotals,
+        referenceActs: parsedReleve.referenceActs,
+        excludedCount: parsedReleve.excludedCount,
         rows: parsedReleve.rows.map((parsed) => {
           const amountLabel =
             parsed.amountCents != null
@@ -167,6 +182,8 @@ export async function runOcrOnImages(
 ): Promise<OcrParseResult> {
   const rows: OcrRunResult[] = [];
   const paymentTotals: CpamPaymentTotal[] = [];
+  const referenceActs: CpamReferenceAct[] = [];
+  let excludedCount = 0;
   for (const uri of imageUris) {
     const parsed = await runOcrOnImage(
       uri,
@@ -176,6 +193,8 @@ export async function runOcrOnImages(
     );
     rows.push(...parsed.rows);
     paymentTotals.push(...parsed.paymentTotals);
+    referenceActs.push(...(parsed.referenceActs ?? []));
+    excludedCount += parsed.excludedCount ?? 0;
   }
-  return { rows, paymentTotals };
+  return { rows, paymentTotals, referenceActs, excludedCount };
 }

@@ -51,6 +51,7 @@ import {
 import { buildImportedExtractedLines } from '@/domain/cpamImportLines';
 import {
   normalizePaymentTotals,
+  normalizeReferenceActs,
   pickCpamPersistedLineFields,
 } from '@/domain/cpamPersistedFields';
 import { minimizeValidatedLine } from '@/domain/validatePaymentCare';
@@ -70,7 +71,9 @@ import {
   type SyncStatus,
 } from '@/state/useSnapshotSync';
 import type {
+  BankPersistedLineFields,
   CpamPaymentTotal,
+  CpamReferenceAct,
   CpamPersistedLineFields,
   ExtractedLine,
   LineExtractionSource,
@@ -184,7 +187,8 @@ type DraftLineInput = {
   rawText?: string;
   confidence: number;
   ocrSource: LineExtractionSource;
-} & CpamPersistedLineFields;
+} & CpamPersistedLineFields &
+  BankPersistedLineFields;
 
 export type CareExpensePatch = Partial<
   Pick<
@@ -290,6 +294,7 @@ type ProofStoreValue = {
     sourceFileNames?: string[];
     note?: string;
     paymentTotals?: CpamPaymentTotal[];
+    referenceActs?: CpamReferenceAct[];
   }) => { batchId: string; lineIds: string[]; pendingLineIds: string[] };
   updateLine: (lineId: string, patch: LineEditablePatch) => void;
   deleteLine: (lineId: string) => void;
@@ -643,9 +648,11 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       sourceFileNames?: string[];
       note?: string;
       paymentTotals?: CpamPaymentTotal[];
+      referenceActs?: CpamReferenceAct[];
     }) => {
       const batchId = createId('batch');
       const paymentTotals = normalizePaymentTotals(input.paymentTotals);
+      const referenceActs = normalizeReferenceActs(input.referenceActs);
       const batch: ProofBatch = {
         id: batchId,
         proofType: input.proofType,
@@ -654,6 +661,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         sourceFileNames: input.sourceFileNames,
         note: input.note,
         ...(paymentTotals ? { paymentTotals } : {}),
+        ...(referenceActs ? { referenceActs } : {}),
       };
       const createdLines = buildImportedExtractedLines({
         batchId,
