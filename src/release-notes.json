@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.48.0",
+    "date": "2026-12-24",
+    "summary": "rendre corrigeable la date de versement Ameli à la validation.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "cpam: rendre corrigeable la date de versement Ameli à la validation"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.47.0",
     "date": "2026-12-24",
     "summary": "Fonctionnalités : avertir d'un relevé Ameli incomplet à la validation · relancer le déploiement Pages de 0.46.0.",

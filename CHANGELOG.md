@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.48.0] — 2026-12-24
+
+rendre corrigeable la date de versement Ameli à la validation.
+
+### Fonctionnalités
+
+- cpam: rendre corrigeable la date de versement Ameli à la validation
+
 ## [0.47.0] — 2026-12-24
 
 Fonctionnalités : avertir d'un relevé Ameli incomplet à la validation · relancer le déploiement Pages de 0.46.0.
@@ -855,3 +863,4 @@ déploiement GitHub Pages.
 [0.45.0]: https://github.com/karma-yrb/srs/releases/tag/v0.45.0
 [0.46.0]: https://github.com/karma-yrb/srs/releases/tag/v0.46.0
 [0.47.0]: https://github.com/karma-yrb/srs/releases/tag/v0.47.0
+[0.48.0]: https://github.com/karma-yrb/srs/releases/tag/v0.48.0
