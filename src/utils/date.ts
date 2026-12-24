@@ -21,6 +21,23 @@ export function formatDisplayDate(
   return trimmed;
 }
 
+/**
+ * JJ/MM, avec l’année seulement si elle diffère de celle de `referenceDate`
+ * (un remboursement de janvier pour un soin de décembre reste lisible).
+ */
+export function formatDayMonth(
+  value: string | undefined,
+  referenceDate?: string,
+): string {
+  const full = formatDisplayDate(value, '');
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(full);
+  if (!match) {
+    return full || 'date ?';
+  }
+  const refYear = /^(\d{4})-/.exec(toStorageDate(referenceDate))?.[1];
+  return refYear === match[3] ? `${match[1]}/${match[2]}` : full;
+}
+
 /** Libellé des champs date saisis dans l’UI. */
 export const DATE_FIELD_LABEL = 'Date (JJ/MM/AAAA)';
 

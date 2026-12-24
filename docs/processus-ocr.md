@@ -14,6 +14,14 @@ Décision : **extraction dès le départ** (OCR image, parse Excel ou PDF textue
 8. Choisir la suite après validation (voir ci-dessous).
 9. Mettre à jour la timeline :
    `paye → cpam_annonce → cpam_vire → mutuelle_annonce → mutuelle_vire → clos`
+   Ce statut reste stocké, mais la Synthèse ne le lit plus. Le détail d’un soin
+   lit des cases indépendantes : payé (date, montant, ou tiers payant et reste
+   payé), CPAM (annoncé le, montant, virement reçu le), mutuelle (annoncée le,
+   montant, virement reçu le), reste à charge annoncé et confirmé (seulement les
+   parts dont le virement est lié), et ce qui manque. **Soldé** est calculé :
+   payé connu, parts attendues connues, virements liés. Une part CPAM réglée au
+   praticien (tiers payant) ou nette à 0 € n’attend aucun virement. Sans part
+   mutuelle, le soin n’est soldé qu’après confirmation « Aucune part due ».
 
 ## Doublons
 

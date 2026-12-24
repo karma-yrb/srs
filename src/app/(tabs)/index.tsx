@@ -10,17 +10,18 @@ import { ListToolbar } from '@/components/ListToolbar';
 import { Screen } from '@/components/Screen';
 import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import { careMatchesFilters, resolveTagLabels } from '@/domain/careTags';
-import { careStatusLabel } from '@/domain/careStatus';
+import {
+  settlementBadge,
+  settlementFlags,
+  type CareReading,
+} from '@/domain/careSettlement';
 import { remainingChargeSummary } from '@/domain/remainingChargeSummary';
 import { centsToEuroLabel } from '@/utils/money';
 import { useListSelection } from '@/hooks/useListSelection';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
-import type {
-  CareExpenseCategory,
-  CareReconciliation,
-} from '@/types/remboursement';
+import type { CareExpenseCategory } from '@/types/remboursement';
 import { formatDisplayDate } from '@/utils/date';
 
 export default function DashboardScreen() {
@@ -30,9 +31,14 @@ export default function DashboardScreen() {
     tagVocabulary,
     deleteCareExpense,
     deleteCareExpenses,
+    updateCareExpense,
   } = useProofStore();
   const confirm = useConfirm();
-  const [detail, setDetail] = useState<CareReconciliation | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detail =
+    reconciliations.find((item) => item.careExpense.id === detailId) ?? null;
+  const setDetail = (item: CareReading | null) =>
+    setDetailId(item?.careExpense.id ?? null);
   const [filterCategories, setFilterCategories] = useState<
     CareExpenseCategory[]
   >([]);
@@ -54,21 +60,42 @@ export default function DashboardScreen() {
   const selection = useListSelection(careIds);
 
   const remaining = remainingChargeSummary(filteredReconciliations);
-  const awaitingMutual = filteredReconciliations.filter(
-    (item) => item.mutual?.status === 'attendu',
-  ).length;
-  const awaitingCpam = filteredReconciliations.filter(
-    (item) => item.cpam?.status === 'attendu',
+  const toSettle = filteredReconciliations.filter(
+    (item) => !item.settlement.settled,
   ).length;
 
-  function askDelete(item: CareReconciliation) {
+  // Sur le web, une confirmation s’ouvrirait sous le détail : on le masque
+  // le temps de la question, puis on le rouvre.
+  function askNoMutual(item: CareReading, next: boolean) {
+    const careId = item.careExpense.id;
+    setDetailId(null);
+    void confirm({
+      title: next ? 'Aucune part mutuelle due ?' : 'Attendre une part mutuelle ?',
+      message: next
+        ? `« ${item.careExpense.label} » pourra être soldé sans remboursement mutuelle. Vous pourrez annuler ce choix depuis le détail.`
+        : `« ${item.careExpense.label} » attendra de nouveau un remboursement mutuelle avant d’être soldé.`,
+      tone: 'primary',
+      confirmLabel: 'Confirmer',
+      cancelLabel: 'Annuler',
+    }).then((ok) => {
+      if (ok) {
+        updateCareExpense(careId, { mutualNotDue: next });
+      }
+      setDetailId(careId);
+    });
+  }
+
+  function askDelete(item: CareReading) {
+    const careId = item.careExpense.id;
+    setDetailId(null);
     void confirmDelete(confirm, {
       title: 'Supprimer ce soin ?',
       message: `« ${item.careExpense.label} » et ses remboursements liés seront retirés. Les preuves repasseront « à classer ».`,
-      onConfirm: () => {
-        deleteCareExpense(item.careExpense.id);
-        setDetail(null);
-      },
+      onConfirm: () => deleteCareExpense(careId),
+    }).then((ok) => {
+      if (!ok) {
+        setDetailId(careId);
+      }
     });
   }
 
@@ -113,9 +140,9 @@ export default function DashboardScreen() {
           </Text>
         </View>
         <View style={styles.summaryCard}>
-          <Text style={styles.summaryLabel}>En attente</Text>
+          <Text style={styles.summaryLabel}>À solder</Text>
           <Text style={[styles.summaryValue, styles.summaryWaitValue]}>
-            {awaitingCpam + awaitingMutual}
+            {toSettle} / {filteredReconciliations.length}
           </Text>
         </View>
       </View>
@@ -157,12 +184,7 @@ export default function DashboardScreen() {
       />
 
       {filteredReconciliations.map((item) => {
-        const statusParts = [
-          careStatusLabel(item.careExpense.status),
-          item.cpam ? `CPAM ${item.cpam.status}` : 'CPAM absent',
-          item.mutual ? `Mutuelle ${item.mutual.status}` : 'Mutuelle absente',
-          `${item.linkedTransfers.length} virement(s)`,
-        ];
+        const flags = settlementFlags(item.settlement);
         const paidKnown = item.careExpense.amountPaidCents > 0;
         const amount = paidKnown
           ? {
@@ -175,16 +197,18 @@ export default function DashboardScreen() {
           <InfoCard
             key={item.careExpense.id}
             title={item.careExpense.label}
-            meta={`${formatDisplayDate(item.careExpense.careDate)} · ${statusParts.join(' · ')}`}
+            meta={`${formatDisplayDate(item.careExpense.careDate)} · ${flags.join(' · ')}`}
             amount={amount.text}
             amountTone={amount.tone}
             amountColor={colors.iconSynthese}
             badge={
               paidKnown
-                ? 'Reste à charge'
-                : careStatusLabel(item.careExpense.status)
+                ? `${settlementBadge(item.settlement)} · ${
+                    item.settlement.settled ? 'reste à charge' : 'reste annoncé'
+                  }`
+                : settlementBadge(item.settlement)
             }
-            badgeTone="soins"
+            badgeTone={item.settlement.settled ? 'success' : 'warning'}
             selectable={selection.active}
             selected={selection.isSelected(item.careExpense.id)}
             onToggleSelect={() => selection.toggle(item.careExpense.id)}
@@ -227,6 +251,11 @@ export default function DashboardScreen() {
         onDelete={() => {
           if (detail) {
             askDelete(detail);
+          }
+        }}
+        onToggleNoMutual={(next) => {
+          if (detail) {
+            askNoMutual(detail, next);
           }
         }}
       />

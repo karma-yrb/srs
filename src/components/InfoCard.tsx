@@ -13,7 +13,14 @@ type InfoCardProps = {
   /** Style du montant (ex. versé annoncé / payé non renseigné). */
   amountTone?: CareAmountTone;
   badge?: string;
-  badgeTone?: 'default' | 'warning' | 'cpam' | 'mutuelle' | 'banque' | 'soins';
+  badgeTone?:
+    | 'default'
+    | 'warning'
+    | 'success'
+    | 'cpam'
+    | 'mutuelle'
+    | 'banque'
+    | 'soins';
   /** Couleur du montant (étape du parcours). */
   amountColor?: string;
   /** Actions collées sur la ligne titre/date/source (ou titre si pas de meta). */
@@ -54,7 +61,9 @@ export function InfoCard({
           ? { bg: colors.iconBanqueSoft, fg: colors.iconBanque }
           : badgeTone === 'soins'
             ? { bg: colors.iconSoinsSoft, fg: colors.iconSoins }
-            : null;
+            : badgeTone === 'success'
+              ? { bg: colors.successSoft, fg: colors.success }
+              : null;
   const pressHandler = selectable ? onToggleSelect : onPress;
 
   const body = (

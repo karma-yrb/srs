@@ -13,7 +13,7 @@ import { beneficiaryDisplayName } from '@/domain/beneficiary';
 import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import { backfillAmountPaidFromPayments } from '@/domain/carePaidFromProof';
 import { careMatchesFilters, resolveTagLabels } from '@/domain/careTags';
-import { careStatusLabel } from '@/domain/careStatus';
+import { settlementBadge } from '@/domain/careSettlement';
 import { useListSelection } from '@/hooks/useListSelection';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
@@ -31,6 +31,7 @@ export default function SoinsScreen() {
     tagVocabulary,
     deleteCareExpense,
     deleteCareExpenses,
+    reconciliations,
   } = useProofStore();
   const confirm = useConfirm();
   const [filterCategories, setFilterCategories] = useState<
@@ -132,6 +133,9 @@ export default function SoinsScreen() {
         const beneficiary = beneficiaries.find(
           (item) => item.id === care.beneficiaryId,
         );
+        const settlement = reconciliations.find(
+          (item) => item.careExpense.id === care.id,
+        )?.settlement;
         const amount = careAmountDisplay(
           care,
           cpamReimbursements.find((item) => item.careExpenseId === care.id),
@@ -147,8 +151,8 @@ export default function SoinsScreen() {
             amount={amount.text}
             amountTone={amount.tone}
             amountColor={colors.iconSoins}
-            badge={careStatusLabel(care.status)}
-            badgeTone="soins"
+            badge={settlement ? settlementBadge(settlement) : undefined}
+            badgeTone={settlement?.settled ? 'success' : 'warning'}
             selectable={selection.active}
             selected={selection.isSelected(care.id)}
             onToggleSelect={() => selection.toggle(care.id)}

@@ -1,35 +1,33 @@
+import { Ionicons } from '@expo/vector-icons';
+import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CarePills } from '@/components/CarePills';
 import { EntityActions } from '@/components/EntityActions';
 import { careAmountDisplay } from '@/domain/careAmountDisplay';
 import {
-  carePresenceRows,
-  type CarePresenceStep,
-} from '@/domain/carePresence';
-import { careStatusLabel } from '@/domain/careStatus';
+  transferSentence,
+  type CareReading,
+  type SettlementPart,
+} from '@/domain/careSettlement';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { centsToEuroLabel } from '@/utils/money';
 import { colors } from '@/theme/colors';
-import type { CareReconciliation } from '@/types/remboursement';
-import { formatDisplayDate } from '@/utils/date';
+import { formatDayMonth, formatDisplayDate } from '@/utils/date';
 
 type CareDetailModalProps = {
   visible: boolean;
-  item: CareReconciliation | null;
+  item: CareReading | null;
   tagLabels?: string[];
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  /** Demande la confirmation « aucune part mutuelle due » (ou son retrait). */
+  onToggleNoMutual: (next: boolean) => void;
 };
 
-const STEP_COLOR: Record<CarePresenceStep, string> = {
-  paye: colors.iconSoins,
-  cpam: colors.iconRemboursements,
-  mutuelle: colors.iconMutuelle,
-  banque: colors.iconBanque,
-};
+type Line = { text: string; missing?: boolean };
 
-/** Détail d’un soin depuis la Synthèse : présent / manquant + actions. */
+/** Détail d’un soin depuis la Synthèse : payé, CPAM, mutuelle, reste, manques. */
 export function CareDetailModal({
   visible,
   item,
@@ -37,6 +35,7 @@ export function CareDetailModal({
   onClose,
   onEdit,
   onDelete,
+  onToggleNoMutual,
 }: CareDetailModalProps) {
   const { isWide } = useLayoutMode();
 
@@ -44,9 +43,87 @@ export function CareDetailModal({
     return null;
   }
 
+  const { settlement } = item;
+  const careDate = item.careExpense.careDate;
+  const day = (value?: string) => formatDayMonth(value, careDate);
+  const euro = (cents?: number) => centsToEuroLabel(cents ?? 0);
+
+  const paidLines = paidDetail();
+  const cpamLines = partDetail(settlement.cpam, 'CPAM', 'Annoncé', false);
+  const mutualLines = partDetail(settlement.mutual, 'mutuelle', 'Annoncée', true);
   const amount = careAmountDisplay(item.careExpense, item.cpam, item.mutual);
-  const rows = carePresenceRows(item);
-  const paidKnown = item.careExpense.amountPaidCents > 0;
+
+  function paidDetail(): Line[] {
+    const { paid } = settlement;
+    const when = paid.dateFromProof
+      ? `le ${day(paid.date)}`
+      : `(date du soin ${day(paid.date)})`;
+    if (paid.tiersPayant) {
+      const act = paid.tiersPayant;
+      return [
+        {
+          text: `Réglé par la CPAM au praticien en tiers payant · ${euro(act.settledCents)} sur ${euro(act.paidCents)}`,
+        },
+        paid.known
+          ? { text: `Reste payé ${when} · ${euro(paid.cents)}` }
+          : { text: 'Reste payé non renseigné', missing: true },
+      ];
+    }
+    if (!paid.known) {
+      return [{ text: 'Montant payé non renseigné', missing: true }];
+    }
+    return [{ text: `Payé ${when} · ${euro(paid.cents)}` }];
+  }
+
+  function partDetail(
+    part: SettlementPart,
+    who: string,
+    announcedWord: string,
+    feminine: boolean,
+  ): Line[] {
+    const announced = part.announcedDate
+      ? `${announcedWord} le ${day(part.announcedDate)}`
+      : `${announcedWord} (date de versement inconnue)`;
+    switch (part.state) {
+      case 'manquant':
+        return [
+          { text: feminine ? 'Non annoncée' : 'Non annoncé', missing: true },
+        ];
+      case 'non_due':
+        return [{ text: 'Aucune part due (confirmé)' }];
+      case 'tiers_payant':
+        return [
+          {
+            text: `Réglé au praticien le ${day(part.announcedDate)} · ${euro(part.cents)}`,
+          },
+          { text: 'Pas de virement attendu sur le compte' },
+        ];
+      case 'sans_virement':
+        return [
+          { text: `${announced} · net ${euro(part.cents)} après retenues` },
+          { text: 'Rien à virer' },
+        ];
+      case 'recu':
+        return [
+          { text: `${announced} · ${euro(part.cents)}` },
+          {
+            text: part.transfer
+              ? transferSentence(part.transfer, part.cents, careDate)
+              : 'Virement reçu',
+          },
+        ];
+      case 'annonce':
+        return [
+          { text: `${announced} · ${euro(part.cents)}` },
+          {
+            text: part.markedReceivedWithoutTransfer
+              ? `Virement ${who} marqué reçu, aucun virement lié`
+              : `Virement ${who} non reçu`,
+            missing: true,
+          },
+        ];
+    }
+  }
 
   return (
     <Modal
@@ -64,76 +141,147 @@ export function CareDetailModal({
           onPress={onClose}
         />
         <View style={styles.card} accessibilityRole="summary">
-          <View style={[styles.titleRow, !isWide && styles.titleRowStacked]}>
-            <Text
-              style={[styles.title, !isWide && styles.titleStacked]}
-              numberOfLines={2}
-            >
-              {item.careExpense.label}
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            bounces={false}
+          >
+            <View style={[styles.titleRow, !isWide && styles.titleRowStacked]}>
+              <Text
+                style={[styles.title, !isWide && styles.titleStacked]}
+                numberOfLines={2}
+              >
+                {item.careExpense.label}
+              </Text>
+              <EntityActions onEdit={onEdit} onDelete={onDelete} />
+            </View>
+            <CarePills
+              category={item.careExpense.category}
+              tagLabels={tagLabels}
+              showAutre
+              discrete
+            />
+            <Text style={styles.meta}>
+              Soin du {formatDisplayDate(careDate)}
+              {item.careExpense.practitioner
+                ? ` · ${item.careExpense.practitioner}`
+                : ''}
             </Text>
-            <EntityActions onEdit={onEdit} onDelete={onDelete} />
-          </View>
-          <CarePills
-            category={item.careExpense.category}
-            tagLabels={tagLabels}
-            showAutre
-            discrete
-          />
-          <Text style={styles.meta}>
-            {formatDisplayDate(item.careExpense.careDate)}
-            {item.careExpense.practitioner
-              ? ` · ${item.careExpense.practitioner}`
-              : ''}{' '}
-            · {careStatusLabel(item.careExpense.status)}
-          </Text>
 
-          <View style={styles.amountBox}>
-            <Text style={styles.amountLabel}>
-              {paidKnown ? 'Reste à charge' : 'Montant affiché'}
-            </Text>
-            <Text
+            <View
               style={[
-                styles.amountValue,
-                !paidKnown && styles.amountValueMuted,
+                styles.state,
+                settlement.settled ? styles.stateSettled : styles.stateOpen,
               ]}
             >
-              {paidKnown
-                ? centsToEuroLabel(item.remainingChargeCents)
-                : amount.text}
-            </Text>
-          </View>
+              <Ionicons
+                name={settlement.settled ? 'checkmark-circle' : 'time-outline'}
+                size={18}
+                color={settlement.settled ? colors.success : colors.warning}
+              />
+              <Text
+                style={[
+                  styles.stateText,
+                  {
+                    color: settlement.settled ? colors.success : colors.warning,
+                  },
+                ]}
+              >
+                {settlement.settled
+                  ? 'Soldé · payé, parts connues, virements liés'
+                  : 'Non soldé'}
+              </Text>
+            </View>
 
-          {item.careExpense.notes ? (
-            <Text style={styles.notes}>{item.careExpense.notes}</Text>
-          ) : null}
+            <Step
+              color={colors.iconSoins}
+              icon="card-outline"
+              label="Payé"
+              done={settlement.paid.known}
+              lines={paidLines}
+            />
+            <Step
+              color={colors.iconRemboursements}
+              icon="medkit-outline"
+              label="CPAM"
+              done={settlement.cpam.state !== 'manquant'}
+              lines={cpamLines}
+            />
+            <Step
+              color={colors.iconMutuelle}
+              icon="shield-checkmark-outline"
+              label="Mutuelle"
+              done={settlement.mutual.state !== 'manquant'}
+              lines={mutualLines}
+              action={
+                settlement.canConfirmNoMutual ? (
+                  <CompactLink
+                    label="Aucune part due"
+                    color={colors.iconMutuelle}
+                    onPress={() => onToggleNoMutual(true)}
+                  />
+                ) : settlement.mutual.state === 'non_due' ? (
+                  <CompactLink
+                    label="Annuler"
+                    color={colors.textMuted}
+                    onPress={() => onToggleNoMutual(false)}
+                  />
+                ) : null
+              }
+            />
 
-          <Text style={styles.section}>Présent / manquant</Text>
-          <ScrollView style={styles.rows} bounces={false}>
-            {rows.map((row) => (
-              <View key={row.step} style={styles.row}>
-                <View
-                  style={[
-                    styles.dot,
-                    {
-                      backgroundColor: row.present
-                        ? STEP_COLOR[row.step]
-                        : colors.border,
-                    },
-                  ]}
-                />
-                <View style={styles.rowText}>
-                  <Text style={styles.rowLabel}>{row.label}</Text>
-                  <Text
-                    style={[
-                      styles.rowDetail,
-                      !row.present && styles.rowDetailMissing,
-                    ]}
-                  >
-                    {row.detail}
-                  </Text>
+            <View style={styles.amountBox}>
+              {settlement.remainingAnnouncedCents != null ? (
+                <View style={styles.amountRow}>
+                  <View style={styles.amountCol}>
+                    <Text style={styles.amountLabel}>Reste à charge annoncé</Text>
+                    <Text style={styles.amountValue}>
+                      {euro(settlement.remainingAnnouncedCents)}
+                    </Text>
+                  </View>
+                  <View style={styles.amountCol}>
+                    <Text style={styles.amountLabel}>Reste à charge confirmé</Text>
+                    <Text style={styles.amountValue}>
+                      {euro(settlement.remainingConfirmedCents ?? 0)}
+                    </Text>
+                    <Text style={styles.amountHint}>
+                      parts dont le virement est lié
+                    </Text>
+                  </View>
                 </View>
+              ) : (
+                <View style={styles.amountCol}>
+                  <Text style={styles.amountLabel}>Reste à charge</Text>
+                  <Text style={styles.amountValueMuted}>
+                    inconnu tant que le montant payé manque
+                  </Text>
+                  {amount.tone === 'announced' ? (
+                    <Text style={styles.amountHint}>{amount.text}</Text>
+                  ) : null}
+                </View>
+              )}
+            </View>
+
+            {settlement.missing.length > 0 ? (
+              <View style={styles.missingBox}>
+                <Text style={styles.section}>Ce qui manque</Text>
+                {settlement.missing.map((text) => (
+                  <View key={text} style={styles.missingRow}>
+                    <Ionicons
+                      name="ellipse-outline"
+                      size={10}
+                      color={colors.warning}
+                      style={styles.missingIcon}
+                    />
+                    <Text style={styles.missingText}>{text}</Text>
+                  </View>
+                ))}
               </View>
-            ))}
+            ) : null}
+
+            {item.careExpense.notes ? (
+              <Text style={styles.notes}>{item.careExpense.notes}</Text>
+            ) : null}
           </ScrollView>
 
           <Pressable
@@ -149,6 +297,76 @@ export function CareDetailModal({
         </View>
       </View>
     </Modal>
+  );
+}
+
+function Step({
+  color,
+  icon,
+  label,
+  done,
+  lines,
+  action,
+}: {
+  color: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  done: boolean;
+  lines: Line[];
+  action?: ReactNode;
+}) {
+  return (
+    <View style={styles.step}>
+      <View
+        style={[
+          styles.stepIcon,
+          done
+            ? { backgroundColor: color }
+            : { borderColor: color, borderWidth: 1.5 },
+        ]}
+      >
+        <Ionicons name={icon} size={14} color={done ? '#FFFFFF' : color} />
+      </View>
+      <View style={styles.stepText}>
+        <View style={styles.stepHead}>
+          <Text style={[styles.stepLabel, { color }]}>{label}</Text>
+          {action}
+        </View>
+        {lines.map((line) => (
+          <Text
+            key={line.text}
+            style={[styles.stepLine, line.missing && styles.stepLineMissing]}
+          >
+            {line.text}
+          </Text>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function CompactLink({
+  label,
+  color,
+  onPress,
+}: {
+  label: string;
+  color: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      hitSlop={6}
+      style={({ pressed }) => [
+        styles.compactLink,
+        { borderColor: color },
+        pressed && styles.pressed,
+      ]}
+    >
+      <Text style={[styles.compactLinkLabel, { color }]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -169,7 +387,13 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: 18,
     gap: 10,
-    maxHeight: '88%',
+    maxHeight: '90%',
+  },
+  scroll: {
+    flexGrow: 0,
+  },
+  scrollContent: {
+    gap: 10,
   },
   titleRow: {
     flexDirection: 'row',
@@ -196,11 +420,86 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     lineHeight: 18,
   },
+  state: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  stateSettled: {
+    backgroundColor: colors.successSoft,
+  },
+  stateOpen: {
+    backgroundColor: colors.warningSoft,
+  },
+  stateText: {
+    fontSize: 14,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  step: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    paddingVertical: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+  },
+  stepIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  stepText: {
+    flex: 1,
+    gap: 2,
+  },
+  stepHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  stepLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  stepLine: {
+    fontSize: 13,
+    color: colors.text,
+    lineHeight: 18,
+  },
+  stepLineMissing: {
+    color: colors.textMuted,
+    fontStyle: 'italic',
+  },
+  compactLink: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+  },
+  compactLinkLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
   amountBox: {
     backgroundColor: colors.summaryReste,
     borderRadius: 12,
     padding: 12,
-    gap: 4,
+  },
+  amountRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  amountCol: {
+    flex: 1,
+    gap: 2,
   },
   amountLabel: {
     fontSize: 12,
@@ -213,57 +512,45 @@ const styles = StyleSheet.create({
     color: colors.iconSynthese,
   },
   amountValueMuted: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '600',
     color: colors.textMuted,
+  },
+  amountHint: {
+    fontSize: 11,
+    color: colors.textMuted,
+  },
+  missingBox: {
+    backgroundColor: colors.warningSoft,
+    borderRadius: 12,
+    padding: 12,
+    gap: 4,
+  },
+  section: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.warning,
+  },
+  missingRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  missingIcon: {
+    marginTop: 4,
+  },
+  missingText: {
+    flex: 1,
+    fontSize: 13,
+    color: colors.text,
+    lineHeight: 18,
   },
   notes: {
     fontSize: 12,
     color: colors.textMuted,
     lineHeight: 17,
   },
-  section: {
-    marginTop: 4,
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  rows: {
-    maxHeight: 220,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    paddingVertical: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  dot: {
-    width: 10,
-    height: 10,
-    borderRadius: 999,
-    marginTop: 4,
-  },
-  rowText: {
-    flex: 1,
-    gap: 2,
-  },
-  rowLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  rowDetail: {
-    fontSize: 13,
-    color: colors.textMuted,
-    lineHeight: 18,
-  },
-  rowDetailMissing: {
-    fontStyle: 'italic',
-  },
   closeButton: {
-    marginTop: 4,
     alignSelf: 'flex-end',
     paddingHorizontal: 14,
     paddingVertical: 10,
