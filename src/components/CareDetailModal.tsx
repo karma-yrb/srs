@@ -23,6 +23,8 @@ type CareDetailModalProps = {
   onDelete: () => void;
   /** Demande la confirmation « aucune part mutuelle due » (ou son retrait). */
   onToggleNoMutual: (next: boolean) => void;
+  /** Demande la confirmation « aucune part CPAM due » (ou son retrait). */
+  onToggleNoCpam: (next: boolean) => void;
 };
 
 type Line = { text: string; missing?: boolean };
@@ -36,6 +38,7 @@ export function CareDetailModal({
   onEdit,
   onDelete,
   onToggleNoMutual,
+  onToggleNoCpam,
 }: CareDetailModalProps) {
   const { isWide } = useLayoutMode();
 
@@ -206,6 +209,21 @@ export function CareDetailModal({
               label="CPAM"
               done={settlement.cpam.state !== 'manquant'}
               lines={cpamLines}
+              action={
+                settlement.canConfirmNoCpam ? (
+                  <CompactLink
+                    label="Aucune part due"
+                    color={colors.iconRemboursements}
+                    onPress={() => onToggleNoCpam(true)}
+                  />
+                ) : settlement.cpam.state === 'non_due' ? (
+                  <CompactLink
+                    label="Annuler"
+                    color={colors.textMuted}
+                    onPress={() => onToggleNoCpam(false)}
+                  />
+                ) : null
+              }
             />
             <Step
               color={colors.iconMutuelle}

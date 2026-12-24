@@ -66,20 +66,34 @@ export default function DashboardScreen() {
 
   // Sur le web, une confirmation s’ouvrirait sous le détail : on le masque
   // le temps de la question, puis on le rouvre.
-  function askNoMutual(item: CareReading, next: boolean) {
+  function askNoShare(
+    item: CareReading,
+    next: boolean,
+    share: 'cpam' | 'mutuelle',
+  ) {
     const careId = item.careExpense.id;
+    const cpam = share === 'cpam';
     setDetailId(null);
     void confirm({
-      title: next ? 'Aucune part mutuelle due ?' : 'Attendre une part mutuelle ?',
+      title: next
+        ? cpam
+          ? 'Aucune part CPAM due ?'
+          : 'Aucune part mutuelle due ?'
+        : cpam
+          ? 'Attendre une part CPAM ?'
+          : 'Attendre une part mutuelle ?',
       message: next
-        ? `« ${item.careExpense.label} » pourra être soldé sans remboursement mutuelle. Vous pourrez annuler ce choix depuis le détail.`
-        : `« ${item.careExpense.label} » attendra de nouveau un remboursement mutuelle avant d’être soldé.`,
+        ? `« ${item.careExpense.label} » pourra être soldé sans remboursement ${cpam ? 'CPAM' : 'mutuelle'}. Vous pourrez annuler ce choix depuis le détail.`
+        : `« ${item.careExpense.label} » attendra de nouveau un remboursement ${cpam ? 'CPAM' : 'mutuelle'} avant d’être soldé.`,
       tone: 'primary',
       confirmLabel: 'Confirmer',
       cancelLabel: 'Annuler',
     }).then((ok) => {
       if (ok) {
-        updateCareExpense(careId, { mutualNotDue: next });
+        updateCareExpense(
+          careId,
+          cpam ? { cpamNotDue: next } : { mutualNotDue: next },
+        );
       }
       setDetailId(careId);
     });
@@ -255,7 +269,12 @@ export default function DashboardScreen() {
         }}
         onToggleNoMutual={(next) => {
           if (detail) {
-            askNoMutual(detail, next);
+            askNoShare(detail, next, 'mutuelle');
+          }
+        }}
+        onToggleNoCpam={(next) => {
+          if (detail) {
+            askNoShare(detail, next, 'cpam');
           }
         }}
       />

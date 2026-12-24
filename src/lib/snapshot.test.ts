@@ -134,6 +134,27 @@ describe('snapshot schemaVersion 1', () => {
     assert.equal(loaded?.lines[0]?.paymentDate, undefined);
     assert.equal(loaded?.lines[0]?.paymentTotalCents, undefined);
     assert.equal(loaded?.batches[0]?.paymentTotals, undefined);
+    assert.equal(loaded?.careExpenses[0]?.cpamNotDue, undefined);
+    assert.equal(loaded?.careExpenses[0]?.mutualNotDue, undefined);
+  });
+
+  it('conserve cpamNotDue au chargement d’un snapshot', () => {
+    const memory = installMemoryStorage();
+    const snap = {
+      ...legacySnapshot(),
+      careExpenses: [
+        {
+          ...legacySnapshot().careExpenses[0],
+          cpamNotDue: true,
+          mutualNotDue: true,
+        },
+      ],
+    };
+    memory.setItem(SNAPSHOT_STORAGE_KEY, JSON.stringify(snap));
+    assert.equal(isAppSnapshot(snap), true);
+    const loaded = loadLocalSnapshot();
+    assert.equal(loaded?.careExpenses[0]?.cpamNotDue, true);
+    assert.equal(loaded?.careExpenses[0]?.mutualNotDue, true);
   });
 
   it('enregistre la fixture novembre : totaux 9,00 € et 27,00 € après validation', () => {

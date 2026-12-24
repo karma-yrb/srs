@@ -50,6 +50,11 @@ export type CareExpense = {
    * Absent des anciens snapshots → part mutuelle attendue.
    */
   mutualNotDue?: boolean;
+  /**
+   * Confirmé par l’utilisateur : aucune part CPAM n’est due pour ce soin.
+   * Absent des anciens snapshots → part CPAM attendue.
+   */
+  cpamNotDue?: boolean;
 };
 
 export type ReimbursementStatus = 'attendu' | 'recu' | 'partiel' | 'absent';

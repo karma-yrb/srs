@@ -208,6 +208,7 @@ export type CareExpensePatch = Partial<
     | 'category'
     | 'tags'
     | 'mutualNotDue'
+    | 'cpamNotDue'
   >
 >;
 

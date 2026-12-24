@@ -21,7 +21,8 @@ Décision : **extraction dès le départ** (OCR image, parse Excel ou PDF textue
    parts dont le virement est lié), et ce qui manque. **Soldé** est calculé :
    payé connu, parts attendues connues, virements liés. Une part CPAM réglée au
    praticien (tiers payant) ou nette à 0 € n’attend aucun virement. Sans part
-   mutuelle, le soin n’est soldé qu’après confirmation « Aucune part due ».
+   mutuelle ou CPAM, le soin n’est soldé qu’après confirmation « Aucune part due »
+   sur la part manquante. Une part liée ou un tiers payant l’emporte sur ce choix.
 
 ## Doublons
 

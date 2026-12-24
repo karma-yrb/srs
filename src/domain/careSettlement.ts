@@ -24,7 +24,7 @@ import { centsToEuroLabel } from '@/utils/money';
  * - `recu` : virement lié ;
  * - `sans_virement` : part annoncée à 0 € ou moins (retenues) : rien à virer ;
  * - `tiers_payant` (CPAM) : réglée au praticien, pas de virement attendu ;
- * - `non_due` (mutuelle) : l’utilisateur a confirmé qu’aucune part n’est due.
+ * - `non_due` (CPAM ou mutuelle) : l’utilisateur a confirmé qu’aucune part n’est due.
  */
 export type SettlementPartState =
   | 'manquant'
@@ -75,6 +75,8 @@ export type CareSettlement = {
   settled: boolean;
   /** La confirmation « aucune part mutuelle due » a un sens pour ce soin. */
   canConfirmNoMutual: boolean;
+  /** La confirmation « aucune part CPAM due » a un sens pour ce soin. */
+  canConfirmNoCpam: boolean;
 };
 
 /** Rapprochement d’un soin, avec sa lecture de solde. */
@@ -221,13 +223,17 @@ export function computeCareSettlement(input: {
     ...(tiersPayant ? { tiersPayant } : {}),
   };
 
-  const cpamResult: SettlementPart = tiersPayant
+  const cpamKnown: SettlementPart = tiersPayant
     ? {
         state: 'tiers_payant',
         announcedDate: tiersPayant.settledDate ?? tiersPayant.date,
         cents: tiersPayant.settledCents,
       }
     : cpamPart;
+  const cpamResult: SettlementPart =
+    cpamKnown.state === 'manquant' && care.cpamNotDue
+      ? { state: 'non_due' }
+      : cpamKnown;
 
   const mutualAnnounced = announcedPart(mutual, linkedTransfers);
   const mutualResult: SettlementPart =
@@ -275,7 +281,9 @@ export function computeCareSettlement(input: {
     missing.push('Montant payé non renseigné');
   }
   if (cpamResult.state === 'manquant') {
-    missing.push('Remboursement CPAM non annoncé (relevé Ameli)');
+    missing.push(
+      'Remboursement CPAM non annoncé (relevé Ameli), ou aucune part due à confirmer',
+    );
   } else if (cpamResult.state === 'annonce') {
     missing.push(
       `Virement CPAM de ${centsToEuroLabel(cpamResult.cents ?? 0)} non reçu${
@@ -309,6 +317,7 @@ export function computeCareSettlement(input: {
     settled: paidKnown && isPartDone(cpamResult) && isPartDone(mutualResult),
     canConfirmNoMutual:
       mutualAnnounced.state === 'manquant' && !care.mutualNotDue,
+    canConfirmNoCpam: cpamKnown.state === 'manquant' && !care.cpamNotDue,
   };
 }
 

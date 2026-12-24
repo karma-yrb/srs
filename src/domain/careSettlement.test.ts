@@ -124,6 +124,7 @@ describe('computeCareSettlement', () => {
     assert.equal(result.cpam.state, 'recu');
     assert.equal(result.mutual.state, 'manquant');
     assert.equal(result.canConfirmNoMutual, true);
+    assert.equal(result.canConfirmNoCpam, false);
     assert.equal(result.remainingAnnouncedCents, 1000);
     assert.equal(result.remainingConfirmedCents, 1000);
     assert.deepEqual(settlementFlags(result), [
@@ -169,6 +170,69 @@ describe('computeCareSettlement', () => {
   it('une part mutuelle liée l’emporte sur « aucune part due »', () => {
     const result = settle({ care: care({ mutualNotDue: true }), cpam, mutual });
     assert.equal(result.mutual.state, 'annonce');
+  });
+
+  it('solde sans CPAM seulement si l’utilisateur l’a confirmé', () => {
+    const transfers = [transfer('t2', ['mut-1'], '2026-03-22', 900)];
+    assert.equal(settle({ mutual, transfers }).settled, false);
+    const missing = settle({ mutual, transfers });
+    assert.equal(missing.cpam.state, 'manquant');
+    assert.equal(missing.canConfirmNoCpam, true);
+    assert.match(missing.missing[0], /CPAM non annoncé/);
+    const confirmed = settle({
+      care: care({ cpamNotDue: true }),
+      mutual,
+      transfers,
+    });
+    assert.equal(confirmed.settled, true);
+    assert.equal(confirmed.cpam.state, 'non_due');
+    assert.equal(confirmed.canConfirmNoCpam, false);
+    assert.deepEqual(settlementFlags(confirmed), [
+      'Payé',
+      'CPAM non due',
+      'Mutuelle reçue',
+    ]);
+  });
+
+  it('solde sans CPAM ni mutuelle seulement si les deux parts sont confirmées', () => {
+    assert.equal(settle({}).settled, false);
+    assert.equal(settle({ care: care({ cpamNotDue: true }) }).settled, false);
+    const both = settle({
+      care: care({ cpamNotDue: true, mutualNotDue: true }),
+    });
+    assert.equal(both.settled, true);
+    assert.equal(both.cpam.state, 'non_due');
+    assert.equal(both.mutual.state, 'non_due');
+    assert.equal(both.remainingAnnouncedCents, 3000);
+    assert.equal(both.remainingConfirmedCents, 3000);
+    assert.deepEqual(both.missing, []);
+  });
+
+  it('une part CPAM liée l’emporte sur « aucune part due »', () => {
+    const result = settle({ care: care({ cpamNotDue: true }), cpam, mutual });
+    assert.equal(result.cpam.state, 'annonce');
+    assert.equal(result.canConfirmNoCpam, false);
+  });
+
+  it('le tiers payant l’emporte sur « aucune part CPAM due »', () => {
+    const act: CpamReferenceAct = {
+      date: '2026-03-12',
+      natureCodes: 'G',
+      paidCents: 3000,
+      settledCents: 2100,
+      settledDate: '2026-03-14',
+      beneficiaryId: 'ben-1',
+    };
+    const result = settle({
+      care: care({ amountPaidCents: 900, cpamNotDue: true }),
+      lines: [{ ...paymentLine, amountCents: 900 }],
+      referenceActs: [act],
+      mutual,
+      transfers: [transfer('t2', ['mut-1'], '2026-03-22', 900)],
+    });
+    assert.equal(result.cpam.state, 'tiers_payant');
+    assert.equal(result.canConfirmNoCpam, false);
+    assert.equal(result.settled, true);
   });
 
   it('ne solde pas un soin dont le payé est inconnu', () => {
