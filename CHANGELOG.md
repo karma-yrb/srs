@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.47.0] — 2026-12-24
+
+Fonctionnalités : avertir d'un relevé Ameli incomplet à la validation · relancer le déploiement Pages de 0.46.0.
+
+### Fonctionnalités
+
+- cpam: avertir d'un relevé Ameli incomplet à la validation
+
 ## [0.46.0] — 2026-12-24
 
 exclure les lignes Smartphon (SumUp *Smartphon / Home Smartphon).
@@ -846,3 +854,4 @@ déploiement GitHub Pages.
 [0.44.0]: https://github.com/karma-yrb/srs/releases/tag/v0.44.0
 [0.45.0]: https://github.com/karma-yrb/srs/releases/tag/v0.45.0
 [0.46.0]: https://github.com/karma-yrb/srs/releases/tag/v0.46.0
+[0.47.0]: https://github.com/karma-yrb/srs/releases/tag/v0.47.0
