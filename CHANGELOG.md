@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.45.0] — 2026-12-24
+
+exclure les lignes LEMOINE LUDOVIC et garder un débit boutique en catégorie santé à confirmer.
+
+### Fonctionnalités
+
+- import: exclure les lignes LEMOINE LUDOVIC et garder un débit boutique en catégorie santé à confirmer
+
 ## [0.44.0] — 2026-12-24
 
 Fonctionnalités : couvrir un relevé PDF La Banque Postale fictif (épargne ignorée, bascule d'année) · lire le relevé PDF La Banque Postale par colonnes Débit/Crédit, compte courant seul.
@@ -828,3 +836,4 @@ déploiement GitHub Pages.
 [0.42.0]: https://github.com/karma-yrb/srs/releases/tag/v0.42.0
 [0.43.0]: https://github.com/karma-yrb/srs/releases/tag/v0.43.0
 [0.44.0]: https://github.com/karma-yrb/srs/releases/tag/v0.44.0
+[0.45.0]: https://github.com/karma-yrb/srs/releases/tag/v0.45.0

@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.45.0",
+    "date": "2026-12-24",
+    "summary": "exclure les lignes LEMOINE LUDOVIC et garder un débit boutique en catégorie santé à confirmer.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "import: exclure les lignes LEMOINE LUDOVIC et garder un débit boutique en catégorie santé à confirmer"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.44.0",
     "date": "2026-12-24",
     "summary": "Fonctionnalités : couvrir un relevé PDF La Banque Postale fictif (épargne ignorée, bascule d'année) · lire le relevé PDF La Banque Postale par colonnes Débit/Crédit, compte courant seul.",
