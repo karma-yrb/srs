@@ -146,6 +146,30 @@ describe('applyProofSideEffects', () => {
     assert.equal(next.cpamReimbursements[0].status, 'attendu');
     assert.equal(next.cpamReimbursements[0].reference, 'REF1');
     assert.equal(next.careExpenses[0].status, 'cpam_annonce');
+    assert.equal(
+      next.cpamReimbursements[0].paymentDate,
+      undefined,
+      'sans date de versement, ne pas reprendre la date d’acte',
+    );
+  });
+
+  it('conserve la date de versement Ameli distincte de la date d’acte', () => {
+    const state = emptyState([care({ id: 'care-1' })]);
+    const next = applyProofSideEffects({
+      line: line({
+        id: 'l-cpam-dates',
+        proofType: 'releve_cpam',
+        amountCents: 2100,
+        date: '2026-03-10',
+        paymentDate: '2026-03-12',
+        label: 'GENERALISTE (G)',
+        reference: '0010-2603010000001',
+      }),
+      careExpenseId: 'care-1',
+      state,
+      createId,
+    });
+    assert.equal(next.cpamReimbursements[0]?.paymentDate, '2026-03-12');
   });
 
   it('crée un virement et marque CPAM reçu si libellé CPAM', () => {

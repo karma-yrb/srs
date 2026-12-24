@@ -381,7 +381,7 @@ function unmatchedCpamLines(input: {
     if (isCpamInformationLine(line) || isCpamDestinatairePayment(line)) {
       return false;
     }
-    const referenceDate = line.paymentDate ?? line.date;
+    const referenceDate = line.paymentDate;
     return referenceDate
       ? bankDateOnOrAfterLot(input.transferDate, referenceDate)
       : false;

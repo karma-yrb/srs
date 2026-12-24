@@ -24,6 +24,7 @@ import {
   isCpamInformationLine,
 } from '@/domain/cpamLineRole';
 import { formatReferenceMeta } from '@/domain/cpamMatching';
+import { assessImportedCpamBatch } from '@/domain/cpamReleveCompleteness';
 import {
   buildCpamLotCalculation,
   cpamPrincipalAmountLabel,
@@ -167,6 +168,9 @@ export default function ValiderOcrScreen() {
     title: string;
     message: string;
   } | null>(null);
+  const [ackedIncompleteBatchId, setAckedIncompleteBatchId] = useState<
+    string | null
+  >(null);
 
   // Remise à zéro des champs à chaque ligne du lot (même écran, lineId qui change).
   if (lineId !== formLineId) {
@@ -281,6 +285,19 @@ export default function ValiderOcrScreen() {
     .slice(0, 3)
     .map(describeDuplicateMatch)
     .join(' · ');
+  const cpamIncompleteNotice = useMemo(() => {
+    if (!line || line.proofType !== 'releve_cpam') {
+      return undefined;
+    }
+    const batch = batches.find((item) => item.id === line.batchId);
+    if (batch?.cpamIncompleteNotice) {
+      return batch.cpamIncompleteNotice;
+    }
+    return assessImportedCpamBatch({
+      rows: lines.filter((item) => item.batchId === line.batchId),
+      paymentTotals: batch?.paymentTotals,
+    }).notice;
+  }, [batches, line, lines]);
 
   if (!line) {
     return (
@@ -336,6 +353,26 @@ export default function ValiderOcrScreen() {
     nextPendingValidationInBatch(lines, currentLine.batchId, currentLine.id) !=
     null;
 
+  async function confirmIncompleteIfNeeded(): Promise<boolean> {
+    if (!cpamIncompleteNotice) {
+      return true;
+    }
+    if (ackedIncompleteBatchId === currentLine.batchId) {
+      return true;
+    }
+    const ok = await confirm({
+      title: 'Relevé incomplet',
+      message: `${cpamIncompleteNotice} Vous pouvez valider quand même.`,
+      tone: 'edit',
+      confirmLabel: 'Valider quand même',
+      cancelLabel: 'Annuler',
+    });
+    if (ok) {
+      setAckedIncompleteBatchId(currentLine.batchId);
+    }
+    return ok;
+  }
+
   function saveAndContinue(mode: ValidationContinueMode) {
     const patch = {
       date: toStorageDate(date) || undefined,
@@ -347,6 +384,24 @@ export default function ValiderOcrScreen() {
       reference: reference || undefined,
     };
 
+    void confirmIncompleteIfNeeded().then((allowed) => {
+      if (!allowed) {
+        return;
+      }
+      continueSaveAndContinue(mode, patch);
+    });
+  }
+
+  function continueSaveAndContinue(
+    mode: ValidationContinueMode,
+    patch: {
+      date?: string;
+      paymentDate?: string;
+      amountCents?: number;
+      label?: string;
+      reference?: string;
+    },
+  ) {
     const runValidation = () => {
       // Capture synchrone : évite toute course avec un re-render / vocabulaire tags.
       const categoryAtSave = category;
@@ -631,6 +686,14 @@ export default function ValiderOcrScreen() {
         />
       ) : null}
 
+      {cpamIncompleteNotice ? (
+        <NoticeBanner
+          tone="warning"
+          title="Relevé incomplet"
+          message={cpamIncompleteNotice}
+        />
+      ) : null}
+
       <View style={styles.metaBox}>
         <Text style={styles.metaTitle}>
           {PROOF_TYPE_LABELS[currentLine.proofType]}
@@ -791,24 +854,29 @@ export default function ValiderOcrScreen() {
           <PrimaryButton
             label="Enregistrer pour information"
             onPress={() => {
-              void confirm({
-                title: 'Enregistrer pour information ?',
-                message:
-                  'Cette ligne n’est pas un remboursement versé à l’assuré. Elle sera conservée pour information, sans rattachement silencieux et sans virement reçu.',
-                tone: 'primary',
-                confirmLabel: 'Enregistrer',
-              }).then((ok) => {
-                if (!ok) {
+              void confirmIncompleteIfNeeded().then((allowed) => {
+                if (!allowed) {
                   return;
                 }
-                confirmLineValidation(currentLine.id, {
-                  date: toStorageDate(date) || undefined,
-                  amountCents,
-                  label: label || undefined,
-                  reference: reference || undefined,
-                  validationStatus: 'classee',
+                void confirm({
+                  title: 'Enregistrer pour information ?',
+                  message:
+                    'Cette ligne n’est pas un remboursement versé à l’assuré. Elle sera conservée pour information, sans rattachement silencieux et sans virement reçu.',
+                  tone: 'primary',
+                  confirmLabel: 'Enregistrer',
+                }).then((ok) => {
+                  if (!ok) {
+                    return;
+                  }
+                  confirmLineValidation(currentLine.id, {
+                    date: toStorageDate(date) || undefined,
+                    amountCents,
+                    label: label || undefined,
+                    reference: reference || undefined,
+                    validationStatus: 'classee',
+                  });
+                  continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
                 });
-                continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
               });
             }}
           />

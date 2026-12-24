@@ -26,6 +26,10 @@ import {
 } from '@/import/mutuelleExcel';
 import { fetchArrayBuffer, parseExcelBufferDetailed } from '@/import/parseExcel';
 import { parsePdfBuffer } from '@/import/parsePdf';
+import {
+  looksLikeCpamReleve,
+  parseCpamReleveForImport,
+} from '@/ocr/parseCpamReleve';
 import { runOcrOnImages } from '@/ocr/runOcr';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
@@ -219,8 +223,10 @@ export function useImportProofBatch() {
         const drafts: LineDraft[] = [];
         const paymentTotalLists: CpamPaymentTotal[][] = [];
         const referenceActs: CpamReferenceAct[] = [];
+        const cpamSourceTexts: string[] = [];
         let excludedCount = 0;
         let ignoredBankCount = 0;
+        let cpamIncompleteNotice: string | undefined;
         const keepRows = <T extends { rawText?: string; label?: string; reference?: string }>(
           rows: T[],
         ): T[] => {
@@ -272,6 +278,12 @@ export function useImportProofBatch() {
           }
           if (ocrParse.paymentTotals.length > 0) {
             paymentTotalLists.push(ocrParse.paymentTotals);
+          }
+          if (isCpam && ocrParse.sourceTexts?.length) {
+            cpamSourceTexts.push(...ocrParse.sourceTexts);
+          }
+          if (ocrParse.incompleteNotice) {
+            cpamIncompleteNotice = ocrParse.incompleteNotice;
           }
         }
 
@@ -380,6 +392,9 @@ export function useImportProofBatch() {
               excludedCount += parsedPdf.excludedCount ?? 0;
               ignoredBankCount += parsedPdf.ignoredCount ?? 0;
               addReferenceActs(parsedPdf.referenceActs);
+              if (isCpam && parsedPdf.fullText) {
+                cpamSourceTexts.push(parsedPdf.fullText);
+              }
               const rows = keepRows(parsedPdf.rows);
               if (rows.length === 0 && (parsedPdf.referenceActs?.length ?? 0) > 0) {
                 successFileNames.push(fileName);
@@ -423,6 +438,9 @@ export function useImportProofBatch() {
               if (parsedPdf.paymentTotals.length > 0) {
                 paymentTotalLists.push(parsedPdf.paymentTotals);
               }
+              if (parsedPdf.incompleteNotice) {
+                cpamIncompleteNotice = parsedPdf.incompleteNotice;
+              }
               successFileNames.push(fileName);
             } catch (err) {
               fileFailures.push({
@@ -446,6 +464,42 @@ export function useImportProofBatch() {
           }
         }
 
+        if (isCpam && cpamSourceTexts.length > 0) {
+          const combinedText = cpamSourceTexts.join('\f');
+          if (looksLikeCpamReleve(combinedText)) {
+            const combined = parseCpamReleveForImport(combinedText, cpamOptions);
+            drafts.length = 0;
+            paymentTotalLists.length = 0;
+            referenceActs.length = 0;
+            excludedCount = combined.excludedCount;
+            addReferenceActs(combined.referenceActs);
+            const kept = filterRowsForActiveBeneficiary(
+              keepRows(
+                combined.rows.map((row) => ({
+                  ...row,
+                  rawText: [row.date, row.label, row.reference, row.natureCode]
+                    .filter(Boolean)
+                    .join(' · '),
+                  ocrSource: (pdfFiles.length > 0
+                    ? 'pdf'
+                    : 'native') as LineExtractionSource,
+                })),
+              ),
+              activeBeneficiary,
+              beneficiaries,
+            );
+            for (const result of kept) {
+              drafts.push(
+                draftFromParsedRow(proofType, result, activeBeneficiaryId),
+              );
+            }
+            if (combined.paymentTotals.length > 0) {
+              paymentTotalLists.push(combined.paymentTotals);
+            }
+            cpamIncompleteNotice = combined.incompleteNotice;
+          }
+        }
+
         const importNotice = composeImportNotice({
           excludedCount,
           ignoredBankCount,
@@ -461,6 +515,7 @@ export function useImportProofBatch() {
               successFileNames.length > 0 ? successFileNames : undefined,
             paymentTotals: mergePaymentTotals(paymentTotalLists),
             referenceActs,
+            cpamIncompleteNotice,
           });
           setNotice(
             `${importNotice ?? ''}\nAucune ligne à valider dans ce relevé.`.trim(),
@@ -534,6 +589,7 @@ export function useImportProofBatch() {
           note: composeBatchNote(kinds, fileFailures),
           paymentTotals: paymentTotals.length > 0 ? paymentTotals : undefined,
           referenceActs: referenceActs.length > 0 ? referenceActs : undefined,
+          cpamIncompleteNotice,
         });
 
         const firstLineId = pendingLineIds[0];

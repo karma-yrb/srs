@@ -140,6 +140,11 @@ export type ProofBatch = {
   paymentTotals?: CpamPaymentTotal[];
   /** Actes réglés par la CPAM au professionnel, pour rapprocher les paiements. */
   referenceActs?: CpamReferenceAct[];
+  /**
+   * Avertissement d’import : relevé Ameli incomplet (pages, lots, dates).
+   * Absent si le relevé paraît entier.
+   */
+  cpamIncompleteNotice?: string;
 };
 
 /** Libellés alignés sur le parcours menu (CPAM / mutuelle restent séparés). */

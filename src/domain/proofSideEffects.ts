@@ -93,7 +93,9 @@ function upsertCpam(
   const summed =
     sumCpamAttachedAmountCents(careExpenseId, merged) ?? line.amountCents;
   const existing = prev.find((item) => item.careExpenseId === careExpenseId);
-  const paymentDate = line.paymentDate ?? line.date;
+  // Date de versement Ameli seulement : une ligne sans lot ne reprend pas
+  // la date d’acte, pour ne pas confondre les deux dates.
+  const paymentDate = line.paymentDate;
   if (existing) {
     return prev.map((item) =>
       item.id === existing.id

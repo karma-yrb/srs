@@ -1,4 +1,5 @@
 import { prepareAmeliReleveText, isAmeliPageChromeLine } from '@/domain/ameliReleveLayout';
+import { assessCpamReleveCompleteness } from '@/domain/cpamReleveCompleteness';
 import {
   extractCpamPourPrenom,
   matchesCpamPourPrenom,
@@ -120,6 +121,8 @@ export type CpamParsedReleve = {
   referenceActs: CpamReferenceAct[];
   /** Lignes exclues. */
   excludedCount: number;
+  /** Avertissement si le relevé paraît incomplet (pages, lots, dates). */
+  incompleteNotice?: string;
 };
 
 export type CpamParsedRow = ParsedOcrFields & {
@@ -603,7 +606,7 @@ function parseLine(
  * Les règlements tiers payant et les sections « pour » des autres profils
  * sont ignorés. Les totaux et colonnes de calcul sont persistés à l’import.
  */
-export function parseCpamReleve(
+function parseCpamReleveCore(
   text: string,
   options?: ParseCpamReleveOptions,
 ): CpamParsedReleve {
@@ -813,6 +816,33 @@ export function parseCpamReleve(
   return { rows, paymentTotals, referenceActs, excludedCount };
 }
 
+/**
+ * Parse le relevé, puis juge s’il est entier.
+ * Les totaux portent sur le compte : le contrôle des lots ignore le filtre
+ * bénéficiaire, pour ne pas confondre un relevé complet multi-profils
+ * avec un import coupé.
+ */
+export function parseCpamReleve(
+  text: string,
+  options?: ParseCpamReleveOptions,
+): CpamParsedReleve {
+  const parsed = parseCpamReleveCore(text, options);
+  if (parsed.rows.length === 0 && parsed.paymentTotals.length === 0) {
+    return parsed;
+  }
+  const account = options?.activeFirstName?.trim()
+    ? parseCpamReleveCore(text)
+    : parsed;
+  const completeness = assessCpamReleveCompleteness({
+    text,
+    rows: account.rows,
+    paymentTotals: account.paymentTotals,
+  });
+  return completeness.notice
+    ? { ...parsed, incompleteNotice: completeness.notice }
+    : parsed;
+}
+
 const SETTLED_RE =
   /r[eé]gl[eé]\s+le\s+(\d{2})\/(\d{2})\/(\d{4}).*?(-?\d{1,3}(?:[\s\u00a0]\d{3})*[.,]\d{2})\s*(?:euro|€)/i;
 
@@ -899,6 +929,7 @@ export function parseCpamReleveForImport(
   paymentTotals: CpamPaymentTotal[];
   referenceActs: CpamReferenceAct[];
   excludedCount: number;
+  incompleteNotice?: string;
 } {
   const releve = parseCpamReleve(text, options);
   return {
@@ -906,6 +937,9 @@ export function parseCpamReleveForImport(
     paymentTotals: releve.paymentTotals,
     referenceActs: releve.referenceActs,
     excludedCount: releve.excludedCount,
+    ...(releve.incompleteNotice
+      ? { incompleteNotice: releve.incompleteNotice }
+      : {}),
   };
 }
 

@@ -59,6 +59,9 @@ export type PdfParseResult = {
   excludedCount?: number;
   /** Opérations bancaires lues hors du parcours choisi, non importées. */
   ignoredCount?: number;
+  /** Texte extrait, pour recoller un relevé CPAM multi-fichiers. */
+  fullText?: string;
+  incompleteNotice?: string;
 };
 
 type PdfjsTextItem = {
@@ -277,7 +280,7 @@ export function parsePdfPages(
     .filter(Boolean)
     .join('\f');
   if (!fullText.trim()) {
-    return { rows: [], paymentTotals: [] };
+    return { rows: [], paymentTotals: [], fullText };
   }
 
   if (proofType === 'virement_banque' || proofType === 'paiement_soin') {
@@ -322,6 +325,10 @@ export function parsePdfPages(
         paymentTotals: parsedReleve.paymentTotals,
         referenceActs: parsedReleve.referenceActs,
         excludedCount: parsedReleve.excludedCount,
+        fullText,
+        ...(parsedReleve.incompleteNotice
+          ? { incompleteNotice: parsedReleve.incompleteNotice }
+          : {}),
         rows: parsedReleve.rows.map((parsed) => ({
           ...parsed,
           confidence: Math.max(0.55, parsed.confidence),

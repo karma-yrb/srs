@@ -301,6 +301,7 @@ type ProofStoreValue = {
     note?: string;
     paymentTotals?: CpamPaymentTotal[];
     referenceActs?: CpamReferenceAct[];
+    cpamIncompleteNotice?: string;
   }) => { batchId: string; lineIds: string[]; pendingLineIds: string[] };
   updateLine: (lineId: string, patch: LineEditablePatch) => void;
   deleteLine: (lineId: string) => void;
@@ -655,10 +656,12 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       note?: string;
       paymentTotals?: CpamPaymentTotal[];
       referenceActs?: CpamReferenceAct[];
+      cpamIncompleteNotice?: string;
     }) => {
       const batchId = createId('batch');
       const paymentTotals = normalizePaymentTotals(input.paymentTotals);
       const referenceActs = normalizeReferenceActs(input.referenceActs);
+      const cpamIncompleteNotice = input.cpamIncompleteNotice?.trim() || undefined;
       const batch: ProofBatch = {
         id: batchId,
         proofType: input.proofType,
@@ -668,6 +671,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
         note: input.note,
         ...(paymentTotals ? { paymentTotals } : {}),
         ...(referenceActs ? { referenceActs } : {}),
+        ...(cpamIncompleteNotice ? { cpamIncompleteNotice } : {}),
       };
       const createdLines = buildImportedExtractedLines({
         batchId,

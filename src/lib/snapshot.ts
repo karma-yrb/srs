@@ -62,14 +62,20 @@ function minimizeBatch(batch: ProofBatch): ProofBatch {
   const {
     paymentTotals: _totals,
     referenceActs: _acts,
+    cpamIncompleteNotice: _notice,
     ...rest
   } = batch;
   const paymentTotals = normalizePaymentTotals(batch.paymentTotals);
   const referenceActs = normalizeReferenceActs(batch.referenceActs);
+  const notice =
+    typeof batch.cpamIncompleteNotice === 'string'
+      ? batch.cpamIncompleteNotice.trim().slice(0, 280)
+      : '';
   return {
     ...rest,
     ...(paymentTotals ? { paymentTotals } : {}),
     ...(referenceActs ? { referenceActs } : {}),
+    ...(notice ? { cpamIncompleteNotice: notice } : {}),
   };
 }
 

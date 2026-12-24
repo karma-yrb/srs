@@ -42,6 +42,10 @@ export type OcrParseResult = {
   referenceActs?: CpamReferenceAct[];
   /** Lignes exclues. */
   excludedCount?: number;
+  /** Texte OCR source, pour recoller plusieurs pages / photos. */
+  fullText?: string;
+  incompleteNotice?: string;
+  sourceTexts?: string[];
 };
 
 async function tryNativeExtract(imageUri: string): Promise<string[] | null> {
@@ -102,6 +106,10 @@ function parseImageLines(
         paymentTotals: parsedReleve.paymentTotals,
         referenceActs: parsedReleve.referenceActs,
         excludedCount: parsedReleve.excludedCount,
+        fullText,
+        ...(parsedReleve.incompleteNotice
+          ? { incompleteNotice: parsedReleve.incompleteNotice }
+          : {}),
         rows: parsedReleve.rows.map((parsed) => {
           const amountLabel =
             parsed.amountCents != null
@@ -133,7 +141,7 @@ function parseImageLines(
 
   const parsed = parseOcrText(rawLines, proofType);
   if (parsed.confidence === 0 && parsed.date == null && parsed.amountCents == null) {
-    return { rows: [], paymentTotals: [] };
+    return { rows: [], paymentTotals: [], fullText };
   }
   const row = {
     ...parsed,
@@ -183,6 +191,7 @@ export async function runOcrOnImages(
   const rows: OcrRunResult[] = [];
   const paymentTotals: CpamPaymentTotal[] = [];
   const referenceActs: CpamReferenceAct[] = [];
+  const sourceTexts: string[] = [];
   let excludedCount = 0;
   for (const uri of imageUris) {
     const parsed = await runOcrOnImage(
@@ -195,6 +204,9 @@ export async function runOcrOnImages(
     paymentTotals.push(...parsed.paymentTotals);
     referenceActs.push(...(parsed.referenceActs ?? []));
     excludedCount += parsed.excludedCount ?? 0;
+    if (parsed.fullText) {
+      sourceTexts.push(parsed.fullText);
+    }
   }
-  return { rows, paymentTotals, referenceActs, excludedCount };
+  return { rows, paymentTotals, referenceActs, excludedCount, sourceTexts };
 }
