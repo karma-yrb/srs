@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.43.0",
+    "date": "2026-12-24",
+    "summary": "lire l'export La Banque Postale Date · Libellé · Montant (crédits CPAM et mutuelle).",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "import: lire l'export La Banque Postale Date · Libellé · Montant (crédits CPAM et mutuelle)"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.42.0",
     "date": "2026-12-24",
     "summary": "Fonctionnalités : détailler chaque soin avec dates, virements CPAM et mutuelle séparés, reste annoncé et confirmé · calculer « soldé » par soin, en cases payé, CPAM, mutuelle indépendantes.",

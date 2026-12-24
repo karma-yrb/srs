@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.43.0] — 2026-12-24
+
+lire l'export La Banque Postale Date · Libellé · Montant (crédits CPAM et mutuelle).
+
+### Fonctionnalités
+
+- import: lire l'export La Banque Postale Date · Libellé · Montant (crédits CPAM et mutuelle)
+
 ## [0.42.0] — 2026-12-24
 
 Fonctionnalités : détailler chaque soin avec dates, virements CPAM et mutuelle séparés, reste annoncé et confirmé · calculer « soldé » par soin, en cases payé, CPAM, mutuelle indépendantes.
@@ -810,3 +818,4 @@ déploiement GitHub Pages.
 [0.40.0]: https://github.com/karma-yrb/srs/releases/tag/v0.40.0
 [0.41.0]: https://github.com/karma-yrb/srs/releases/tag/v0.41.0
 [0.42.0]: https://github.com/karma-yrb/srs/releases/tag/v0.42.0
+[0.43.0]: https://github.com/karma-yrb/srs/releases/tag/v0.43.0
