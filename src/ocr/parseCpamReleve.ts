@@ -118,7 +118,7 @@ export type CpamParsedReleve = {
   paymentTotals: CpamPaymentTotal[];
   /** Actes hors pharmacie réglés au professionnel : référence, pas des lignes. */
   referenceActs: CpamReferenceAct[];
-  /** Lignes Macif écartées. */
+  /** Lignes exclues. */
   excludedCount: number;
 };
 

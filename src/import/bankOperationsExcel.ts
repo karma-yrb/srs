@@ -4,7 +4,7 @@
  *
  * - Date d’opération : date écrite dans le libellé carte, sinon la plus
  *   ancienne des deux dates (jamais la date de valeur).
- * - Lignes Macif exclues avant tout classement, comptées, puis oubliées.
+ * - Lignes exclues (Macif, LEMOINE LUDOVIC) avant tout classement, comptées, puis oubliées.
  * - Seuls sortent date, montant signé, intitulé assaini et niveau de
  *   classement : ni carte, ni nom, ni note, ni catégorie bancaire.
  */
@@ -33,7 +33,7 @@ export type BankOperationRow = {
 
 export type BankOperationsParse = {
   rows: BankOperationRow[];
-  /** Lignes Macif écartées. */
+  /** Lignes exclues (Macif, LEMOINE LUDOVIC). */
   excludedCount: number;
 };
 
@@ -342,6 +342,43 @@ const CATEGORY_COTISATION_RE = /\bcomplementaires? sante\b|\bmutuelles?\b/;
 const CATEGORY_PHARMACY_RE = /\bpharmacie\b|\blaboratoire\b/;
 const CATEGORY_PRACTITIONER_RE = /\bmedecins?\b|\bfrais medicaux\b|\bsoins?\b/;
 const CATEGORY_HEALTH_RE = /\bsante\b/;
+/** Libellé de boutique / terminal, sans mot de soin : le libellé seul classerait hors santé. */
+const SHOP_LABEL_RE =
+  /\bboutique\b|\bmagasin\b|\bshop\b|\bsmartphon\w*|\btelephon\w*/;
+
+function categoryLooksHealth(category: string): boolean {
+  return (
+    CATEGORY_PHARMACY_RE.test(category) ||
+    CATEGORY_PRACTITIONER_RE.test(category) ||
+    CATEGORY_HEALTH_RE.test(category)
+  );
+}
+
+/**
+ * Débit dont la catégorie bancaire est santé : jamais écarté à cause du
+ * seul libellé de boutique. Gardé comme dépense à confirmer.
+ */
+function debitFromHealthCategory(
+  prefix: string,
+  hay: string,
+  category: string,
+): Classified | undefined {
+  if (!categoryLooksHealth(category)) {
+    return undefined;
+  }
+  const shopLabel = SHOP_LABEL_RE.test(hay);
+  if (!shopLabel && CATEGORY_PHARMACY_RE.test(category)) {
+    return classified(
+      'paiement_soin',
+      `${prefix} · Pharmacie ou laboratoire`,
+      'categorie_banque',
+    );
+  }
+  if (!shopLabel && CATEGORY_PRACTITIONER_RE.test(category)) {
+    return classified('paiement_soin', `${prefix} · Soin`, 'categorie_banque');
+  }
+  return classified('paiement_soin', `${prefix} · Santé`, 'incertain');
+}
 
 function operationPrefix(hay: string): string {
   if (/^(?:carte|cb|paiement|achat cb)\b/.test(hay)) return 'Carte';
@@ -372,7 +409,8 @@ function classified(
 
 /**
  * Classe une opération. Le libellé décide d’abord ; la catégorie bancaire
- * ne sert que de repli, avec une confiance plus basse.
+ * sert de repli. Un débit en catégorie santé reste une dépense à confirmer
+ * même si le libellé est celui d’une boutique.
  */
 export function classifyBankOperation(input: {
   label: string;
@@ -415,18 +453,9 @@ export function classifyBankOperation(input: {
   if (PRACTITIONER_RE.test(hay)) {
     return classified('paiement_soin', `${prefix} · Médecin`, 'libelle');
   }
-  if (CATEGORY_PHARMACY_RE.test(category)) {
-    return classified(
-      'paiement_soin',
-      `${prefix} · Pharmacie ou laboratoire`,
-      'categorie_banque',
-    );
-  }
-  if (CATEGORY_PRACTITIONER_RE.test(category)) {
-    return classified('paiement_soin', `${prefix} · Soin`, 'categorie_banque');
-  }
-  if (CATEGORY_HEALTH_RE.test(category)) {
-    return classified('paiement_soin', `${prefix} · Santé`, 'incertain');
+  const fromHealthCategory = debitFromHealthCategory(prefix, hay, category);
+  if (fromHealthCategory) {
+    return fromHealthCategory;
   }
   return classified('autre', prefix, 'incertain');
 }

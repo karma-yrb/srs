@@ -334,7 +334,7 @@ export default function AjouterPreuveScreen() {
         <NoticeBanner
           tone="info"
           title="Extrait bancaire · crédits CPAM et mutuelle"
-          message="Le parseur garde les crédits CPAM (« VIREMENT DE CPAM »…) et mutuelle (« … PRESTATIONS SANTE », remboursements frais de santé). Cotisations, virements perso, remises de chèques et lignes Macif sont ignorés. Date, montant et intitulé seulement."
+          message="Le parseur garde les crédits CPAM (« VIREMENT DE CPAM »…) et mutuelle (« … PRESTATIONS SANTE », remboursements frais de santé). Cotisations, virements perso, remises de chèques et lignes exclues sont ignorés. Date, montant et intitulé seulement."
         />
       ) : (
         <NoticeBanner

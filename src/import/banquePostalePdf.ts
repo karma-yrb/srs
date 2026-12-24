@@ -8,7 +8,7 @@
  *   décembre → janvier).
  * - Libellé sur plusieurs lignes lu pour classer, jamais conservé : seuls
  *   sortent date, montant signé et intitulé assaini.
- * - Lignes Macif comptées puis oubliées.
+ * - Lignes exclues comptées puis oubliées.
  */
 
 import { mentionsExcludedOrganism } from '@/domain/excludedLines';
@@ -39,7 +39,7 @@ export type BankStatementOperation = {
 
 export type BankStatementPdfParse = {
   operations: BankStatementOperation[];
-  /** Lignes Macif du compte courant écartées. */
+  /** Lignes exclues du compte courant. */
   excludedCount: number;
 };
 

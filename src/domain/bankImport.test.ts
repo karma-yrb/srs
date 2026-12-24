@@ -50,7 +50,7 @@ function mutual(partial: Partial<MutualReimbursement> & { id: string; careExpens
   };
 }
 
-describe('exclusion Macif', () => {
+describe('exclusion Macif et Lemoine', () => {
   it('reconnaît la Macif quelle que soit la casse ou la ponctuation', () => {
     assert.equal(mentionsExcludedOrganism('PRLV SEPA MACIF'), true);
     assert.equal(mentionsExcludedOrganism('prlv sepa Macif-Mutualité'), true);
@@ -58,13 +58,35 @@ describe('exclusion Macif', () => {
     assert.equal(mentionsExcludedOrganism('Pharmacie du centre'), false);
   });
 
+  it('reconnaît LEMOINE LUDOVIC quel que soit l’ordre ou la casse', () => {
+    assert.equal(mentionsExcludedOrganism('CARTE 18/06/26 LEMOINE LUDOVIC'), true);
+    assert.equal(mentionsExcludedOrganism('Paiement ludovic lemoine boutique'), true);
+    assert.equal(mentionsExcludedOrganism('CARTE LUDOVIC MARTIN'), false);
+    assert.equal(mentionsExcludedOrganism('Virement LEMOINE'), false);
+  });
+
   it('compte les lignes écartées et ne garde que les autres', () => {
-    const rows = [{ text: 'MACIF' }, { text: 'Pharmacie' }, { text: 'Assurance macif auto' }];
+    const rows = [
+      { text: 'MACIF' },
+      { text: 'Pharmacie' },
+      { text: 'Assurance macif auto' },
+      { text: 'CARTE FICTIVE LEMOINE LUDOVIC' },
+    ];
     const result = partitionExcludedRows(rows, (row) => row.text);
-    assert.equal(result.excludedCount, 2);
+    assert.equal(result.excludedCount, 3);
     assert.deepEqual(result.kept, [{ text: 'Pharmacie' }]);
-    assert.match(excludedRowsNotice(2) ?? '', /2 ligne\(s\) Macif ignorée\(s\)/);
+    assert.match(excludedRowsNotice(3) ?? '', /3 ligne\(s\) exclue\(s\)/);
     assert.equal(excludedRowsNotice(0), undefined);
+  });
+
+  it('relevé bancaire texte : un crédit Lemoine fictif n’est pas un virement santé', () => {
+    const parsed = parseBanqueReleveDetailed(`
+Date Opération Débit Crédit
+05/03/2026 VIREMENT DE CPAM 16,10
+06/03/2026 VIREMENT LEMOINE LUDOVIC 12,00
+`);
+    assert.equal(parsed.excludedCount, 1);
+    assert.ok(parsed.rows.every((row) => !/lemoine/i.test(row.label ?? '')));
   });
 
   it('relevé bancaire texte : un crédit Macif n’est pas un virement santé', () => {

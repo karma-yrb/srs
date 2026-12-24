@@ -47,7 +47,7 @@ export type ExcelParsedRow = {
 
 export type ExcelParseResult = {
   rows: ExcelParsedRow[];
-  /** Lignes Macif écartées (comptées, rien n’est conservé). */
+  /** Lignes exclues (comptées, rien n’est conservé). */
   excludedCount: number;
   /** Export bancaire « opérations » reconnu. */
   bankOperations: boolean;

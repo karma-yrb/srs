@@ -55,7 +55,7 @@ export type PdfParseResult = {
   rows: PdfParsedRow[];
   paymentTotals: CpamPaymentTotal[];
   referenceActs?: CpamReferenceAct[];
-  /** Lignes Macif écartées. */
+  /** Lignes exclues. */
   excludedCount?: number;
   /** Opérations bancaires lues hors du parcours choisi, non importées. */
   ignoredCount?: number;

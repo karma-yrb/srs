@@ -73,6 +73,32 @@ describe('classifyBankOperation', () => {
     assert.equal(result.classification, 'incertain');
   });
 
+  it('libellé boutique sans catégorie santé : hors santé', () => {
+    const result = classifyBankOperation({
+      label: 'CARTE X0000 18/06 BOUTIQUE SMARTPHONE',
+      amountCents: -4000,
+    });
+    assert.equal(result.kind, 'autre');
+  });
+
+  it('libellé boutique + catégorie santé : dépense à confirmer, jamais écartée', () => {
+    const result = classifyBankOperation({
+      label: 'CARTE X0000 18/06 BOUTIQUE SMARTPHONE',
+      amountCents: -4000,
+      categoryText: 'Home Smartphone Médecins et frais médicaux Santé',
+    });
+    assert.equal(result.kind, 'paiement_soin');
+    assert.equal(result.classification, 'incertain');
+    assert.equal(result.label, 'Carte · Santé');
+    const named = classifyBankOperation({
+      label: 'CARTE 18/06/26 SumUp *Smartphon',
+      amountCents: -4000,
+      categoryText: 'Médecins et frais médicaux Santé',
+    });
+    assert.equal(named.kind, 'paiement_soin');
+    assert.equal(named.classification, 'incertain');
+  });
+
   it('crédit mutuelle par le libellé, cotisation par le prélèvement', () => {
     assert.equal(
       classifyBankOperation({ label: 'VIR MALAKOFF HUMANIS PRESTATIONS SANTE', amountCents: 7100 }).kind,
@@ -106,6 +132,26 @@ describe('parseBankOperationsRows', () => {
     const pharmacy = parsed.rows[0];
     assert.equal(pharmacy?.operationDate, '2026-03-12');
     assert.equal(pharmacy?.amountCents, -1250);
+  });
+
+  it('export fictif : Lemoine exclu, boutique + santé gardée à confirmer', () => {
+    const rows: unknown[][] = [
+      ['19/06/2026', '18/06/2026', 'CARTE X0000 18/06 BOUTIQUE SMARTPHONE', 'Santé', 'Médecins et frais médicaux', '', 'Home Smartphone', -40],
+      ['07/08/2026', '06/08/2026', 'CARTE X0000 06/08 LEMOINE LUDOVIC', 'Santé', 'Médecins et frais médicaux', '', 'Personne Fictive', -12],
+      ['14/03/2026', '13/03/2026', 'CARTE X0000 12/03 PHARMACIE DES TILLEULS', 'Santé', 'Pharmacie', '', '', -12.5],
+    ];
+    const parsed = parseBankOperationsRows(rows as never);
+    assert.equal(parsed.excludedCount, 1);
+    assert.equal(parsed.rows.length, 2);
+    assert.equal(parsed.rows[0]?.kind, 'paiement_soin');
+    assert.equal(parsed.rows[0]?.amountCents, -4000);
+    assert.equal(parsed.rows[0]?.classification, 'incertain');
+    assert.equal(parsed.rows[0]?.label, 'Carte · Santé');
+    assert.equal(parsed.rows[1]?.kind, 'paiement_soin');
+    const serialized = JSON.stringify(parsed.rows);
+    assert.equal(serialized.includes('LEMOINE'), false);
+    assert.equal(serialized.includes('LUDOVIC'), false);
+    assert.equal(serialized.includes('SMARTPHONE'), false);
   });
 
   it('lit un export avec en-têtes Débit / Crédit', () => {
@@ -181,6 +227,27 @@ describe('export La Banque Postale Date · Libellé · Montant', () => {
 });
 
 describe('parseExcelBufferDetailed · export bancaire', () => {
+  it('Dépenses engagées : boutique santé gardée, Lemoine exclue, rien de nominatif', () => {
+    const result = parseExcelBufferDetailed(
+      workbookBuffer([
+        ['19/06/2026', '18/06/2026', 'CARTE X0000 18/06 BOUTIQUE SMARTPHONE', 'Santé', 'Médecins et frais médicaux', 'note perso', 'Home Smartphone', -40],
+        ['07/08/2026', '06/08/2026', 'CARTE X0000 06/08 LUDOVIC LEMOINE', 'Santé', 'Médecins et frais médicaux', '', '', -12],
+        ['21/03/2026', '21/03/2026', 'CARTE X0000 20/03 SUPERMARCHE', 'Alimentation', 'Courses', '', '', -32.1],
+      ]),
+      'paiement_soin',
+    );
+    assert.equal(result.excludedCount, 1);
+    assert.equal(result.ignoredCount, 1);
+    assert.equal(result.rows.length, 1);
+    assert.equal(result.rows[0]?.amountCents, 4000);
+    assert.equal(result.rows[0]?.label, 'Carte · Santé');
+    assert.equal(result.rows[0]?.bankClassification, 'incertain');
+    const serialized = JSON.stringify(result.rows);
+    for (const forbidden of ['X0000', 'SMARTPHONE', 'LEMOINE', 'LUDOVIC', 'note perso', 'Home']) {
+      assert.equal(serialized.includes(forbidden), false, forbidden);
+    }
+  });
+
   it('Dépenses engagées : débits de soin seulement, sans carte, nom ni note', () => {
     const result = parseExcelBufferDetailed(workbookBuffer(HEADERLESS_ROWS), 'paiement_soin');
     assert.equal(result.bankOperations, true);

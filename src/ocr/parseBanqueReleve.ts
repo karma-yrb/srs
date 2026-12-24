@@ -209,7 +209,7 @@ export function parseBanqueReleveText(
   return parseBanqueReleveDetailed(text, options).rows;
 }
 
-/** Comme `parseBanqueReleveText`, avec le nombre d’opérations Macif écartées. */
+/** Comme `parseBanqueReleveText`, avec le nombre d’opérations exclues. */
 export function parseBanqueReleveDetailed(
   text: string,
   options: ParseBanqueReleveOptions = {},

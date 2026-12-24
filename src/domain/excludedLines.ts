@@ -1,14 +1,21 @@
 /**
- * Organismes dont les lignes ne sont jamais des dépenses de santé
- * (ex. cotisations Macif). Exclusion à l’import, quel que soit le relevé,
- * avant tout classement. Rien n’est conservé de ces lignes.
+ * Entrées dont les lignes ne sont jamais des dépenses de santé
+ * (cotisations Macif, paiements LEMOINE LUDOVIC). Exclusion à l’import,
+ * quel que soit le relevé, avant tout classement. Rien n’est conservé
+ * de ces lignes.
  */
 
 import { normalizeSearchText } from '@/utils/text';
 
-const EXCLUDED_ORGANISMS = ['macif'] as const;
-
-export const EXCLUDED_ORGANISM_LABEL = 'Macif';
+/**
+ * Chaque entrée est une liste de tokens : tous doivent apparaître
+ * (ordre libre). Un token seul comme `macif` reste un mot entier,
+ * pas une sous-chaîne (`MACIFILIA` n’est pas exclu).
+ */
+export const EXCLUDED_LINE_ENTRIES = [
+  ['macif'],
+  ['lemoine', 'ludovic'],
+] as const;
 
 export function mentionsExcludedOrganism(
   text: string | undefined | null,
@@ -18,10 +25,12 @@ export function mentionsExcludedOrganism(
     return false;
   }
   const tokens = new Set(hay.split(' '));
-  return EXCLUDED_ORGANISMS.some((name) => tokens.has(name));
+  return EXCLUDED_LINE_ENTRIES.some((entry) =>
+    entry.every((token) => tokens.has(token)),
+  );
 }
 
-/** Sépare les lignes conservées des lignes Macif (comptées, puis oubliées). */
+/** Sépare les lignes conservées des lignes exclues (comptées, puis oubliées). */
 export function partitionExcludedRows<T>(
   rows: readonly T[],
   textOf: (row: T) => string | undefined,
@@ -42,5 +51,5 @@ export function excludedRowsNotice(count: number): string | undefined {
   if (count <= 0) {
     return undefined;
   }
-  return `${count} ligne(s) ${EXCLUDED_ORGANISM_LABEL} ignorée(s) : ce ne sont pas des dépenses de santé.`;
+  return `${count} ligne(s) exclue(s) : ce ne sont pas des dépenses de santé.`;
 }

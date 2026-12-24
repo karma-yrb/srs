@@ -16,7 +16,6 @@ import {
 } from '@/domain/cpamPersistedFields';
 import { countDuplicateDrafts } from '@/domain/duplicateProof';
 import {
-  EXCLUDED_ORGANISM_LABEL,
   excludedRowsNotice,
   partitionExcludedRows,
 } from '@/domain/excludedLines';
@@ -68,7 +67,7 @@ type LineDraft = {
 } & CpamPersistedLineFields &
   BankPersistedLineFields;
 
-/** Texte d’une ligne extraite, pour la règle d’exclusion Macif. */
+/** Texte d’une ligne extraite, pour la règle d’exclusion (Macif, Lemoine). */
 function excludableText(row: {
   rawText?: string;
   label?: string;
@@ -289,7 +288,7 @@ export function useImportProofBatch() {
               if (rows.length === 0 && allRows.length > 0) {
                 fileFailures.push({
                   fileName,
-                  reason: `Seulement des lignes ${EXCLUDED_ORGANISM_LABEL}, ignorées`,
+                  reason: 'Seulement des lignes exclues, ignorées',
                 });
                 continue;
               }
@@ -472,7 +471,7 @@ export function useImportProofBatch() {
         if (drafts.length === 0) {
           if (excludedCount > 0 && fileFailures.length === 0) {
             throw new Error(
-              `Aucune ligne de santé : ${excludedCount} ligne(s) ${EXCLUDED_ORGANISM_LABEL} ignorée(s).`,
+              `Aucune ligne de santé : ${excludedCount} ligne(s) exclue(s).`,
             );
           }
           if (fileFailures.length > 0) {

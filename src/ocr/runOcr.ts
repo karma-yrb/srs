@@ -40,7 +40,7 @@ export type OcrParseResult = {
   rows: OcrRunResult[];
   paymentTotals: CpamPaymentTotal[];
   referenceActs?: CpamReferenceAct[];
-  /** Lignes Macif écartées. */
+  /** Lignes exclues. */
   excludedCount?: number;
 };
 
