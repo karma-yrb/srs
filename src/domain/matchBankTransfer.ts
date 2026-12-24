@@ -36,8 +36,19 @@ export type BankTransferSuggestionKind =
   | 'cpam_total'
   | 'cpam_ecart'
   | 'mutuelle_line'
+  | 'mutuelle_total'
+  | 'mutuelle_unmatched'
   | 'care_heuristic'
   | 'label';
+
+/** Rang d’affichage : les pistes faibles sont repliées. */
+export type SuggestionProbability = 'forte' | 'moyenne' | 'faible';
+
+export const SUGGESTION_PROBABILITY_LABELS: Record<SuggestionProbability, string> = {
+  forte: 'Très probable',
+  moyenne: 'Probable',
+  faible: 'Piste faible',
+};
 
 export type BankTransferSuggestion = {
   kind: BankTransferSuggestionKind;
@@ -52,6 +63,7 @@ export type BankTransferSuggestion = {
   /** Lot Ameli associé, pour afficher dates et détail de calcul. */
   lotDate?: string;
   lotAmountCents?: number;
+  probability?: SuggestionProbability;
 };
 
 export type AmeliLotBankMatchStatus = 'en_attente' | 'a_confirmer' | 'ecart';
@@ -396,7 +408,7 @@ function subsetSumsTo(
   return found;
 }
 
-export function suggestBankTransferMatches(input: {
+type BankTransferMatchInput = {
   line: ExtractedLine;
   cares: CareExpense[];
   cpamReimbursements: CpamReimbursement[];
@@ -404,11 +416,171 @@ export function suggestBankTransferMatches(input: {
   bankTransfers: BankTransfer[];
   allLines: ExtractedLine[];
   batches?: ProofBatch[];
-}): BankTransferSuggestion[] {
+};
+
+const PROBABILITY_RANK: Record<SuggestionProbability, number> = {
+  forte: 0,
+  moyenne: 1,
+  faible: 2,
+};
+
+function defaultProbability(
+  suggestion: BankTransferSuggestion,
+): SuggestionProbability {
+  switch (suggestion.kind) {
+    case 'cpam_line':
+    case 'mutuelle_line':
+      return 'forte';
+    case 'cpam_total':
+      return suggestion.lotDate ? 'forte' : 'moyenne';
+    case 'cpam_ecart':
+    case 'mutuelle_total':
+      return 'moyenne';
+    default:
+      return 'faible';
+  }
+}
+
+/** Classe les suggestions : très probables d’abord, ordre d’origine conservé. */
+export function rankBankTransferSuggestions(
+  suggestions: BankTransferSuggestion[],
+): BankTransferSuggestion[] {
+  return suggestions
+    .map((item, index) => ({
+      item: { ...item, probability: item.probability ?? defaultProbability(item) },
+      index,
+    }))
+    .sort(
+      (a, b) =>
+        PROBABILITY_RANK[a.item.probability] -
+          PROBABILITY_RANK[b.item.probability] || a.index - b.index,
+    )
+    .map((entry) => entry.item);
+}
+
+/**
+ * Crédit identifié comme mutuelle (libellé bancaire) : on ne cherche que des
+ * remboursements mutuelle, seuls ou regroupés à la même date de virement.
+ * Sans correspondance : « virement mutuelle non rattaché », jamais un lot CPAM.
+ */
+function suggestMutuelleTransferMatches(
+  input: BankTransferMatchInput,
+  amount: number,
+): BankTransferSuggestion[] {
+  const cares = caresForBeneficiary(input.cares, input.line.beneficiaryId);
+  const context: CareMatchContext = {
+    cpamReimbursements: input.cpamReimbursements,
+    mutualReimbursements: input.mutualReimbursements ?? [],
+    bankTransfers: input.bankTransfers,
+    allLines: input.allLines,
+  };
+  const unmatched = unmatchedMutualReimbursements({
+    reimbursements: input.mutualReimbursements ?? [],
+    cares,
+    transfers: input.bankTransfers,
+    transferDate: input.line.date,
+  }).filter((item) => {
+    const care = cares.find((entry) => entry.id === item.careExpenseId);
+    return care ? !careAlreadyHasTransfer(care, context) : false;
+  });
+  const careLabel = (careId: string) =>
+    cares.find((entry) => entry.id === careId)?.label;
+  const suggestions: BankTransferSuggestion[] = [];
+
+  for (const item of unmatched) {
+    if (!amountClose(item.amountCents, amount)) {
+      continue;
+    }
+    suggestions.push({
+      kind: 'mutuelle_line',
+      title: `Remboursement mutuelle · ${centsToEuroLabel(item.amountCents)}`,
+      detail: [
+        careLabel(item.careExpenseId),
+        item.paymentDate ? `versé le ${formatDisplayDate(item.paymentDate)}` : undefined,
+        'même montant',
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      careIds: [item.careExpenseId],
+      reimbursementIds: [item.id],
+      suggestedLabel: 'Virement mutuelle',
+      suggestedSource: 'mutuelle',
+      confirmable: true,
+      probability: 'forte',
+    });
+  }
+
+  const byPaymentDate = new Map<string, MutualReimbursement[]>();
+  for (const item of unmatched) {
+    if (!item.paymentDate) {
+      continue;
+    }
+    const list = byPaymentDate.get(item.paymentDate) ?? [];
+    list.push(item);
+    byPaymentDate.set(item.paymentDate, list);
+  }
+  for (const [paymentDate, items] of byPaymentDate) {
+    const combos = subsetSumsTo(
+      items.map((item) => ({ id: item.id, amountCents: item.amountCents })),
+      amount,
+      6,
+    );
+    for (const ids of combos) {
+      const parts = items.filter((item) => ids.includes(item.id));
+      suggestions.push({
+        kind: 'mutuelle_total',
+        title: `${parts.length} remboursements mutuelle · ${centsToEuroLabel(amount)}`,
+        detail: [
+          `versés le ${formatDisplayDate(paymentDate)}`,
+          parts.map((item) => centsToEuroLabel(item.amountCents)).join(' + '),
+        ].join(' · '),
+        careIds: [...new Set(parts.map((item) => item.careExpenseId))],
+        reimbursementIds: ids,
+        suggestedLabel: 'Virement mutuelle',
+        suggestedSource: 'mutuelle',
+        confirmable: true,
+        probability: parts.length === items.length ? 'forte' : 'moyenne',
+      });
+    }
+  }
+
+  if (suggestions.length === 0) {
+    suggestions.push({
+      kind: 'mutuelle_unmatched',
+      title: 'Virement mutuelle non rattaché',
+      detail:
+        'Aucun remboursement mutuelle enregistré à ce montant. Validez-le tel quel (il reste à classer) ou importez d’abord le relevé mutuelle.',
+      careIds: [],
+      reimbursementIds: [],
+      suggestedLabel: 'Virement mutuelle',
+      suggestedSource: 'mutuelle',
+      confirmable: true,
+      probability: 'faible',
+    });
+  }
+  return rankBankTransferSuggestions(suggestions);
+}
+
+export function suggestBankTransferMatches(
+  input: BankTransferMatchInput,
+): BankTransferSuggestion[] {
   const amount = input.line.amountCents;
   if (input.line.proofType !== 'virement_banque' || amount == null) {
     return [];
   }
+  if (amount <= 0) {
+    return [];
+  }
+  if (input.line.bankSource === 'mutuelle') {
+    return suggestMutuelleTransferMatches(input, amount);
+  }
+  return rankBankTransferSuggestions(suggestCpamTransferMatches(input, amount));
+}
+
+function suggestCpamTransferMatches(
+  input: BankTransferMatchInput,
+  amount: number,
+): BankTransferSuggestion[] {
 
   const cares = caresForBeneficiary(input.cares, input.line.beneficiaryId);
   const context: CareMatchContext = {

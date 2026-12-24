@@ -34,7 +34,12 @@ import {
   nextRouteAfterLink,
 } from '@/domain/linkBatchNavigation';
 import { firstSearchParam } from '@/domain/createCareMeta';
-import { suggestCareMatchesDetailed } from '@/domain/matchCare';
+import {
+  splitCareSuggestionsForDisplay,
+  suggestCareMatchesDetailed,
+  type CareMatchSuggestion,
+} from '@/domain/matchCare';
+import { MoreSuggestionsToggle } from '@/components/preuves/MoreSuggestionsToggle';
 import { suggestBankTransferMatches } from '@/domain/matchBankTransfer';
 import { BankTransferSuggestionList } from '@/components/preuves/BankTransferSuggestionList';
 import { CpamCalculationAccordion } from '@/components/preuves/CpamCalculationAccordion';
@@ -262,6 +267,10 @@ export default function LierPreuveScreen() {
       mutualReimbursements,
     ],
   );
+  const splitSuggestions = useMemo(
+    () => splitCareSuggestionsForDisplay(suggestions),
+    [suggestions],
+  );
 
   const siblings = useMemo(
     () => (line ? findSiblingLinesByReference(line, lines) : []),
@@ -362,6 +371,55 @@ export default function LierPreuveScreen() {
     );
   }
 
+
+  function renderCareSuggestion(item: CareMatchSuggestion) {
+    return (
+          <View key={`suggest-${item.care.id}`} style={styles.suggestBlock}>
+            <Pressable
+              style={styles.careRow}
+              onPress={() => confirmLink(item.care.id, canBatchLink)}
+            >
+              <View style={styles.careMain}>
+                <Text style={styles.careDate}>
+                  {formatDisplayDate(item.care.careDate)}
+                </Text>
+                <Text style={styles.careTitle}>{item.care.label}</Text>
+                <CarePills
+                  category={item.care.category}
+                  tagLabels={resolveTagLabels(tagVocabulary, item.care.tags)}
+                />
+                <Text style={styles.careMeta}>
+                  {item.care.practitioner
+                    ? `${item.care.practitioner} · `
+                    : ''}
+                  {careStatusLabel(item.care.status)}
+                </Text>
+                {item.reasons.length > 0 ? (
+                  <Text style={styles.careReasons}>
+                    {item.reasons.slice(0, 3).join(' · ')}
+                  </Text>
+                ) : null}
+              </View>
+              <CareAmountLabel
+                care={item.care}
+                cpam={cpamReimbursements.find(
+                  (r) => r.careExpenseId === item.care.id,
+                )}
+                mutual={mutualReimbursements.find(
+                  (r) => r.careExpenseId === item.care.id,
+                )}
+              />
+            </Pressable>
+            {canBatchLink ? (
+              <PrimaryButton
+                label={`Rattacher les ${batchLineIds.length} lignes de l’opération`}
+                variant="secondary"
+                onPress={() => confirmLink(item.care.id, true)}
+              />
+            ) : null}
+          </View>
+    );
+  }
   return (
     <Screen
       title="Rattacher au soin"
@@ -556,52 +614,15 @@ export default function LierPreuveScreen() {
           virement). Choisissez un soin ci-dessous ou créez-en un.
         </Text>
       ) : (
-        suggestions.map((item) => (
-          <View key={`suggest-${item.care.id}`} style={styles.suggestBlock}>
-            <Pressable
-              style={styles.careRow}
-              onPress={() => confirmLink(item.care.id, canBatchLink)}
-            >
-              <View style={styles.careMain}>
-                <Text style={styles.careDate}>
-                  {formatDisplayDate(item.care.careDate)}
-                </Text>
-                <Text style={styles.careTitle}>{item.care.label}</Text>
-                <CarePills
-                  category={item.care.category}
-                  tagLabels={resolveTagLabels(tagVocabulary, item.care.tags)}
-                />
-                <Text style={styles.careMeta}>
-                  {item.care.practitioner
-                    ? `${item.care.practitioner} · `
-                    : ''}
-                  {careStatusLabel(item.care.status)}
-                </Text>
-                {item.reasons.length > 0 ? (
-                  <Text style={styles.careReasons}>
-                    {item.reasons.slice(0, 3).join(' · ')}
-                  </Text>
-                ) : null}
-              </View>
-              <CareAmountLabel
-                care={item.care}
-                cpam={cpamReimbursements.find(
-                  (r) => r.careExpenseId === item.care.id,
-                )}
-                mutual={mutualReimbursements.find(
-                  (r) => r.careExpenseId === item.care.id,
-                )}
-              />
-            </Pressable>
-            {canBatchLink ? (
-              <PrimaryButton
-                label={`Rattacher les ${batchLineIds.length} lignes de l’opération`}
-                variant="secondary"
-                onPress={() => confirmLink(item.care.id, true)}
-              />
-            ) : null}
-          </View>
-        ))
+        <>
+          {splitSuggestions.visible.map(renderCareSuggestion)}
+          <MoreSuggestionsToggle
+            count={splitSuggestions.folded.length}
+            label="Moins probables"
+          >
+            {splitSuggestions.folded.map(renderCareSuggestion)}
+          </MoreSuggestionsToggle>
+        </>
       )}
 
       <Text style={styles.section}>Dépenses engagées du bénéficiaire actif</Text>

@@ -451,3 +451,30 @@ export function suggestCareMatches(
     matchHints,
   ).map((item) => item.care);
 }
+
+const VISIBLE_CARE_SUGGESTIONS = 3;
+const CARE_SCORE_FOLD_GAP = 2;
+
+/**
+ * Suggestions visibles d’emblée : au plus 3, proches du meilleur score.
+ * Le reste est replié pour garder la relecture lisible.
+ */
+export function splitCareSuggestionsForDisplay(
+  suggestions: CareMatchSuggestion[],
+): { visible: CareMatchSuggestion[]; folded: CareMatchSuggestion[] } {
+  const sorted = [...suggestions].sort((a, b) => b.score - a.score);
+  const best = sorted[0]?.score ?? 0;
+  const visible: CareMatchSuggestion[] = [];
+  const folded: CareMatchSuggestion[] = [];
+  for (const item of sorted) {
+    if (
+      visible.length < VISIBLE_CARE_SUGGESTIONS &&
+      (visible.length === 0 || item.score >= best - CARE_SCORE_FOLD_GAP)
+    ) {
+      visible.push(item);
+    } else {
+      folded.push(item);
+    }
+  }
+  return { visible, folded };
+}

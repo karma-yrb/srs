@@ -5,6 +5,7 @@ import { ActionWithHelp } from '@/components/ActionWithHelp';
 import { BankTransferSuggestionList } from '@/components/preuves/BankTransferSuggestionList';
 import { CpamCalculationAccordion } from '@/components/preuves/CpamCalculationAccordion';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
+import { PaymentReferenceHint } from '@/components/preuves/PaymentReferenceHint';
 import { ChoiceChips } from '@/components/ChoiceChips';
 import { FieldEditor } from '@/components/FieldEditor';
 import { InfoModal } from '@/components/InfoModal';
@@ -37,6 +38,10 @@ import {
   findDuplicateLines,
 } from '@/domain/duplicateProof';
 import { isMissingExtractedAmount } from '@/domain/extractedAmount';
+import {
+  matchPaymentToReferenceActs,
+  type PaymentReferenceMatch,
+} from '@/domain/matchPaymentReference';
 import { shouldCreateCareOnValidate } from '@/domain/validatePaymentCare';
 import {
   batchValidationProgress,
@@ -46,7 +51,11 @@ import {
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
-import { PROOF_TYPE_LABELS, type ExtractedLine } from '@/types/preuve';
+import {
+  BANK_CLASSIFICATION_LABELS,
+  PROOF_TYPE_LABELS,
+  type ExtractedLine,
+} from '@/types/preuve';
 import type { CareExpenseCategory } from '@/types/remboursement';
 import {
   DATE_FIELD_LABEL,
@@ -79,9 +88,10 @@ function continueBatchOrPreuves(
 }
 
 export default function ValiderOcrScreen() {
-  const { lineId, importFailures } = useLocalSearchParams<{
+  const { lineId, importFailures, importNotice } = useLocalSearchParams<{
     lineId: string;
     importFailures?: string | string[];
+    importNotice?: string | string[];
   }>();
   const {
     lines,
@@ -128,6 +138,9 @@ export default function ValiderOcrScreen() {
     return note;
   }, [batches, line]);
   const partialImportMessage = importFailuresText ?? batchFailureNote;
+  const importNoticeText = Array.isArray(importNotice)
+    ? importNotice.filter(Boolean).join('\n').trim() || undefined
+    : importNotice?.trim() || undefined;
   const progress = useMemo(
     () => (line ? batchValidationProgress(lines, line) : null),
     [line, lines],
@@ -248,6 +261,21 @@ export default function ValiderOcrScreen() {
     mutualReimbursements,
   ]);
 
+  const paymentReferenceMatches = useMemo(() => {
+    if (!line || line.proofType !== 'paiement_soin') {
+      return [];
+    }
+    return matchPaymentToReferenceActs({
+      line: {
+        proofType: line.proofType,
+        date: toStorageDate(date) || line.date,
+        amountCents: amountCents ?? line.amountCents,
+        beneficiaryId: line.beneficiaryId ?? activeBeneficiaryId,
+      },
+      batches,
+    });
+  }, [activeBeneficiaryId, amountCents, batches, date, line]);
+
   const hasDuplicate = duplicates.length > 0;
   const duplicateSummary = duplicates
     .slice(0, 3)
@@ -270,6 +298,10 @@ export default function ValiderOcrScreen() {
     currentLine.proofType,
   );
   const isCurrentVirement = currentLine.proofType === 'virement_banque';
+  const lowConfidenceMessage =
+    currentLine.bankClassification && currentLine.bankClassification !== 'libelle'
+      ? BANK_CLASSIFICATION_LABELS[currentLine.bankClassification]
+      : undefined;
   const isCurrentCpam = currentLine.proofType === 'releve_cpam';
   const isCurrentMutuelle = currentLine.proofType === 'releve_mutuelle';
   const isCurrentInformation =
@@ -441,6 +473,26 @@ export default function ValiderOcrScreen() {
     continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
   }
 
+  function askUseReferenceAct(match: PaymentReferenceMatch) {
+    void confirm({
+      title: 'Associer cet acte CPAM ?',
+      message: `${match.title}\n${match.detail}\n\nReprend la date de l’acte${
+        match.act.reference ? ' et sa référence CPAM' : ''
+      } dans le formulaire. Le règlement CPAM au praticien n’est pas un virement reçu.`,
+      tone: 'primary',
+      confirmLabel: 'Associer',
+      cancelLabel: 'Annuler',
+    }).then((ok) => {
+      if (!ok) {
+        return;
+      }
+      setDate(toInputDate(match.act.date));
+      if (match.act.reference) {
+        setReference(match.act.reference);
+      }
+    });
+  }
+
   function askConfirmBankSuggestion(suggestion: BankTransferSuggestion) {
     if (suggestion.confirmable === false || suggestion.kind === 'cpam_ecart') {
       return;
@@ -541,7 +593,7 @@ export default function ValiderOcrScreen() {
         createsCareOnValidate
           ? 'Corrigez les infos et la catégorie, puis Valider pour créer le soin.'
           : isVirement
-            ? 'Virement CPAM reçu : vérifiez date, montant et intitulé, puis confirmez une suggestion.'
+            ? 'Virement reçu : vérifiez date, montant et intitulé, puis confirmez une suggestion.'
             : isInformationLine || isDestinataireLine
               ? 'Ligne pour information : enregistrez-la sans la traiter comme un remboursement reçu.'
               : isCpamLine
@@ -556,6 +608,18 @@ export default function ValiderOcrScreen() {
           tone="warning"
           title="Import partiel"
           message={partialImportMessage}
+        />
+      ) : null}
+
+      {importNoticeText ? (
+        <NoticeBanner tone="info" title="Tri de l’import" message={importNoticeText} />
+      ) : null}
+
+      {lowConfidenceMessage ? (
+        <NoticeBanner
+          tone="warning"
+          title="Confiance basse"
+          message={lowConfidenceMessage}
         />
       ) : null}
 
@@ -656,6 +720,10 @@ export default function ValiderOcrScreen() {
         placeholder="Saisir le montant"
       />
       <FieldEditor label="Intitulé" value={label} onChangeText={setLabel} />
+      <PaymentReferenceHint
+        matches={paymentReferenceMatches}
+        onUse={askUseReferenceAct}
+      />
       {isCurrentVirement ? (
         <BankTransferSuggestionList
           suggestions={bankSuggestions}

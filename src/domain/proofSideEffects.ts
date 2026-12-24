@@ -175,7 +175,9 @@ function applyBankTransfer(
   }
 
   const haystack = `${line.label ?? ''} ${line.reference ?? ''}`.toLowerCase();
-  const source = haystack.includes('mutuel')
+  const source = line.bankSource
+    ? line.bankSource
+    : haystack.includes('mutuel')
     ? 'mutuelle'
     : haystack.includes('cpam')
       ? 'cpam'
@@ -238,8 +240,9 @@ function applyBankTransfer(
 }
 
 /**
- * Un virement peut regrouper plusieurs remboursements CPAM.
- * Crée **un** virement lié à tous les ids encore libres (anti multi-lien).
+ * Un virement peut regrouper plusieurs remboursements CPAM, ou plusieurs
+ * remboursements mutuelle. Crée **un** virement lié à tous les ids encore
+ * libres (anti multi-lien).
  */
 export function applyGroupedBankTransfer(params: {
   line: ExtractedLine;
@@ -265,38 +268,50 @@ export function applyGroupedBankTransfer(params: {
   const linkedCpam = params.state.cpamReimbursements.filter((item) =>
     wanted.includes(item.id),
   );
-  if (linkedCpam.length === 0) {
+  const linkedMutual =
+    linkedCpam.length > 0
+      ? []
+      : params.state.mutualReimbursements.filter((item) =>
+          wanted.includes(item.id),
+        );
+  const source = linkedCpam.length > 0 ? 'cpam' : 'mutuelle';
+  const linked = linkedCpam.length > 0 ? linkedCpam : linkedMutual;
+  if (linked.length === 0) {
     return params.state;
   }
+  const linkedIds = new Set(linked.map((item) => item.id));
 
-  const careIds = new Set(linkedCpam.map((item) => item.careExpenseId));
+  const careIds = new Set(linked.map((item) => item.careExpenseId));
   const careExpenses = params.state.careExpenses.map((care) =>
     careIds.has(care.id)
       ? {
           ...care,
           status: advanceCareStatus(
             care.status,
-            statusFromProofType(line.proofType, 'cpam'),
+            statusFromProofType(line.proofType, source),
           ),
         }
       : care,
   );
   const cpamReimbursements = params.state.cpamReimbursements.map((item) =>
-    wanted.includes(item.id) ? { ...item, status: 'recu' as const } : item,
+    linkedIds.has(item.id) ? { ...item, status: 'recu' as const } : item,
+  );
+  const mutualReimbursements = params.state.mutualReimbursements.map((item) =>
+    linkedIds.has(item.id) ? { ...item, status: 'recu' as const } : item,
   );
   const transfer: BankTransfer = {
     id: createId('bank'),
     receivedAt: line.date ?? new Date().toISOString().slice(0, 10),
     amountCents: line.amountCents,
     label: line.label ?? 'Virement',
-    source: 'cpam',
-    linkedReimbursementIds: linkedCpam.map((item) => item.id),
+    source,
+    linkedReimbursementIds: linked.map((item) => item.id),
   };
 
   return {
     careExpenses,
     cpamReimbursements,
-    mutualReimbursements: params.state.mutualReimbursements,
+    mutualReimbursements,
     bankTransfers: [transfer, ...params.state.bankTransfers],
   };
 }

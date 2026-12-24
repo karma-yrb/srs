@@ -153,7 +153,8 @@ export const PROOF_TYPE_LABELS: Record<ProofType, string> = {
 export const BANK_CLASSIFICATION_LABELS: Record<BankClassification, string> = {
   libelle: 'Classée par le libellé bancaire',
   categorie_banque: 'Classée par la catégorie de la banque seule : vérifiez que c’est un soin',
-  incertain: 'Confiance basse : libellé et catégorie peu explicites',
+  incertain:
+    'Confiance basse : libellé et catégorie peu explicites. Vérifiez que c’est un soin, sinon écartez la ligne.',
 };
 
 export const PROOF_TYPES: ProofType[] = [

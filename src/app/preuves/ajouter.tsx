@@ -116,7 +116,7 @@ export default function AjouterPreuveScreen() {
     () => parseProofTypeParam(proofTypeParam),
     [proofTypeParam],
   );
-  const { busy, error, setError, runImport } = useImportProofBatch();
+  const { busy, error, setError, notice, runImport } = useImportProofBatch();
   const [proofType, setProofType] = useState<ProofType>(routeProofType);
   const [syncedRouteType, setSyncedRouteType] =
     useState<ProofType>(routeProofType);
@@ -439,6 +439,9 @@ export default function AjouterPreuveScreen() {
       )}
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      {notice ? (
+        <NoticeBanner tone="info" title="Relevé importé" message={notice} />
+      ) : null}
 
       {busy ? (
         <View style={styles.busy}>

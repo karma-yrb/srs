@@ -869,9 +869,10 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       if (nextState === sideEffectStateRef.current) {
         return;
       }
-      const firstCareId = nextState.cpamReimbursements.find((item) =>
-        reimbursementIds.includes(item.id),
-      )?.careExpenseId;
+      const firstCareId = [
+        ...nextState.cpamReimbursements,
+        ...nextState.mutualReimbursements,
+      ].find((item) => reimbursementIds.includes(item.id))?.careExpenseId;
       sideEffectStateRef.current = nextState;
       setCareExpenses(nextState.careExpenses);
       setCpamReimbursements(nextState.cpamReimbursements);
