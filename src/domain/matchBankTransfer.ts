@@ -44,7 +44,10 @@ export type BankTransferSuggestionKind =
 /** Rang d’affichage : les pistes faibles sont repliées. */
 export type SuggestionProbability = 'forte' | 'moyenne' | 'faible';
 
-export const SUGGESTION_PROBABILITY_LABELS: Record<SuggestionProbability, string> = {
+export const SUGGESTION_PROBABILITY_LABELS: Record<
+  SuggestionProbability,
+  string
+> = {
   forte: 'Très probable',
   moyenne: 'Probable',
   faible: 'Piste faible',
@@ -214,7 +217,8 @@ export function matchAmeliLotsToBankCredits(input: {
 }): AmeliLotBankMatch[] {
   const lots = collectAmeliPaymentLots(input);
   const credits = input.bankCredits.filter(
-    (credit) => credit.amountCents != null && Number.isFinite(credit.amountCents),
+    (credit) =>
+      credit.amountCents != null && Number.isFinite(credit.amountCents),
   );
 
   return lots.map((lot) => {
@@ -289,8 +293,7 @@ export function plausibleCpamRefundCents(care: CareExpense): number[] {
   if (paid <= 0) {
     return [];
   }
-  const rates =
-    care.category === 'pharmacie' ? [0.65, 0.7] : [0.7, 0.65, 0.6];
+  const rates = care.category === 'pharmacie' ? [0.65, 0.7] : [0.7, 0.65, 0.6];
   const values = new Set<number>();
   for (const rate of rates) {
     const gross = Math.round(paid * rate);
@@ -369,7 +372,10 @@ function unmatchedCpamLines(input: {
     if (line.amountCents == null || line.amountCents <= 0) {
       return false;
     }
-    if (line.paymentTotalCents != null && !lotExpectsBankCredit(line.paymentTotalCents)) {
+    if (
+      line.paymentTotalCents != null &&
+      !lotExpectsBankCredit(line.paymentTotalCents)
+    ) {
       return false;
     }
     if (isCpamInformationLine(line) || isCpamDestinatairePayment(line)) {
@@ -418,6 +424,20 @@ type BankTransferMatchInput = {
   batches?: ProofBatch[];
 };
 
+/** Pistes visibles d’emblée : tout sauf les faibles, ou la meilleure s’il n’y a que ça. */
+export function splitSuggestionsForDisplay<T extends { probability?: string }>(
+  suggestions: T[],
+): { visible: T[]; folded: T[] } {
+  const strong = suggestions.filter((item) => item.probability !== 'faible');
+  if (strong.length > 0) {
+    return {
+      visible: strong,
+      folded: suggestions.filter((item) => item.probability === 'faible'),
+    };
+  }
+  return { visible: suggestions.slice(0, 1), folded: suggestions.slice(1) };
+}
+
 const PROBABILITY_RANK: Record<SuggestionProbability, number> = {
   forte: 0,
   moyenne: 1,
@@ -447,7 +467,10 @@ export function rankBankTransferSuggestions(
 ): BankTransferSuggestion[] {
   return suggestions
     .map((item, index) => ({
-      item: { ...item, probability: item.probability ?? defaultProbability(item) },
+      item: {
+        ...item,
+        probability: item.probability ?? defaultProbability(item),
+      },
       index,
     }))
     .sort(
@@ -496,7 +519,9 @@ function suggestMutuelleTransferMatches(
       title: `Remboursement mutuelle · ${centsToEuroLabel(item.amountCents)}`,
       detail: [
         careLabel(item.careExpenseId),
-        item.paymentDate ? `versé le ${formatDisplayDate(item.paymentDate)}` : undefined,
+        item.paymentDate
+          ? `versé le ${formatDisplayDate(item.paymentDate)}`
+          : undefined,
         'même montant',
       ]
         .filter(Boolean)
@@ -581,7 +606,6 @@ function suggestCpamTransferMatches(
   input: BankTransferMatchInput,
   amount: number,
 ): BankTransferSuggestion[] {
-
   const cares = caresForBeneficiary(input.cares, input.line.beneficiaryId);
   const context: CareMatchContext = {
     cpamReimbursements: input.cpamReimbursements,
@@ -878,8 +902,7 @@ function suggestCpamTransferMatches(
           .join(' · '),
         careIds: [item.careExpenseId],
         reimbursementIds: [],
-        suggestedLabel:
-          input.line.label?.trim() || 'Virement mutuelle',
+        suggestedLabel: input.line.label?.trim() || 'Virement mutuelle',
         suggestedSource: 'mutuelle',
         confirmable: true,
       });

@@ -1,18 +1,19 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { CpamCalculationAccordion } from "@/components/preuves/CpamCalculationAccordion";
-import { CpamDatesBlock } from "@/components/preuves/CpamDatesBlock";
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { CpamCalculationAccordion } from '@/components/preuves/CpamCalculationAccordion';
+import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import {
   buildCpamLotCalculation,
   datesForCpamLine,
-} from "@/domain/cpamScreenDisplay";
-import { MoreSuggestionsToggle } from "@/components/preuves/MoreSuggestionsToggle";
+} from '@/domain/cpamScreenDisplay';
+import { MoreSuggestionsToggle } from '@/components/preuves/MoreSuggestionsToggle';
 import {
   SUGGESTION_PROBABILITY_LABELS,
+  splitSuggestionsForDisplay,
   type BankTransferSuggestion,
   type BankTransferSuggestionKind,
-} from "@/domain/matchBankTransfer";
-import { colors } from "@/theme/colors";
-import type { ExtractedLine, ProofBatch } from "@/types/preuve";
+} from '@/domain/matchBankTransfer';
+import { colors } from '@/theme/colors';
+import type { ExtractedLine, ProofBatch } from '@/types/preuve';
 
 type BankTransferSuggestionListProps = {
   suggestions: BankTransferSuggestion[];
@@ -23,29 +24,15 @@ type BankTransferSuggestionListProps = {
 };
 
 const KIND_LABELS: Record<BankTransferSuggestionKind, string> = {
-  cpam_line: "Relevé CPAM",
-  cpam_total: "Total de versement",
-  cpam_ecart: "Écart à vérifier",
-  mutuelle_line: "Remboursement mutuelle",
-  mutuelle_total: "Remboursements mutuelle regroupés",
-  mutuelle_unmatched: "Mutuelle",
-  care_heuristic: "Soin (heuristique)",
-  label: "Libellé probable",
+  cpam_line: 'Relevé CPAM',
+  cpam_total: 'Total de versement',
+  cpam_ecart: 'Écart à vérifier',
+  mutuelle_line: 'Remboursement mutuelle',
+  mutuelle_total: 'Remboursements mutuelle regroupés',
+  mutuelle_unmatched: 'Mutuelle',
+  care_heuristic: 'Soin (heuristique)',
+  label: 'Libellé probable',
 };
-
-/** Pistes visibles d’emblée : tout sauf les faibles, ou la meilleure s’il n’y a que ça. */
-export function splitSuggestionsForDisplay<T extends { probability?: string }>(
-  suggestions: T[],
-): { visible: T[]; folded: T[] } {
-  const strong = suggestions.filter((item) => item.probability !== "faible");
-  if (strong.length > 0) {
-    return {
-      visible: strong,
-      folded: suggestions.filter((item) => item.probability === "faible"),
-    };
-  }
-  return { visible: suggestions.slice(0, 1), folded: suggestions.slice(1) };
-}
 
 /**
  * Suggestions de rattachement d’un virement reçu — choix humain, jamais
@@ -79,20 +66,20 @@ export function BankTransferSuggestionList({
 
   function renderCard(item: BankTransferSuggestion, index: number) {
     const confirmable =
-      item.confirmable !== false && item.kind !== "cpam_ecart";
+      item.confirmable !== false && item.kind !== 'cpam_ecart';
     const lotLine =
       item.lotDate != null
         ? (allLines.find(
             (line) =>
-              line.proofType === "releve_cpam" &&
+              line.proofType === 'releve_cpam' &&
               line.paymentDate === item.lotDate &&
               (item.lotAmountCents == null ||
                 line.paymentTotalCents === item.lotAmountCents) &&
-              line.role === "versement_assure",
+              line.role === 'versement_assure',
           ) ??
           allLines.find(
             (line) =>
-              line.proofType === "releve_cpam" &&
+              line.proofType === 'releve_cpam' &&
               line.paymentDate === item.lotDate,
           ))
         : undefined;
@@ -123,7 +110,7 @@ export function BankTransferSuggestionList({
           {KIND_LABELS[item.kind]}
           {item.probability
             ? ` · ${SUGGESTION_PROBABILITY_LABELS[item.probability]}`
-            : ""}
+            : ''}
         </Text>
         <Text style={styles.title}>{item.title}</Text>
         <Text style={styles.detail}>{item.detail}</Text>
@@ -135,7 +122,7 @@ export function BankTransferSuggestionList({
         key={`${item.kind}-${item.title}-${index}`}
         style={[
           styles.card,
-          item.probability === "faible" && styles.weakCard,
+          item.probability === 'faible' && styles.weakCard,
           !confirmable && styles.ecartCard,
         ]}
       >
@@ -164,7 +151,7 @@ const styles = StyleSheet.create({
   },
   heading: {
     fontSize: 15,
-    fontWeight: "700",
+    fontWeight: '700',
     color: colors.iconBanque,
   },
   hint: {
@@ -182,21 +169,21 @@ const styles = StyleSheet.create({
   },
   weakCard: {
     backgroundColor: colors.surface,
-    borderStyle: "dashed",
+    borderStyle: 'dashed',
   },
   ecartCard: {
     backgroundColor: colors.warningSoft,
   },
   kind: {
     fontSize: 11,
-    fontWeight: "700",
+    fontWeight: '700',
     color: colors.iconBanque,
-    textTransform: "uppercase",
+    textTransform: 'uppercase',
     letterSpacing: 0.4,
   },
   title: {
     fontSize: 15,
-    fontWeight: "700",
+    fontWeight: '700',
     color: colors.text,
   },
   detail: {
