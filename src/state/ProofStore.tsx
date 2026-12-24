@@ -59,6 +59,7 @@ import {
   normalizeReferenceActs,
   pickCpamPersistedLineFields,
 } from '@/domain/cpamPersistedFields';
+import { applyCpamLotPaymentDate as applyCpamLotPaymentDateState } from '@/domain/cpamPaymentDate';
 import { minimizeValidatedLine } from '@/domain/validatePaymentCare';
 import { purgeExceptExpenses } from '@/domain/purgeExceptExpenses';
 import {
@@ -317,6 +318,15 @@ type ProofStoreValue = {
   confirmLineValidation: (
     lineId: string,
     patch?: LineEditablePatch,
+  ) => void;
+  /**
+   * Date de versement Ameli corrigée à la validation.
+   * `applyToLot` recopie la même date sur les autres lignes du lot.
+   */
+  applyCpamLotPaymentDate: (
+    lineId: string,
+    nextPaymentDate: string,
+    applyToLot: boolean,
   ) => void;
   linkLineToCare: (lineId: string, careExpenseId: string) => void;
   /** Rattache plusieurs lignes (ex. sœurs même réf) au même soin. */
@@ -861,6 +871,32 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       });
     },
     [],
+  );
+
+  const applyCpamLotPaymentDate = useCallback(
+    (lineId: string, nextPaymentDate: string, applyToLot: boolean) => {
+      const sourceLine = linesRef.current.find((line) => line.id === lineId);
+      if (!sourceLine || !nextPaymentDate) {
+        return;
+      }
+      const next = applyCpamLotPaymentDateState({
+        sourceLine,
+        nextPaymentDate,
+        applyToLot,
+        lines: linesRef.current,
+        batches,
+        cpamReimbursements: sideEffectStateRef.current.cpamReimbursements,
+      });
+      linesRef.current = next.lines;
+      sideEffectStateRef.current = {
+        ...sideEffectStateRef.current,
+        cpamReimbursements: next.cpamReimbursements,
+      };
+      setLines(next.lines);
+      setBatches(next.batches);
+      setCpamReimbursements(next.cpamReimbursements);
+    },
+    [batches],
   );
 
   const linkBankTransferToCpamReimbursements = useCallback(
@@ -1478,6 +1514,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       cancelImportBatch,
       ignoreLine,
       confirmLineValidation,
+      applyCpamLotPaymentDate,
       linkLineToCare,
       linkLinesToCare,
       linkBankTransferToCpamReimbursements,
@@ -1513,6 +1550,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       beneficiaries,
       careExpenses,
       confirmLineValidation,
+      applyCpamLotPaymentDate,
       cpamReimbursements,
       createBatchWithLines,
       createCareFromLine,

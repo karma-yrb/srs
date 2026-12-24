@@ -102,6 +102,14 @@ function utcDayMs(value: string): number | null {
   return ms;
 }
 
+/** Date calendaire reconnue (ISO ou JJ/MM/AAAA), jour réel inclus. */
+export function isValidCalendarDate(value: string | undefined): boolean {
+  if (!value?.trim()) {
+    return false;
+  }
+  return utcDayMs(value) != null;
+}
+
 /**
  * Écart absolu en jours calendaires entre deux dates.
  * `null` si l’une des valeurs est absente ou invalide.

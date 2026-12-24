@@ -26,6 +26,14 @@ import {
 import { formatReferenceMeta } from '@/domain/cpamMatching';
 import { assessImportedCpamBatch } from '@/domain/cpamReleveCompleteness';
 import {
+  CPAM_PAYMENT_DATE_FIELD_LABEL,
+  cpamLotPaymentDatePrompt,
+  cpamLotSiblingLines,
+  cpamPaymentDateInputValue,
+  cpamPaymentDateRequired,
+  parseDateInput,
+} from '@/domain/cpamPaymentDate';
+import {
   buildCpamLotCalculation,
   cpamPrincipalAmountLabel,
   datesForCpamLine,
@@ -100,6 +108,7 @@ export default function ValiderOcrScreen() {
     activeBeneficiaryId,
     tagVocabulary,
     confirmLineValidation,
+    applyCpamLotPaymentDate,
     confirmValidationAndCreateCare,
     ignoreLine,
     deleteLine,
@@ -155,7 +164,9 @@ export default function ValiderOcrScreen() {
   );
   const [date, setDate] = useState(toInputDate(line?.date));
   const [paymentDate, setPaymentDate] = useState(
-    toInputDate(line?.paymentDate),
+    line?.proofType === 'releve_cpam'
+      ? cpamPaymentDateInputValue(line?.paymentDate)
+      : toInputDate(line?.paymentDate),
   );
   const [amount, setAmount] = useState(centsToInput(line?.amountCents));
   const [label, setLabel] = useState(line?.label ?? '');
@@ -177,7 +188,11 @@ export default function ValiderOcrScreen() {
     setFormLineId(lineId);
     const nextLine = lines.find((item) => item.id === lineId);
     setDate(toInputDate(nextLine?.date));
-    setPaymentDate(toInputDate(nextLine?.paymentDate));
+    setPaymentDate(
+      nextLine?.proofType === 'releve_cpam'
+        ? cpamPaymentDateInputValue(nextLine?.paymentDate)
+        : toInputDate(nextLine?.paymentDate),
+    );
     setAmount(centsToInput(nextLine?.amountCents));
     setLabel(nextLine?.label ?? '');
     setReference(nextLine?.reference ?? '');
@@ -323,9 +338,19 @@ export default function ValiderOcrScreen() {
   const isCurrentMutuelle = currentLine.proofType === 'releve_mutuelle';
   const isCurrentInformation =
     isCpamInformationLine(currentLine) || isCpamDestinatairePayment(currentLine);
+  const showCpamPaymentDateField =
+    isCurrentCpam && cpamPaymentDateRequired(currentLine);
+  const parsedCpamPaymentDate = parseDateInput(paymentDate);
   const cpamDates = isCurrentCpam
     ? datesForCpamLine({
-        line: currentLine,
+        line: {
+          ...currentLine,
+          date: toStorageDate(date) || currentLine.date,
+          paymentDate:
+            parsedCpamPaymentDate.status === 'ok'
+              ? parsedCpamPaymentDate.iso
+              : currentLine.paymentDate,
+        },
         bankTransfers,
         pendingBankLines: lines,
       })
@@ -373,12 +398,81 @@ export default function ValiderOcrScreen() {
     return ok;
   }
 
+  function showDateIssue(title: string, message: string) {
+    setActionHelp({ title, message });
+  }
+
+  function readValidatedDates():
+    | { ok: true; paymentDateIso?: string }
+    | { ok: false } {
+    const act = parseDateInput(date);
+    if (act.status === 'invalid') {
+      showDateIssue(
+        'Date invalide',
+        'La date de l’acte doit être au format JJ/MM/AAAA.',
+      );
+      return { ok: false };
+    }
+    if (!showCpamPaymentDateField) {
+      return { ok: true };
+    }
+    const versement = parseDateInput(paymentDate);
+    if (versement.status === 'empty') {
+      showDateIssue(
+        'Date du versement Ameli',
+        'Saisissez la date du versement Ameli (JJ/MM/AAAA). Elle ne reprend pas la date de l’acte.',
+      );
+      return { ok: false };
+    }
+    if (versement.status === 'invalid') {
+      showDateIssue(
+        'Date invalide',
+        'La date du versement Ameli doit être au format JJ/MM/AAAA.',
+      );
+      return { ok: false };
+    }
+    return { ok: true, paymentDateIso: versement.iso };
+  }
+
+  async function confirmLotPaymentDateIfNeeded(
+    nextPaymentDate: string,
+  ): Promise<void> {
+    if (!showCpamPaymentDateField) {
+      return;
+    }
+    if (currentLine.paymentDate === nextPaymentDate) {
+      return;
+    }
+    const siblings = cpamLotSiblingLines(currentLine, lines);
+    if (siblings.length === 0) {
+      applyCpamLotPaymentDate(currentLine.id, nextPaymentDate, false);
+      return;
+    }
+    const prompt = cpamLotPaymentDatePrompt({
+      previousPaymentDate: currentLine.paymentDate,
+      nextPaymentDate,
+      siblingCount: siblings.length,
+    });
+    const applyToLot = await confirm({
+      title: prompt.title,
+      message: prompt.message,
+      tone: 'edit',
+      confirmLabel: 'Appliquer au lot',
+      cancelLabel: 'Cette ligne seulement',
+    });
+    applyCpamLotPaymentDate(currentLine.id, nextPaymentDate, applyToLot);
+  }
+
   function saveAndContinue(mode: ValidationContinueMode) {
+    const dates = readValidatedDates();
+    if (!dates.ok) {
+      return;
+    }
     const patch = {
       date: toStorageDate(date) || undefined,
       paymentDate: isCurrentMutuelle
         ? toStorageDate(paymentDate) || undefined
-        : currentLine.paymentDate,
+        : dates.paymentDateIso ?? currentLine.paymentDate,
       amountCents,
       label: label || undefined,
       reference: reference || undefined,
@@ -388,7 +482,7 @@ export default function ValiderOcrScreen() {
       if (!allowed) {
         return;
       }
-      continueSaveAndContinue(mode, patch);
+      continueSaveAndContinue(mode, patch, dates.paymentDateIso);
     });
   }
 
@@ -401,6 +495,7 @@ export default function ValiderOcrScreen() {
       label?: string;
       reference?: string;
     },
+    nextPaymentDate?: string,
   ) {
     const runValidation = () => {
       // Capture synchrone : évite toute course avec un re-render / vocabulaire tags.
@@ -408,35 +503,43 @@ export default function ValiderOcrScreen() {
       const tagIdsAtSave = [...tagIds];
       const tagLabelsAtSave = [...selectedTagLabels];
 
-      if (mode === 'create_care') {
-        // Paiement : Valider crée directement le soin (catégorie + tags inclus).
-        confirmValidationAndCreateCare(currentLine.id, patch, {
-          category: categoryAtSave,
-          tagIds: tagIdsAtSave,
-          tagLabels: tagLabelsAtSave,
-        });
-        continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
-        return;
-      }
-
-      // Patch + purge rawText en une seule mise à jour (minimisation).
-      confirmLineValidation(currentLine.id, patch);
-      if (mode === 'link_existing') {
-        router.replace({
-          pathname: '/preuves/lier',
-          params: {
-            lineId: currentLine.id,
-            // Nom dédié : évite collisions / pertes de param `category` sur le web.
-            careCategory: categoryAtSave,
+      const persist = () => {
+        if (mode === 'create_care') {
+          // Paiement : Valider crée directement le soin (catégorie + tags inclus).
+          confirmValidationAndCreateCare(currentLine.id, patch, {
             category: categoryAtSave,
-            tags: tagLabelsAtSave.join('|'),
-            tagIds: tagIdsAtSave.join('|'),
-          },
-        });
+            tagIds: tagIdsAtSave,
+            tagLabels: tagLabelsAtSave,
+          });
+          continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+          return;
+        }
+
+        // Patch + purge rawText en une seule mise à jour (minimisation).
+        confirmLineValidation(currentLine.id, patch);
+        if (mode === 'link_existing') {
+          router.replace({
+            pathname: '/preuves/lier',
+            params: {
+              lineId: currentLine.id,
+              // Nom dédié : évite collisions / pertes de param `category` sur le web.
+              careCategory: categoryAtSave,
+              category: categoryAtSave,
+              tags: tagLabelsAtSave.join('|'),
+              tagIds: tagIdsAtSave.join('|'),
+            },
+          });
+          return;
+        }
+        // Sans lier : enchaîne la prochaine ligne du lot, pas un saut aux résultats.
+        continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+      };
+
+      if (nextPaymentDate) {
+        void confirmLotPaymentDateIfNeeded(nextPaymentDate).then(persist);
         return;
       }
-      // Sans lier : enchaîne la prochaine ligne du lot, pas un saut aux résultats.
-      continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+      persist();
     };
 
     if (hasDuplicate) {
@@ -652,7 +755,7 @@ export default function ValiderOcrScreen() {
             : isInformationLine || isDestinataireLine
               ? 'Ligne pour information : enregistrez-la sans la traiter comme un remboursement reçu.'
               : isCpamLine
-                ? 'Vérifiez la date de l’acte, le montant versé et le détail du calcul, puis validez.'
+                ? 'Vérifiez la date de l’acte, la date du versement Ameli, le montant versé et le détail du calcul, puis validez.'
                 : isMutuelleLine
                   ? 'Vérifiez la date des soins, la date du virement, le montant et l’intitulé, puis validez.'
                   : 'Corrigez date, montant et intitulé, puis validez.'
@@ -703,6 +806,9 @@ export default function ValiderOcrScreen() {
           {formatDisplayDate(date || currentLine.date)}
           {isCurrentMutuelle && (paymentDate || currentLine.paymentDate)
             ? ` · virement ${formatDisplayDate(paymentDate || currentLine.paymentDate)}`
+            : ''}
+          {showCpamPaymentDateField && parsedCpamPaymentDate.status === 'ok'
+            ? ` · versement ${formatDisplayDate(parsedCpamPaymentDate.iso)}`
             : ''}
           {' · '}
           {sourceLabel}
@@ -759,12 +865,28 @@ export default function ValiderOcrScreen() {
         />
       ) : null}
 
+      {showCpamPaymentDateField && parsedCpamPaymentDate.status === 'empty' ? (
+        <NoticeBanner
+          tone="warning"
+          title="Date du versement Ameli manquante"
+          message="Saisissez la date du versement Ameli. Elle ne reprend pas la date de l’acte."
+        />
+      ) : null}
+
       <FieldEditor
         label={dateFieldLabel}
         value={date}
         onChangeText={setDate}
         placeholder="JJ/MM/AAAA"
       />
+      {showCpamPaymentDateField ? (
+        <FieldEditor
+          label={CPAM_PAYMENT_DATE_FIELD_LABEL}
+          value={paymentDate}
+          onChangeText={setPaymentDate}
+          placeholder="JJ/MM/AAAA"
+        />
+      ) : null}
       {isCurrentMutuelle ? (
         <FieldEditor
           label="Date du virement (JJ/MM/AAAA)"
