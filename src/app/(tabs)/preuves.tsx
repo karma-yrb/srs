@@ -63,6 +63,7 @@ export default function PreuvesScreen() {
           label: line.label,
           reference: line.reference,
           beneficiaryId: line.beneficiaryId ?? activeBeneficiaryId,
+          proofType: line.proofType,
         },
         lines,
         {
@@ -172,7 +173,7 @@ export default function PreuvesScreen() {
         <NoticeBanner
           tone="warning"
           title={`${duplicateIds.size} doublon(s) signalé(s)`}
-          message="Même date + montant + intitulé (normalisé) pour le bénéficiaire actif. Ouvrez la validation pour ignorer ou conserver volontairement — rien n’est bloqué en silence."
+          message="Même type, même date, même montant et même intitulé pour le bénéficiaire actif. Ouvrez la validation pour ignorer ou conserver — rien n’est bloqué en silence."
         />
       ) : null}
 

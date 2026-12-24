@@ -225,6 +225,7 @@ export function identityFromManualDraft(
     label: draft.label,
     reference: draft.reference,
     beneficiaryId,
+    proofType: draft.proofType,
   };
 }
 

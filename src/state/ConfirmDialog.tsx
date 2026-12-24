@@ -15,6 +15,8 @@ import {
 export type ConfirmOptions = {
   title: string;
   message: string;
+  items?: string[];
+  moreLabel?: string;
   confirmLabel?: string;
   cancelLabel?: string;
   tone?: ConfirmTone;
@@ -72,6 +74,8 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
         visible={pending != null}
         title={pending?.title ?? ''}
         message={pending?.message ?? ''}
+        items={pending?.items}
+        moreLabel={pending?.moreLabel}
         confirmLabel={pending?.confirmLabel ?? defaults.confirmLabel}
         cancelLabel={pending?.cancelLabel ?? defaults.cancelLabel}
         tone={tone}

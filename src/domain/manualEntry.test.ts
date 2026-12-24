@@ -112,6 +112,21 @@ describe('doublon saisie manuelle puis import', () => {
     assert.equal(matches.length, 1);
   });
 
+  it('n’avale pas une ligne CPAM parce qu’une dépense manuelle a la même clé', () => {
+    const imported = findRecordedManualDuplicates(
+      {
+        date: '2026-03-10',
+        amountCents: 2500,
+        label: 'Consultation fictive',
+        beneficiaryId: 'ben-1',
+        proofType: 'releve_cpam',
+      },
+      [line({ id: 'manual-1' })],
+      'ben-1',
+    );
+    assert.equal(imported.length, 0);
+  });
+
   it('reconnaît l’import du même soin malgré une réf CPAM absente à la saisie', () => {
     const existing = [
       line({
@@ -128,6 +143,7 @@ describe('doublon saisie manuelle puis import', () => {
         label: 'Consultation fictive',
         reference: '0010-999',
         beneficiaryId: 'ben-1',
+        proofType: 'releve_cpam',
       },
       existing,
       'ben-1',
@@ -153,6 +169,7 @@ describe('doublon saisie manuelle puis import', () => {
         label: 'HD7',
         reference: '0010-222',
         beneficiaryId: 'ben-1',
+        proofType: 'releve_cpam',
       },
       existing,
       'ben-1',

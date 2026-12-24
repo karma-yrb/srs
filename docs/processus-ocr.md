@@ -10,7 +10,7 @@ Décision : **extraction dès le départ** (OCR image, parse Excel ou PDF textue
 4. **Importer** une ou plusieurs images, Excel (`.xlsx` / `.xls`) et/ou PDF — **même bouton**, sélection multiple.
 5. Lancer l’extraction (OCR et/ou lecture tableur / PDF) — les lignes **matchant le bénéficiaire actif** sont traitées ; pour une dépense, **seules les lignes de la catégorie choisie**. Un relevé CPAM conserve consultations, pharmacie et retenues négatives du même lot. **Chaque fichier est traité indépendamment** : un PDF illisible n’annule pas le reste du lot ; les lignes OK sont gardées et les échecs listés (nom + raison).
 6. Valider / corriger les champs extraits (date, montant, intitulé).
-7. En cas de **doublon** (même date + montant + intitulé normalisé, même bénéficiaire) : alerte visible — **ignorer** ou **conserver volontairement** (jamais de blocage silencieux).
+7. En cas de **doublon** (même type de preuve, même date, même montant, même intitulé, même bénéficiaire) : alerte visible — **ignorer** ou **conserver volontairement** (jamais de blocage silencieux, jamais de suppression à l’extraction).
 8. Choisir la suite après validation (voir ci-dessous).
 9. Mettre à jour la timeline :
    `paye → cpam_annonce → cpam_vire → mutuelle_annonce → mutuelle_vire → clos`
@@ -26,11 +26,12 @@ Décision : **extraction dès le départ** (OCR image, parse Excel ou PDF textue
 
 ## Doublons
 
-Critère : **même date** + **même montant** + **même intitulé** (normalisé : casse, accents, ponctuation) pour le **bénéficiaire actif**.
+Critère : **même type de preuve** + **même date** + **même montant** + **même intitulé** + **même référence** si les deux sont renseignées, pour le **bénéficiaire actif**. Une dépense n’est pas un doublon d’une ligne CPAM, mutuelle ou virement. L’intitulé est comparé sans tenir compte de la casse, des accents ni de la ponctuation.
 
-- À l’**import** : si des lignes du lot correspondent déjà à des preuves existantes (ou se dupliquent entre elles), une modal avertit avant d’ouvrir la validation.
+- À l’**import** : si des lignes du lot correspondent déjà à des preuves existantes du même type (ou se répètent dans ces fichiers), une modal interne liste les lignes retenues, avec la cause (**déjà enregistrée** ou **déjà vue dans ces fichiers**). Au-delà de 8 lignes, le reliquat est annoncé. L’extraction ne retire aucune ligne en silence.
 - À la **validation** : bandeau d’alerte + badge ; actions **Ignorer ce doublon** (statut `ignoree`) ou **Conserver quand même** (confirmation explicite).
 - Liste **Preuves** : badge « Doublon » sur les lignes concernées.
+- **Saisie sans fichier** : l’enregistrement est refusé seulement face à une preuve du même type.
 
 ## Valider une ligne
 

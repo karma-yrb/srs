@@ -1,4 +1,4 @@
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors } from '@/theme/colors';
 
 export type ConfirmTone = 'danger' | 'primary' | 'edit';
@@ -7,6 +7,8 @@ type ConfirmModalProps = {
   visible: boolean;
   title: string;
   message: string;
+  items?: string[];
+  moreLabel?: string;
   confirmLabel: string;
   cancelLabel: string;
   tone: ConfirmTone;
@@ -21,12 +23,15 @@ export function ConfirmModal({
   visible,
   title,
   message,
+  items,
+  moreLabel,
   confirmLabel,
   cancelLabel,
   tone,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
+  const hasList = (items?.length ?? 0) > 0 || Boolean(moreLabel);
   return (
     <Modal
       visible={visible}
@@ -44,7 +49,25 @@ export function ConfirmModal({
         />
         <View style={styles.card} accessibilityRole="summary">
           <Text style={styles.title}>{title}</Text>
-          <Text style={styles.message}>{message}</Text>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            bounces={false}
+          >
+            <Text style={styles.message}>{message}</Text>
+            {hasList ? (
+              <View style={styles.list}>
+                {items?.map((item, index) => (
+                  <Text key={`${index}-${item}`} style={styles.item}>
+                    {item}
+                  </Text>
+                ))}
+                {moreLabel ? (
+                  <Text style={styles.more}>{moreLabel}</Text>
+                ) : null}
+              </View>
+            ) : null}
+          </ScrollView>
           <View style={styles.actions}>
             <Pressable
               accessibilityRole="button"
@@ -96,11 +119,18 @@ const styles = StyleSheet.create({
   card: {
     width: '100%',
     maxWidth: 420,
+    maxHeight: '86%',
     backgroundColor: colors.surface,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 20,
+    gap: 12,
+  },
+  scroll: {
+    flexGrow: 0,
+  },
+  scrollContent: {
     gap: 12,
   },
   title: {
@@ -111,6 +141,19 @@ const styles = StyleSheet.create({
   message: {
     fontSize: 15,
     lineHeight: 22,
+    color: colors.textMuted,
+  },
+  list: {
+    gap: 8,
+  },
+  item: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.text,
+  },
+  more: {
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.textMuted,
   },
   actions: {

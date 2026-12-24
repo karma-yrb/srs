@@ -15,8 +15,11 @@ import {
   pickCpamPersistedLineFields,
 } from '@/domain/cpamPersistedFields';
 import {
-  countDuplicateDrafts,
+  duplicateImportMessage,
+  duplicateImportTitle,
   findRecordedManualDuplicates,
+  formatDuplicateImportItems,
+  listDuplicateDrafts,
 } from '@/domain/duplicateProof';
 import {
   excludedRowsNotice,
@@ -567,6 +570,7 @@ export function useImportProofBatch() {
               label: draft.label,
               reference: draft.reference,
               beneficiaryId: draft.beneficiaryId ?? activeBeneficiaryId,
+              proofType: draft.proofType,
             },
             lines,
             activeBeneficiaryId,
@@ -598,22 +602,26 @@ export function useImportProofBatch() {
           return;
         }
 
-        const duplicateCount = countDuplicateDrafts(
+        const duplicateHits = listDuplicateDrafts(
           drafts.map((draft) => ({
             date: draft.date,
             amountCents: draft.amountCents,
             label: draft.label,
             reference: draft.reference,
             beneficiaryId: draft.beneficiaryId ?? activeBeneficiaryId,
+            proofType: draft.proofType,
           })),
           lines,
           activeBeneficiaryId,
         );
 
-        if (duplicateCount > 0) {
+        if (duplicateHits.length > 0) {
+          const listed = formatDuplicateImportItems(duplicateHits);
           const proceed = await confirm({
-            title: `${duplicateCount} doublon(s) détecté(s)`,
-            message: `Même date + montant + intitulé (normalisé) pour ${activeName}. L’import n’est pas bloqué : à la validation vous pourrez ignorer chaque doublon ou le conserver volontairement.`,
+            title: duplicateImportTitle(duplicateHits.length),
+            message: duplicateImportMessage(activeName),
+            items: listed.items,
+            moreLabel: listed.moreLabel,
             tone: 'edit',
             confirmLabel: 'Continuer vers la validation',
             cancelLabel: 'Annuler l’import',

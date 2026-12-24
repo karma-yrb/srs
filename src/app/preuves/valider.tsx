@@ -235,6 +235,7 @@ export default function ValiderOcrScreen() {
         label,
         reference,
         beneficiaryId: line.beneficiaryId ?? activeBeneficiaryId,
+        proofType: line.proofType,
       },
       lines,
       {
@@ -243,6 +244,7 @@ export default function ValiderOcrScreen() {
       },
     );
   }, [activeBeneficiaryId, amountCents, date, label, line, lines, reference]);
+
 
   const isVirement = line?.proofType === 'virement_banque';
   const isCpamLine = line?.proofType === 'releve_cpam';
@@ -545,7 +547,7 @@ export default function ValiderOcrScreen() {
     if (hasDuplicate) {
       void confirm({
         title: 'Doublon détecté — conserver quand même ?',
-        message: `Même date, montant et intitulé qu’une preuve déjà connue pour ce bénéficiaire (${duplicates.length}) : ${duplicateSummary}. La validation n’est pas bloquée : vous pouvez conserver cette ligne volontairement.`,
+        message: `Même type, même date, même montant et même intitulé qu’une autre preuve de ce bénéficiaire (${duplicates.length}) : ${duplicateSummary}. La validation n’est pas bloquée : vous pouvez conserver cette ligne volontairement.`,
         tone: 'edit',
         confirmLabel: 'Conserver quand même',
         cancelLabel: 'Annuler',

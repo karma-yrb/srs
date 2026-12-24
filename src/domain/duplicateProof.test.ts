@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   countDuplicateDrafts,
+  describeDuplicateMatch,
+  duplicateImportMessage,
+  duplicateImportTitle,
   findDuplicateLines,
+  formatDuplicateImportItems,
+  listDuplicateDrafts,
   normalizeProofLabel,
   proofDuplicateKey,
 } from './duplicateProof';
@@ -25,6 +30,14 @@ function line(
   };
 }
 
+const cpamDraft = {
+  date: '2026-04-27',
+  amountCents: 1670,
+  label: 'Consultation générale',
+  beneficiaryId: 'ben-1',
+  proofType: 'releve_cpam' as const,
+};
+
 describe('normalizeProofLabel / proofDuplicateKey', () => {
   it('normalise accents et ponctuation', () => {
     assert.equal(
@@ -40,6 +53,7 @@ describe('normalizeProofLabel / proofDuplicateKey', () => {
       label: 'HD7',
       reference: '0010-111',
       beneficiaryId: 'ben-1',
+      proofType: 'releve_cpam',
     });
     const b = proofDuplicateKey({
       date: '2026-04-27',
@@ -47,10 +61,24 @@ describe('normalizeProofLabel / proofDuplicateKey', () => {
       label: 'HD7',
       reference: '0010-222',
       beneficiaryId: 'ben-1',
+      proofType: 'releve_cpam',
     });
     assert.ok(a);
     assert.ok(b);
     assert.notEqual(a, b);
+  });
+
+  it('distingue deux types de preuve', () => {
+    const cpam = proofDuplicateKey({
+      ...cpamDraft,
+    });
+    const paiement = proofDuplicateKey({
+      ...cpamDraft,
+      proofType: 'paiement_soin',
+    });
+    assert.ok(cpam);
+    assert.ok(paiement);
+    assert.notEqual(cpam, paiement);
   });
 });
 
@@ -70,6 +98,7 @@ describe('findDuplicateLines / countDuplicateDrafts', () => {
         amountCents: 1670,
         label: 'cons generale',
         beneficiaryId: 'ben-1',
+        proofType: 'releve_cpam',
       },
       existing,
       { excludeLineId: '99' },
@@ -78,29 +107,60 @@ describe('findDuplicateLines / countDuplicateDrafts', () => {
     assert.equal(matches[0].id, '1');
   });
 
-  it('compte doublons existants + auto-doublons du lot', () => {
+  it('ne compare pas une ligne CPAM à une dépense de même clé', () => {
+    const existing = [
+      line({
+        id: 'pay-1',
+        proofType: 'paiement_soin',
+        validationStatus: 'classee',
+      }),
+    ];
+    const matches = findDuplicateLines(cpamDraft, existing);
+    assert.equal(matches.length, 0);
+    assert.equal(countDuplicateDrafts([cpamDraft], existing, 'ben-1'), 0);
+  });
+
+  it('ne compare pas CPAM, mutuelle et virement entre eux', () => {
+    const existing = [
+      line({ id: 'mut-1', proofType: 'releve_mutuelle' }),
+      line({ id: 'vir-1', proofType: 'virement_banque' }),
+    ];
+    assert.equal(findDuplicateLines(cpamDraft, existing).length, 0);
+    assert.equal(
+      findDuplicateLines(
+        { ...cpamDraft, proofType: 'releve_mutuelle' },
+        [line({ id: 'cpam-1' })],
+      ).length,
+      0,
+    );
+  });
+
+  it('compte doublons existants du même type + auto-doublons du lot', () => {
     const existing = [line({ id: '1' })];
     const drafts = [
-      {
-        date: '2026-04-27',
-        amountCents: 1670,
-        label: 'Consultation générale',
-        beneficiaryId: 'ben-1',
-      },
-      {
-        date: '2026-04-27',
-        amountCents: 1670,
-        label: 'Consultation générale',
-        beneficiaryId: 'ben-1',
-      },
+      cpamDraft,
+      cpamDraft,
       {
         date: '2026-05-01',
         amountCents: 500,
         label: 'Autre',
         beneficiaryId: 'ben-1',
+        proofType: 'releve_cpam' as const,
       },
     ];
     assert.equal(countDuplicateDrafts(drafts, existing, 'ben-1'), 2);
+    const hits = listDuplicateDrafts(drafts, existing, 'ben-1');
+    assert.equal(hits.length, 2);
+    assert.equal(hits[0].cause, 'recorded');
+    assert.equal(hits[1].cause, 'recorded');
+  });
+
+  it('signale une répétition dans le lot sans preuve déjà enregistrée', () => {
+    const drafts = [cpamDraft, cpamDraft];
+    const hits = listDuplicateDrafts(drafts, [], 'ben-1');
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0].cause, 'batch');
+    assert.equal(hits[0].index, 1);
   });
 
   it('traite une saisie sans réf comme doublon d’un import avec réf', () => {
@@ -112,9 +172,39 @@ describe('findDuplicateLines / countDuplicateDrafts', () => {
         label: 'Consultation générale',
         reference: '0034-1',
         beneficiaryId: 'ben-1',
+        proofType: 'releve_cpam',
       },
       existing,
     );
     assert.equal(matches.length, 1);
+  });
+
+  it('liste les lignes et plafonne le reliquat', () => {
+    const hits = listDuplicateDrafts(
+      [
+        cpamDraft,
+        cpamDraft,
+        { ...cpamDraft, date: '2026-04-28' },
+        { ...cpamDraft, date: '2026-04-28' },
+      ],
+      [],
+      'ben-1',
+    );
+    const formatted = formatDuplicateImportItems(hits, 1);
+    assert.equal(formatted.items.length, 1);
+    assert.match(formatted.items[0], /déjà vue dans ces fichiers/);
+    assert.match(formatted.moreLabel ?? '', /1 autre/);
+    assert.equal(duplicateImportTitle(1), '1 doublon dans cet import');
+    assert.equal(duplicateImportTitle(3), '3 doublons dans cet import');
+    assert.doesNotMatch(duplicateImportMessage('Camille'), /normalisé/);
+  });
+
+  it('décrit le type et la référence de la preuve déjà connue', () => {
+    const summary = describeDuplicateMatch(
+      line({ id: '1', reference: '0034-1', validationStatus: 'classee' }),
+    );
+    assert.match(summary, /Remboursements annoncés · CPAM/);
+    assert.match(summary, /réf 0034-1/);
+    assert.match(summary, /déjà classée/);
   });
 });

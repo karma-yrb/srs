@@ -95,7 +95,7 @@ export default function SaisirSansFichierScreen() {
         .map((line) => describeDuplicateMatch(line))
         .join('\n');
       setDuplicateMessage(
-        `Même date, montant et intitulé qu’une preuve déjà connue pour ce bénéficiaire.\n${summary}\n\nLa saisie n’est pas enregistrée.`,
+        `Même type, même date, même montant et même intitulé qu’une preuve déjà connue pour ce bénéficiaire.\n${summary}\n\nLa saisie n’est pas enregistrée.`,
       );
       return;
     }
