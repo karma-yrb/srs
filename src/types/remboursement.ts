@@ -45,6 +45,11 @@ export type CareExpense = {
   category?: CareExpenseCategory;
   /** Ids de tags du dictionnaire foyer (`tagVocabulary`). */
   tags?: EntityId[];
+  /**
+   * Confirmé par l’utilisateur : aucune part mutuelle n’est due pour ce soin.
+   * Absent des anciens snapshots → part mutuelle attendue.
+   */
+  mutualNotDue?: boolean;
 };
 
 export type ReimbursementStatus = 'attendu' | 'recu' | 'partiel' | 'absent';

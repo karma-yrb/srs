@@ -42,6 +42,11 @@ import {
 } from '@/domain/careExpenseCategory';
 import { resolveCareCategoryAndTags } from '@/domain/createCareMeta';
 import { reconcileCareExpense } from '@/domain/resteACharge';
+import {
+  computeCareSettlement,
+  type CareReading,
+} from '@/domain/careSettlement';
+import { collectReferenceActs } from '@/domain/matchPaymentReference';
 import { applyCpamAmountRecalc } from '@/domain/cpamAttachedAmount';
 import {
   applyGroupedBankTransfer,
@@ -86,7 +91,6 @@ import type {
   CareBeneficiary,
   CareExpense,
   CareExpenseCategory,
-  CareReconciliation,
   CpamReimbursement,
   MutualReimbursement,
 } from '@/types/remboursement';
@@ -202,6 +206,7 @@ export type CareExpensePatch = Partial<
     | 'beneficiaryId'
     | 'category'
     | 'tags'
+    | 'mutualNotDue'
   >
 >;
 
@@ -280,7 +285,8 @@ type ProofStoreValue = {
   bankTransfers: BankTransfer[];
   batches: ProofBatch[];
   lines: ExtractedLine[];
-  reconciliations: CareReconciliation[];
+  /** Soins du bénéficiaire actif, avec la lecture « soldé ou non ». */
+  reconciliations: CareReading[];
   linesToClassify: ExtractedLine[];
   registeredLines: ExtractedLine[];
   /** Soins du bénéficiaire actif. */
@@ -1381,28 +1387,41 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     [activeBeneficiaryId, careExpenses],
   );
 
-  const reconciliations = useMemo(
-    () =>
-      activeCareExpenses.map((careExpense) =>
-        reconcileCareExpense({
-          careExpense: backfillAmountPaidFromPayments(careExpense, lines),
-          cpam: cpamReimbursements.find(
-            (item) => item.careExpenseId === careExpense.id,
-          ),
-          mutual: mutualReimbursements.find(
-            (item) => item.careExpenseId === careExpense.id,
-          ),
-          transfers: bankTransfers,
-        }),
-      ),
-    [
-      activeCareExpenses,
-      bankTransfers,
-      cpamReimbursements,
-      lines,
-      mutualReimbursements,
-    ],
-  );
+  const reconciliations = useMemo<CareReading[]>(() => {
+    const referenceActs = collectReferenceActs(batches, activeBeneficiaryId);
+    return activeCareExpenses.map((careExpense) => {
+      const reconciliation = reconcileCareExpense({
+        careExpense: backfillAmountPaidFromPayments(careExpense, lines),
+        cpam: cpamReimbursements.find(
+          (item) => item.careExpenseId === careExpense.id,
+        ),
+        mutual: mutualReimbursements.find(
+          (item) => item.careExpenseId === careExpense.id,
+        ),
+        transfers: bankTransfers,
+      });
+      const settlement = computeCareSettlement({
+        reconciliation,
+        lines,
+        referenceActs,
+      });
+      return {
+        ...reconciliation,
+        remainingChargeCents:
+          settlement.remainingAnnouncedCents ??
+          reconciliation.remainingChargeCents,
+        settlement,
+      };
+    });
+  }, [
+    activeBeneficiaryId,
+    activeCareExpenses,
+    bankTransfers,
+    batches,
+    cpamReimbursements,
+    lines,
+    mutualReimbursements,
+  ]);
 
   const linesToClassify = useMemo(
     () =>
