@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.50.0",
+    "date": "2026-12-24",
+    "summary": "confirmer qu’aucune part CPAM n’est due.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "cpam: confirmer qu’aucune part CPAM n’est due"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.49.0",
     "date": "2026-12-24",
     "summary": "saisir sans fichier une dépense, un remboursement ou un virement.",
