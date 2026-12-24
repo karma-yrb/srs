@@ -91,12 +91,12 @@ const CARE_HELP = {
   consultation: {
     title: 'Mode Consultation',
     message:
-      'Actes hors pharmacie (G, CS, C, etc.). Même réf CPAM = même opération. Filtrage aussi sur le bénéficiaire actif.',
+      'Actes hors pharmacie (G, CS, C, etc.). Même réf CPAM = même opération. Filtrage aussi sur le bénéficiaire actif. Un export d’opérations bancaires est trié tout seul : paiements de soin seulement, sans filtre Consultation / Pharmacie.',
   },
   pharmacie: {
     title: 'Mode Pharmacie',
     message:
-      'Codes PH*/HD*/HG*/HDR/FRT… et intitulés pharmacie. Même réf CPAM = même opération. Filtrage aussi sur le bénéficiaire actif.',
+      'Codes PH*/HD*/HG*/HDR/FRT… et intitulés pharmacie. Même réf CPAM = même opération. Filtrage aussi sur le bénéficiaire actif. Un export d’opérations bancaires est trié tout seul : paiements de soin seulement, sans filtre Consultation / Pharmacie.',
   },
 } as const;
 
@@ -303,7 +303,7 @@ export default function AjouterPreuveScreen() {
         isMutuelle
           ? 'Remboursements annoncés · Mutuelle — téléchargez le modèle Excel, remplissez-le (Date des soins, Date du virement, Montant, Intitulé, Référence), puis importez le fichier.'
           : isVirement
-            ? '3 · Virements reçus — importez un extrait (images / PDF / Excel). Seuls les crédits CPAM sont extraits, puis une suggestion de rattachement est proposée.'
+            ? '3 · Virements reçus — importez un extrait ou un export d’opérations (images / PDF / Excel). Seuls les crédits CPAM et mutuelle sont gardés, puis une suggestion de rattachement est proposée.'
             : isCpam
               ? '2 · Remboursements annoncés CPAM — importez le relevé mensuel (image / Excel / PDF). Consultations, pharmacie et retenues du même versement sont conservées.'
               : `Choisir Consultation ou Pharmacie, puis l’étape du parcours (${PROOF_TYPE_LABELS[proofType]}) et importer (image / Excel / PDF).`
@@ -333,8 +333,8 @@ export default function AjouterPreuveScreen() {
       ) : isVirement ? (
         <NoticeBanner
           tone="info"
-          title="Extrait bancaire · crédits CPAM"
-          message="Le parseur garde les crédits « VIREMENT DE CPAM » et « VIREMENT INSTANTANE » + « Remboursements CPAM ». Cotisations, virements perso et remises de chèques sont ignorés. Date, montant et intitulé seulement."
+          title="Extrait bancaire · crédits CPAM et mutuelle"
+          message="Le parseur garde les crédits CPAM (« VIREMENT DE CPAM »…) et mutuelle (« … PRESTATIONS SANTE », remboursements frais de santé). Cotisations, virements perso, remises de chèques et lignes Macif sont ignorés. Date, montant et intitulé seulement."
         />
       ) : (
         <NoticeBanner
