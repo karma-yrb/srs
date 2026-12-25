@@ -17,7 +17,7 @@ import {
   parseManualEntry,
   type ManualEntryForm,
 } from '@/domain/manualEntry';
-import { firstSearchParam } from '@/domain/createCareMeta';
+import { firstSearchParam } from '@/utils/searchParam';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';

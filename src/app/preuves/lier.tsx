@@ -33,7 +33,7 @@ import {
   linkableSiblingIds,
   nextRouteAfterLink,
 } from '@/domain/linkBatchNavigation';
-import { firstSearchParam } from '@/domain/createCareMeta';
+import { firstSearchParam } from '@/utils/searchParam';
 import { canSplitMutualLotLine } from '@/domain/mutualLotSplit';
 import { isZeroMutualLotCare } from '@/domain/mutualLotFields';
 import { sortCareSuggestionsByDateAndAmount } from '@/domain/manualEntry';

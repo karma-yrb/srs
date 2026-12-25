@@ -4,10 +4,7 @@ import {
   CARE_EXPENSE_CATEGORY_OPTIONS,
   normalizeCareExpenseCategory,
 } from './careExpenseCategory';
-import {
-  firstSearchParam,
-  resolveCareCategoryAndTags,
-} from './createCareMeta';
+import { resolveCareCategoryAndTags } from './createCareMeta';
 
 describe('resolveCareCategoryAndTags', () => {
   for (const option of CARE_EXPENSE_CATEGORY_OPTIONS) {
@@ -49,14 +46,5 @@ describe('resolveCareCategoryAndTags', () => {
     });
     assert.equal(resolved.category, 'imagerie');
     assert.deepEqual(resolved.tagIds, ['fresh-tag']);
-  });
-});
-
-describe('firstSearchParam', () => {
-  it('lit string, premier d’un tableau, ignore vide', () => {
-    assert.equal(firstSearchParam('specialiste'), 'specialiste');
-    assert.equal(firstSearchParam(['', 'analyse']), 'analyse');
-    assert.equal(firstSearchParam(undefined), undefined);
-    assert.equal(firstSearchParam([]), undefined);
   });
 });

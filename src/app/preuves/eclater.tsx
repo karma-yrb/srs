@@ -5,7 +5,7 @@ import { FieldEditor } from '@/components/FieldEditor';
 import { NoticeBanner } from '@/components/NoticeBanner';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
-import { firstSearchParam } from '@/domain/createCareMeta';
+import { firstSearchParam } from '@/utils/searchParam';
 import {
   canSplitMutualLotLine,
   parseMutualLotSplitParts,
