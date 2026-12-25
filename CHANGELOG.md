@@ -9,6 +9,14 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.51.5] — 2026-12-25
+
+ne pas traiter comme doublons les lignes d’un même relevé.
+
+### Correctifs
+
+- cpam: ne pas traiter comme doublons les lignes d’un même relevé
+
 ## [0.51.4] — 2026-12-25
 
 Correctifs : découper useImportProofBatch par type de fichier · extraire bandeaux et calculs de valider puis lier.
@@ -942,3 +950,4 @@ déploiement GitHub Pages.
 [0.51.2]: https://github.com/karma-yrb/srs/releases/tag/v0.51.2
 [0.51.3]: https://github.com/karma-yrb/srs/releases/tag/v0.51.3
 [0.51.4]: https://github.com/karma-yrb/srs/releases/tag/v0.51.4
+[0.51.5]: https://github.com/karma-yrb/srs/releases/tag/v0.51.5
