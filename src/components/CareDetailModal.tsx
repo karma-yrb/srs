@@ -1,5 +1,5 @@
-import { Ionicons } from '@expo/vector-icons';
-import type { ReactNode } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import type { ComponentProps, ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CarePills } from '@/components/CarePills';
 import { EntityActions } from '@/components/EntityActions';
@@ -327,7 +327,7 @@ function Step({
   action,
 }: {
   color: string;
-  icon: keyof typeof Ionicons.glyphMap;
+  icon: ComponentProps<typeof Ionicons>['name'];
   label: string;
   done: boolean;
   lines: Line[];
