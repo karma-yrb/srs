@@ -25,11 +25,8 @@ import {
 } from '@/import/banquePostalePdf';
 import { bankSourceForKind } from '@/import/bankOperationsExcel';
 import { centsToPlainEuro } from '@/utils/money';
-import {
-  extractAmountCents,
-  extractDate,
-  parseOcrText,
-} from '@/ocr/parseOcrText';
+import { extractAmountCents, extractDate } from '@/parsing/extractFields';
+import { parseOcrText } from '@/parsing/parsePlainText';
 import type {
   BankPersistedLineFields,
   CpamPaymentTotal,

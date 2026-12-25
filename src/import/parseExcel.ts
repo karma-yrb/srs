@@ -22,15 +22,15 @@ import {
   extractDate,
   extractNatureCode,
   extractReference,
-  parseOcrText,
-} from '@/ocr/parseOcrText';
+} from '@/parsing/extractFields';
+import { excelGenericCellToString, normalizeExcelHeader } from '@/parsing/excelSheet';
+import { parseOcrText } from '@/parsing/parsePlainText';
 import type {
   BankPersistedLineFields,
   LineExtractionSource,
   ProofType,
 } from '@/types/preuve';
 import { centsToPlainEuro } from '@/utils/money';
-import { normalizeSearchText } from '@/utils/text';
 
 export type ExcelParsedRow = {
   date?: string;
@@ -104,34 +104,11 @@ const BENEFICIARY_HEADERS = [
 ];
 
 function normalizeHeader(value: unknown): string {
-  return normalizeSearchText(String(value ?? ''), 'compact');
+  return normalizeExcelHeader(value);
 }
 
 function cellToString(value: unknown): string {
-  if (value == null) {
-    return '';
-  }
-  if (value instanceof Date) {
-    const y = value.getFullYear();
-    const m = String(value.getMonth() + 1).padStart(2, '0');
-    const d = String(value.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    // Dates Excel sérialisées (nombre de jours depuis 1899-12-30).
-    if (value > 30000 && value < 60000) {
-      const parsed = XLSX.SSF.parse_date_code(value);
-      if (parsed) {
-        return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
-      }
-    }
-    // Montant éventuel
-    if (Number.isInteger(value)) {
-      return String(value);
-    }
-    return value.toFixed(2).replace('.', ',');
-  }
-  return String(value).trim();
+  return excelGenericCellToString(value);
 }
 
 function findColumnIndex(

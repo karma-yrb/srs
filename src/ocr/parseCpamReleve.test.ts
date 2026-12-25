@@ -14,8 +14,8 @@ import {
   extractAmountCents,
   extractDate,
   extractReference,
-  fallbackDemoText,
-} from './parseOcrText';
+} from '@/parsing/extractFields';
+import { fallbackDemoText } from '@/parsing/parsePlainText';
 import { shouldDropCpamBlockClosedByTiersPayant } from '@/domain/cpamTiersPayant';
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), '__fixtures__');

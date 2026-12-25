@@ -5,9 +5,9 @@
  */
 
 import * as XLSX from 'xlsx';
-import { extractAmountCents, extractDate } from '@/ocr/parseOcrText';
+import { extractAmountCents, extractDate } from '@/parsing/extractFields';
+import { excelGenericCellToString, normalizeExcelHeader } from '@/parsing/excelSheet';
 import type { LineExtractionSource } from '@/types/preuve';
-import { normalizeSearchText } from '@/utils/text';
 
 /** En-têtes exacts du modèle actuel (affichage Excel). */
 export const MUTUELLE_TEMPLATE_HEADERS = [
@@ -77,32 +77,11 @@ export class MutuelleExcelFormatError extends Error {
 }
 
 function normalizeHeader(value: unknown): string {
-  return normalizeSearchText(String(value ?? ''), 'compact');
+  return normalizeExcelHeader(value);
 }
 
 function cellToString(value: unknown): string {
-  if (value == null) {
-    return '';
-  }
-  if (value instanceof Date) {
-    const y = value.getFullYear();
-    const m = String(value.getMonth() + 1).padStart(2, '0');
-    const d = String(value.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  }
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    if (value > 30000 && value < 60000) {
-      const parsed = XLSX.SSF.parse_date_code(value);
-      if (parsed) {
-        return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(parsed.d).padStart(2, '0')}`;
-      }
-    }
-    if (Number.isInteger(value)) {
-      return String(value);
-    }
-    return value.toFixed(2).replace('.', ',');
-  }
-  return String(value).trim();
+  return excelGenericCellToString(value);
 }
 
 function amountFromCell(raw: string): number | undefined {

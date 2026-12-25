@@ -26,7 +26,7 @@ import {
   fallbackDemoText,
   parseOcrText,
   type ParsedOcrFields,
-} from '@/ocr/parseOcrText';
+} from '@/parsing/parsePlainText';
 import { centsToPlainEuro } from '@/utils/money';
 
 export type OcrRunResult = ParsedOcrFields &

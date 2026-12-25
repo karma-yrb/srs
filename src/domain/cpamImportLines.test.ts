@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { fallbackDemoText } from '@/ocr/parseOcrText';
+import { fallbackDemoText } from '@/parsing/parsePlainText';
 import { parseCpamReleveForImport } from '@/ocr/parseCpamReleve';
 import {
   buildImportedExtractedLines,

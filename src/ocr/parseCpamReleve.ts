@@ -19,7 +19,7 @@ import {
   stampPaymentTotalCents,
 } from '@/domain/cpamPersistedFields';
 import { mentionsExcludedOrganism } from '@/domain/excludedLines';
-import type { ParsedOcrFields } from '@/ocr/parseOcrText';
+import type { ParsedOcrFields } from '@/parsing/parsePlainText';
 import type {
   CpamLineRole,
   CpamPaymentTotal,
