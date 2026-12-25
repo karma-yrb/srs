@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
@@ -7,36 +7,56 @@ import { colors } from '@/theme/colors';
 import { formatDisplayDate } from '@/utils/date';
 import {
   APP_VERSION,
-  RELEASE_NOTES,
+  loadReleaseNotes,
   RELEASE_NOTES_PAGE_SIZE,
+  type ReleaseNote,
 } from '@/version';
 
 export default function NotesDeVersionScreen() {
   const [page, setPage] = useState(0);
+  const [notes, setNotes] = useState<ReleaseNote[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadReleaseNotes().then((loaded) => {
+      if (!cancelled) {
+        setNotes(loaded);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const releaseNotes = notes ?? [];
   const totalPages = Math.max(
     1,
-    Math.ceil(RELEASE_NOTES.length / RELEASE_NOTES_PAGE_SIZE),
+    Math.ceil(releaseNotes.length / RELEASE_NOTES_PAGE_SIZE),
   );
   const safePage = Math.min(page, totalPages - 1);
 
   const pageNotes = useMemo(() => {
     const start = safePage * RELEASE_NOTES_PAGE_SIZE;
-    return RELEASE_NOTES.slice(start, start + RELEASE_NOTES_PAGE_SIZE);
-  }, [safePage]);
+    return releaseNotes.slice(start, start + RELEASE_NOTES_PAGE_SIZE);
+  }, [releaseNotes, safePage]);
 
   const rangeStart =
-    RELEASE_NOTES.length === 0
+    releaseNotes.length === 0
       ? 0
       : safePage * RELEASE_NOTES_PAGE_SIZE + 1;
   const rangeEnd = Math.min(
     (safePage + 1) * RELEASE_NOTES_PAGE_SIZE,
-    RELEASE_NOTES.length,
+    releaseNotes.length,
   );
 
   return (
     <Screen
       title="Notes de version"
-      subtitle={`SRS v${APP_VERSION} — historique complet (${RELEASE_NOTES.length} versions).`}
+      subtitle={
+        notes
+          ? `SRS v${APP_VERSION} — historique complet (${notes.length} versions).`
+          : `SRS v${APP_VERSION} — chargement de l’historique…`
+      }
       showBrand={false}
     >
       <PrimaryButton
@@ -52,8 +72,9 @@ export default function NotesDeVersionScreen() {
       />
 
       <Text style={styles.pagerMeta}>
-        {rangeStart}–{rangeEnd} / {RELEASE_NOTES.length} · page {safePage + 1} /{' '}
-        {totalPages}
+        {notes
+          ? `${rangeStart}–${rangeEnd} / ${releaseNotes.length} · page ${safePage + 1} / ${totalPages}`
+          : 'Chargement…'}
       </Text>
 
       {pageNotes.map((release) => (

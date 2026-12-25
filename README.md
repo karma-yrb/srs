@@ -82,7 +82,7 @@ src/
   utils/                    # dates, montants, texte, persist, paramètres de route
   theme/                    # couleurs pastel
   data/                     # jeu de démo (Camille / Léa Dupont)
-  version.ts                # APP_VERSION
+  version.ts                # APP_VERSION ; notes chargées sur /notes
   release-notes.json        # notes générées depuis CHANGELOG.md
 CHANGELOG.md                # notes semver (humain / git)
 docs/                       # OCR, setup Supabase, SQL
@@ -226,7 +226,7 @@ Sur Preuves (file à classer + preuves enregistrées), Soins, Remboursements et 
 Source de vérité : **`package.json` → `version`** (semver), alignée avec :
 
 - `app.json` → `expo.version`
-- `src/version.ts` → `APP_VERSION` + `RELEASE_NOTES` (affichage UI)
+- `src/version.ts` → `APP_VERSION` (affichage UI) ; notes chargées à l’ouverture de `/notes`
 - `CHANGELOG.md` (notes humaines)
 
 Dans l’app, le numéro **vX.Y.Z** apparaît à côté de **SRS** (nav latérale et en-tête d’écran). Un clic ouvre la page **Notes de version** (`/notes` → [https://karma-yrb.github.io/srs/notes](https://karma-yrb.github.io/srs/notes)).
