@@ -65,31 +65,48 @@ OCR natif réel = **development build** (`npx expo run:ios|android` ou EAS `deve
 
 ```text
 src/
-  app/
-    (tabs)/              # synthèse, soins, remboursements, banque, preuves
-    preuves/             # ajouter → valider → lier
-    editer/              # modifier / supprimer preuves, soins, remboursements, virements
-    notes.tsx            # notes de version (changelog lisible)
-  components/
-  hooks/useLayoutMode.ts # breakpoint desktop web
-  ocr/
-  import/                # détection image/Excel/PDF + parse Excel/PDF
-  state/ProofStore.tsx   # create + update/delete + snapshot local/cloud
-  state/AuthStore.tsx    # magic link / OTP Supabase (optionnel)
-  lib/supabase.ts        # client EXPO_PUBLIC_* (placeholders OK)
-  lib/snapshot*.ts       # schéma srs.v1 + sync remote
-  version.ts             # APP_VERSION + RELEASE_NOTES (UI)
-CHANGELOG.md             # notes semver (humain / git)
-docs/supabase-setup.md   # guide sync Supabase + SQL
-scripts/bump-version.mjs # npm run bump (secours)
-scripts/release.mjs      # npm run release (auto patch/minor/major)
+  app/                      # routes Expo Router uniquement
+    (tabs)/                 # synthèse, soins, remboursements, banque, preuves, virements
+    preuves/                # ajouter, saisir, valider, lier, eclater
+    editer/                 # modifier / supprimer preuves, soins, remboursements, virements
+    notes.tsx               # notes de version (changelog paginé)
+    profils.tsx             # bénéficiaires
+  components/               # UI ; widgets preuves sous components/preuves/
+  hooks/                    # layout, sélection de liste, PWA, orchestration d’import
+  domain/                   # règles métier pures (matching, doublons, CPAM, mutuelle, banque)
+  import/                   # détection, Excel, PDF, modèle mutuelle + fixtures
+  ocr/                      # OCR image + parseurs relevé CPAM / banque + fixtures
+  state/                    # ProofStore, AuthStore, ConfirmDialog, sync snapshot
+  lib/                      # snapshot local/cloud, client Supabase, mise à jour PWA
+  types/                    # contrats preuve / remboursement
+  utils/                    # dates, montants, texte, persist, paramètres de route
+  theme/                    # couleurs pastel
+  data/                     # jeu de démo (Camille / Léa Dupont)
+  version.ts                # APP_VERSION
+  release-notes.json        # notes générées depuis CHANGELOG.md
+CHANGELOG.md                # notes semver (humain / git)
+docs/                       # OCR, setup Supabase, SQL
+scripts/
+  release.mjs               # npm run release (auto patch/minor/major)
+  bump-version.mjs          # npm run bump (secours)
+  generate-release-notes.mjs
+  copy-pdf-worker.mjs       # copie pdf.worker vers public/
+  write-web-release-files.mjs
 public/
-  index.html             # meta PWA + enregistrement SW
+  index.html                # meta PWA + enregistrement SW
   manifest.json
   logo192.png / logo512.png
   sw.js
-  version.json           # version déployée, lue sans cache
+  version.json              # version déployée, lue sans cache
 ```
+
+Frontières :
+
+1. `domain/` n’importe que `domain/`, `types/` et `utils/`.
+2. `import/` et `ocr/` n’importent pas `app/`, `components/` ni `state/`.
+3. `app/` orchestre les écrans ; un helper de route (`firstSearchParam`) vit dans `utils/`, pas dans `domain/`.
+
+Le script Python `scripts/fixtures/make-releve-lbp-fictif.py` régénère le PDF Banque Postale fictif ; il n’est pas requis pour `npm test` (le PDF est déjà commité).
 
 ## Démarrage web (recommandé)
 
@@ -129,9 +146,10 @@ Prérequis navigateur : `manifest.json` + icônes (déjà dans `public/`). Le se
 Chaque push sur `main` lance le workflow [Deploy GitHub Pages](.github/workflows/deploy-github-pages.yml) :
 
 1. `npm ci`
-2. `npm run build:web` (`expo export --platform web` → dossier `dist/`)
-3. copie `index.html` → `404.html` (fallback SPA) + `.nojekyll`
-4. publication de `dist/` via GitHub Actions Pages
+2. `npm run typecheck`, `npm run lint`, `npm test`
+3. `npm run build:web` (`expo export --platform web` → dossier `dist/`)
+4. copie `index.html` → `404.html` (fallback SPA) + `.nojekyll`
+5. publication de `dist/` via GitHub Actions Pages
 
 Config importante :
 
@@ -146,6 +164,7 @@ Pages Source du dépôt : **GitHub Actions**. Déclenchement manuel possible via
 ```bash
 npm run typecheck
 npm run lint
+npm test
 npm run bump -- patch   # voir section Versioning
 npm run android
 npm run ios

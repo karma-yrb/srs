@@ -1,5 +1,23 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## Carte SRS
+
+PWA web d’abord. Routes dans `src/app/` uniquement.
+
+```text
+src/app/          routes (tabs, preuves, editer, notes, profils)
+src/components/   UI ; preuves sous components/preuves/
+src/hooks/        layout, sélection, PWA, import
+src/domain/       règles métier pures
+src/import/       détection, Excel, PDF
+src/ocr/          OCR + parseurs relevé
+src/state/        stores React + sync
+src/lib/          snapshot, Supabase, PWA
+src/utils/        formats + firstSearchParam
+```
+
+`domain/` n’importe pas `ocr/`, `import/`, `app/`, `components/` ni `state/`. Tests colocalisés `*.test.ts`. Version affichée à côté de SRS ; bump auto via `npm run release`.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
