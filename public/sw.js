@@ -2,7 +2,7 @@
 const CACHE_VERSION = '__SRS_CACHE_VERSION__';
 const CACHE_NAME = `srs-shell-${CACHE_VERSION}`;
 const BASE = '/srs';
-const PRECACHE = [`${BASE}/`, `${BASE}/manifest.json`, `${BASE}/logo192.png`, `${BASE}/logo512.png`];
+const PRECACHE = [`${BASE}/`, `${BASE}/manifest.json`, `${BASE}/logo192.png`];
 
 function isNavigationRequest(request) {
   return (
