@@ -14,21 +14,21 @@ import {
   ClassifyLineCard,
 } from '@/components/preuves/ClassifyGroupCard';
 import { PendingValidationList } from '@/components/preuves/PendingValidationList';
-import { buildClassifyRows } from '@/domain/buildClassifyRows';
-import { isCpamInformationLine } from '@/domain/cpamLineRole';
-import { formatReferenceMeta, type CpamRefGroup } from '@/domain/cpamMatching';
+import { buildClassifyRows } from '@/domain/preuves/buildClassifyRows';
+import { isCpamInformationLine } from '@/domain/cpam/cpamLineRole';
+import { formatReferenceMeta, type CpamRefGroup } from '@/domain/cpam/cpamMatching';
 import {
   cpamPrincipalAmountLabel,
   datesForCpamLine,
 } from '@/display/cpamScreenDisplay';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import { MutualLotDetail } from '@/components/preuves/MutualLotDetail';
-import { canSplitMutualLotLine } from '@/domain/mutualLotSplit';
-import { isMutualLotParent } from '@/domain/mutualLotFields';
+import { canSplitMutualLotLine } from '@/domain/mutuelle/mutualLotSplit';
+import { isMutualLotParent } from '@/domain/mutuelle/mutualLotFields';
 import {
   findDuplicateLines,
   proofIdentityFromLine,
-} from '@/domain/duplicateProof';
+} from '@/domain/preuves/duplicateProof';
 import { useListSelection } from '@/hooks/useListSelection';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';

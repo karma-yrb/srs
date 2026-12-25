@@ -11,7 +11,7 @@
  * - Lignes exclues comptées puis oubliées.
  */
 
-import { mentionsExcludedOrganism } from '@/domain/excludedLines';
+import { mentionsExcludedOrganism } from '@/domain/banque/excludedLines';
 import {
   classifyBankOperation,
   mentionsCpamIssuer,

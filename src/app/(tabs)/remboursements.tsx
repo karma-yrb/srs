@@ -8,7 +8,7 @@ import { ListToolbar } from '@/components/ListToolbar';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
-import { cpamAmountRecalcOffer } from '@/domain/cpamAttachedAmount';
+import { cpamAmountRecalcOffer } from '@/domain/cpam/cpamAttachedAmount';
 import {
   cpamReimbursementAmountLabel,
   datesForCpamReimbursement,

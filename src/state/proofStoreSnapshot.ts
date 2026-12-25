@@ -9,9 +9,9 @@ import {
 import {
   backfillCareExpensesFromPayments,
   relinkOrphanPaymentLines,
-} from '@/domain/carePaidFromProof';
-import { backfillCareCategories } from '@/domain/careExpenseCategory';
-import { resolveTagLabels } from '@/domain/careTags';
+} from '@/domain/soin/carePaidFromProof';
+import { backfillCareCategories } from '@/domain/soin/careExpenseCategory';
+import { resolveTagLabels } from '@/domain/soin/careTags';
 import {
   buildSnapshot,
   isAppSnapshot,

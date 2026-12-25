@@ -3,28 +3,28 @@ import { useCallback, useState } from 'react';
 import {
   beneficiaryDisplayName,
   filterRowsForActiveBeneficiary,
-} from '@/domain/beneficiary';
+} from '@/domain/beneficiaire/beneficiary';
 import {
   careCategoryAppliesToProofType,
   careCategoryLabel,
   type CareImportCategory,
-} from '@/domain/careCategory';
+} from '@/domain/soin/careCategory';
 import {
   mergePaymentTotals,
   pickBankPersistedLineFields,
   pickCpamPersistedLineFields,
-} from '@/domain/cpamPersistedFields';
+} from '@/domain/cpam/cpamPersistedFields';
 import {
   duplicateImportMessage,
   duplicateImportTitle,
   findRecordedManualDuplicates,
   formatDuplicateImportItems,
   listDuplicateDrafts,
-} from '@/domain/duplicateProof';
+} from '@/domain/preuves/duplicateProof';
 import {
   excludedRowsNotice,
   partitionExcludedRows,
-} from '@/domain/excludedLines';
+} from '@/domain/banque/excludedLines';
 import { type ImportKind } from '@/import/detectImport';
 import {
   MutuelleExcelFormatError,

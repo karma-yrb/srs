@@ -1,6 +1,6 @@
 import { Link } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { beneficiaryDisplayName } from '@/domain/beneficiary';
+import { beneficiaryDisplayName } from '@/domain/beneficiaire/beneficiary';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 

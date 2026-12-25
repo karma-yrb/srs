@@ -11,7 +11,7 @@ import {
   splitSuggestionsForDisplay,
   type BankTransferSuggestion,
   type BankTransferSuggestionKind,
-} from '@/domain/matchBankTransfer';
+} from '@/domain/rapprochement/matchBankTransfer';
 import { colors } from '@/theme/colors';
 import type { ExtractedLine, ProofBatch } from '@/types/preuve';
 

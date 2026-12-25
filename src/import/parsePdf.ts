@@ -2,11 +2,11 @@ import {
   careCategoryAppliesToProofType,
   filterRowsByCareCategory,
   type CareImportCategory,
-} from '@/domain/careCategory';
+} from '@/domain/soin/careCategory';
 import {
   isCpamTiersPayantLine,
   stripCpamTiersPayantLines,
-} from '@/domain/cpamTiersPayant';
+} from '@/domain/cpam/cpamTiersPayant';
 import {
   looksLikeCpamReleve,
   parseCpamReleveForImport,

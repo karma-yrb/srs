@@ -8,7 +8,7 @@ import {
   transferSentence,
   type CareReading,
   type SettlementPart,
-} from '@/domain/careSettlement';
+} from '@/domain/soin/careSettlement';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { centsToEuroLabel } from '@/utils/money';
 import { colors } from '@/theme/colors';

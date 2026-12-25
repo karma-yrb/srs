@@ -4,7 +4,7 @@
  * Ignore cotisations, virements perso, remises de chèques, références et noms.
  */
 
-import { mentionsExcludedOrganism } from '@/domain/excludedLines';
+import { mentionsExcludedOrganism } from '@/domain/banque/excludedLines';
 import { centsToPlainEuro } from '@/utils/money';
 import { normalizeSearchText } from '@/utils/text';
 

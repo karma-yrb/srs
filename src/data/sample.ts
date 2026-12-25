@@ -1,4 +1,4 @@
-import type { TagEntry } from '@/domain/careTags';
+import type { TagEntry } from '@/domain/soin/careTags';
 import type {
   BankTransfer,
   CareBeneficiary,
@@ -6,7 +6,7 @@ import type {
   CpamReimbursement,
   MutualReimbursement,
 } from '@/types/remboursement';
-import { reconcileCareExpense } from '@/domain/resteACharge';
+import { reconcileCareExpense } from '@/domain/soin/resteACharge';
 
 export const sampleBeneficiaries: CareBeneficiary[] = [
   { id: 'ben-1', firstName: 'Camille', lastName: 'Dupont' },

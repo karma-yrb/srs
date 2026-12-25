@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, it } from 'node:test';
-import { minimizeValidatedLine } from '@/domain/validatePaymentCare';
+import { minimizeValidatedLine } from '@/domain/preuves/validatePaymentCare';
 import { parseCpamReleveForImport } from '@/ocr/parseCpamReleve';
 import type { ExtractedLine, ProofBatch } from '@/types/preuve';
 import {

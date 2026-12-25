@@ -8,11 +8,11 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { SelectMark } from '@/components/SelectMark';
 import { SyncAccountPanel } from '@/components/SyncAccountPanel';
-import { beneficiaryDisplayName } from '@/domain/beneficiary';
+import { beneficiaryDisplayName } from '@/domain/beneficiaire/beneficiary';
 import {
   canPurgeExceptExpenses,
   careHasStep1Payment,
-} from '@/domain/purgeExceptExpenses';
+} from '@/domain/preuves/purgeExceptExpenses';
 import { useListSelection } from '@/hooks/useListSelection';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';

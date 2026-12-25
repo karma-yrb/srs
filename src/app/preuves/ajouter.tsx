@@ -22,7 +22,7 @@ import {
   careCategoryAppliesToProofType,
   careCategoryLabel,
   type CareImportCategory,
-} from '@/domain/careCategory';
+} from '@/domain/soin/careCategory';
 import { detectImportKind } from '@/import/detectImport';
 import { downloadMutuelleTemplate } from '@/import/downloadMutuelleTemplate';
 import {

@@ -14,9 +14,9 @@ import {
   CARE_EXPENSE_CATEGORY_OPTIONS,
   normalizeCareExpenseCategory,
   suggestCareExpenseCategory,
-} from '@/domain/careExpenseCategory';
-import { suggestTagLabelsFromLine } from '@/domain/careTags';
-import { careStatusLabel } from '@/domain/careStatus';
+} from '@/domain/soin/careExpenseCategory';
+import { suggestTagLabelsFromLine } from '@/domain/soin/careTags';
+import { careStatusLabel } from '@/domain/soin/careStatus';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';

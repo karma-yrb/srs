@@ -1,11 +1,11 @@
-import type { TagEntry } from '@/domain/careTags';
+import type { TagEntry } from '@/domain/soin/careTags';
 import {
   normalizePaymentTotals,
   normalizeReferenceActs,
   pickBankPersistedLineFields,
   pickCpamPersistedLineFields,
-} from '@/domain/cpamPersistedFields';
-import { pickMutualLotPersistedLineFields } from '@/domain/mutualLotFields';
+} from '@/domain/cpam/cpamPersistedFields';
+import { pickMutualLotPersistedLineFields } from '@/domain/mutuelle/mutualLotFields';
 import type { ExtractedLine, ProofBatch } from '@/types/preuve';
 import type {
   BankTransfer,

@@ -3,18 +3,18 @@ import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
-import { isCpamInformationLine } from '@/domain/cpamLineRole';
+import { isCpamInformationLine } from '@/domain/cpam/cpamLineRole';
 import {
   formatReferenceMeta,
   type CpamRefGroup,
-} from '@/domain/cpamMatching';
+} from '@/domain/cpam/cpamMatching';
 import {
   cpamGroupClassifyMeta,
   cpamGroupPrincipalAmountLabel,
   cpamPrincipalAmountLabel,
   datesForCpamLine,
 } from '@/display/cpamScreenDisplay';
-import { canSplitMutualLotLine } from '@/domain/mutualLotSplit';
+import { canSplitMutualLotLine } from '@/domain/mutuelle/mutualLotSplit';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS, type ExtractedLine } from '@/types/preuve';
 import { formatDisplayDate } from '@/utils/date';

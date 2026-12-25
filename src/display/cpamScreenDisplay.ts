@@ -1,8 +1,8 @@
 import {
   isCpamInformationLine,
   isCpamInsuredLotLine,
-} from '@/domain/cpamLineRole';
-import type { CpamRefGroup } from '@/domain/cpamMatching';
+} from '@/domain/cpam/cpamLineRole';
+import type { CpamRefGroup } from '@/domain/cpam/cpamMatching';
 import type { ExtractedLine, ProofBatch } from '@/types/preuve';
 import type {
   BankTransfer,

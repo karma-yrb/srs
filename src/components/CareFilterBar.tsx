@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   CARE_EXPENSE_CATEGORY_OPTIONS,
   type CareExpenseCategory,
-} from '@/domain/careExpenseCategory';
-import type { TagEntry } from '@/domain/careTags';
+} from '@/domain/soin/careExpenseCategory';
+import type { TagEntry } from '@/domain/soin/careTags';
 import { colors } from '@/theme/colors';
 import { categoryTheme, tagSwatch } from '@/theme/categoryTheme';
 import { loadJson, saveJson } from '@/utils/persist';

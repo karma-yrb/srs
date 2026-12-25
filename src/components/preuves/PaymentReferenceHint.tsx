@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MoreSuggestionsToggle } from '@/components/preuves/MoreSuggestionsToggle';
-import { SUGGESTION_PROBABILITY_LABELS } from '@/domain/matchBankTransfer';
-import type { PaymentReferenceMatch } from '@/domain/matchPaymentReference';
+import { SUGGESTION_PROBABILITY_LABELS } from '@/domain/rapprochement/matchBankTransfer';
+import type { PaymentReferenceMatch } from '@/domain/rapprochement/matchPaymentReference';
 import { colors } from '@/theme/colors';
 
 type PaymentReferenceHintProps = {

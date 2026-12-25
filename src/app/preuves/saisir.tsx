@@ -7,16 +7,16 @@ import { FieldEditor } from '@/components/FieldEditor';
 import { InfoModal } from '@/components/InfoModal';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
-import { beneficiaryDisplayName } from '@/domain/beneficiary';
-import { CARE_EXPENSE_CATEGORY_OPTIONS } from '@/domain/careExpenseCategory';
-import { CPAM_PAYMENT_DATE_FIELD_LABEL } from '@/domain/cpamPaymentDate';
-import { describeDuplicateMatch } from '@/domain/duplicateProof';
+import { beneficiaryDisplayName } from '@/domain/beneficiaire/beneficiary';
+import { CARE_EXPENSE_CATEGORY_OPTIONS } from '@/domain/soin/careExpenseCategory';
+import { CPAM_PAYMENT_DATE_FIELD_LABEL } from '@/domain/cpam/cpamPaymentDate';
+import { describeDuplicateMatch } from '@/domain/preuves/duplicateProof';
 import {
   EMPTY_MANUAL_ENTRY_FORM,
   findManualEntryDuplicates,
   parseManualEntry,
   type ManualEntryForm,
-} from '@/domain/manualEntry';
+} from '@/domain/preuves/manualEntry';
 import { firstSearchParam } from '@/utils/searchParam';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';

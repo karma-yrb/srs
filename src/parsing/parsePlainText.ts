@@ -1,7 +1,7 @@
 import {
   isCpamTiersPayantLine,
   stripCpamTiersPayantLines,
-} from '@/domain/cpamTiersPayant';
+} from '@/domain/cpam/cpamTiersPayant';
 import {
   extractAmountCents,
   extractDate,

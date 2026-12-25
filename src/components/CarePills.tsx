@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import {
   careExpenseCategoryLabel,
   normalizeCareExpenseCategory,
-} from '@/domain/careExpenseCategory';
+} from '@/domain/soin/careExpenseCategory';
 import type { CareExpenseCategory } from '@/types/remboursement';
 import { categoryTheme, tagSwatch } from '@/theme/categoryTheme';
 import { colors } from '@/theme/colors';

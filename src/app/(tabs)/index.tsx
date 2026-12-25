@@ -9,13 +9,13 @@ import { InfoCard } from '@/components/InfoCard';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Screen } from '@/components/Screen';
 import { careAmountDisplay } from '@/display/careAmountDisplay';
-import { careMatchesFilters, resolveTagLabels } from '@/domain/careTags';
+import { careMatchesFilters, resolveTagLabels } from '@/domain/soin/careTags';
 import {
   settlementBadge,
   settlementFlags,
   type CareReading,
-} from '@/domain/careSettlement';
-import { remainingChargeSummary } from '@/domain/remainingChargeSummary';
+} from '@/domain/soin/careSettlement';
+import { remainingChargeSummary } from '@/domain/soin/remainingChargeSummary';
 import { centsToEuroLabel } from '@/utils/money';
 import { useListSelection } from '@/hooks/useListSelection';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';

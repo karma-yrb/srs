@@ -1,24 +1,24 @@
-import { prepareAmeliReleveText, isAmeliPageChromeLine } from '@/domain/ameliReleveLayout';
-import { assessCpamReleveCompleteness } from '@/domain/cpamReleveCompleteness';
+import { prepareAmeliReleveText, isAmeliPageChromeLine } from '@/domain/cpam/ameliReleveLayout';
+import { assessCpamReleveCompleteness } from '@/domain/cpam/cpamReleveCompleteness';
 import {
   extractCpamPourPrenom,
   matchesCpamPourPrenom,
-} from '@/domain/beneficiary';
+} from '@/domain/beneficiaire/beneficiary';
 import {
   lookupNatureCode,
   normalizeNatureCode,
-} from '@/domain/cpamNatureCodes';
+} from '@/domain/cpam/cpamNatureCodes';
 import {
   isCpamTiersPayantLine,
   shouldDropCpamBlockClosedByTiersPayant,
   stripCpamTiersPayantLines,
-} from '@/domain/cpamTiersPayant';
+} from '@/domain/cpam/cpamTiersPayant';
 import {
   normalizeCpamOperationNumber,
   pickCpamPersistedLineFields,
   stampPaymentTotalCents,
-} from '@/domain/cpamPersistedFields';
-import { mentionsExcludedOrganism } from '@/domain/excludedLines';
+} from '@/domain/cpam/cpamPersistedFields';
+import { mentionsExcludedOrganism } from '@/domain/banque/excludedLines';
 import type { ParsedOcrFields } from '@/parsing/parsePlainText';
 import type {
   CpamLineRole,

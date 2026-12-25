@@ -4,7 +4,7 @@ import {
   filterTagVocabulary,
   formatTagLabel,
   type TagEntry,
-} from '@/domain/careTags';
+} from '@/domain/soin/careTags';
 import { colors } from '@/theme/colors';
 import { tagSwatch } from '@/theme/categoryTheme';
 

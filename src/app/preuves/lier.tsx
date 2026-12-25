@@ -13,44 +13,44 @@ import {
   careExpenseCategoryLabel,
   normalizeCareExpenseCategory,
   suggestCareExpenseCategory,
-} from '@/domain/careExpenseCategory';
+} from '@/domain/soin/careExpenseCategory';
 import {
   findTagByLabel,
   resolveTagLabels,
   suggestTagLabelsFromLine,
-} from '@/domain/careTags';
+} from '@/domain/soin/careTags';
 import {
   mergeAttachedCpamLines,
   sumCpamAttachedAmountCents,
-} from '@/domain/cpamAttachedAmount';
+} from '@/domain/cpam/cpamAttachedAmount';
 import {
   findSiblingLinesByReference,
   formatReferenceMeta,
   groupLinesByReference,
-} from '@/domain/cpamMatching';
-import { careStatusLabel } from '@/domain/careStatus';
+} from '@/domain/cpam/cpamMatching';
+import { careStatusLabel } from '@/domain/soin/careStatus';
 import {
   linkableSiblingIds,
   nextRouteAfterLink,
-} from '@/domain/linkBatchNavigation';
+} from '@/domain/preuves/linkBatchNavigation';
 import { firstSearchParam } from '@/utils/searchParam';
-import { canSplitMutualLotLine } from '@/domain/mutualLotSplit';
-import { isZeroMutualLotCare } from '@/domain/mutualLotFields';
-import { sortCareSuggestionsByDateAndAmount } from '@/domain/manualEntry';
+import { canSplitMutualLotLine } from '@/domain/mutuelle/mutualLotSplit';
+import { isZeroMutualLotCare } from '@/domain/mutuelle/mutualLotFields';
+import { sortCareSuggestionsByDateAndAmount } from '@/domain/preuves/manualEntry';
 import {
   splitCareSuggestionsForDisplay,
   suggestCareMatchesDetailed,
   type CareMatchSuggestion,
-} from '@/domain/matchCare';
+} from '@/domain/rapprochement/matchCare';
 import { MoreSuggestionsToggle } from '@/components/preuves/MoreSuggestionsToggle';
-import { suggestBankTransferMatches } from '@/domain/matchBankTransfer';
+import { suggestBankTransferMatches } from '@/domain/rapprochement/matchBankTransfer';
 import { BankTransferSuggestionList } from '@/components/preuves/BankTransferSuggestionList';
 import { CpamCalculationAccordion } from '@/components/preuves/CpamCalculationAccordion';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import {
   isCpamDestinatairePayment,
   isCpamInformationLine,
-} from '@/domain/cpamLineRole';
+} from '@/domain/cpam/cpamLineRole';
 import {
   buildCpamLotCalculation,
   cpamGroupLinkBannerMessage,
@@ -60,7 +60,7 @@ import {
 import {
   batchValidationProgress,
   nextPendingValidationInBatch,
-} from '@/domain/validationQueue';
+} from '@/domain/preuves/validationQueue';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';

@@ -6,14 +6,14 @@ import { FieldEditor } from '@/components/FieldEditor';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { TagPicker } from '@/components/TagPicker';
-import { beneficiaryDisplayName } from '@/domain/beneficiary';
+import { beneficiaryDisplayName } from '@/domain/beneficiaire/beneficiary';
 import {
   CARE_EXPENSE_CATEGORY_OPTIONS,
   normalizeCareExpenseCategory,
   suggestCareExpenseCategory,
-} from '@/domain/careExpenseCategory';
-import { careStatusLabel } from '@/domain/careStatus';
-import { suggestTagLabelsFromLine } from '@/domain/careTags';
+} from '@/domain/soin/careExpenseCategory';
+import { careStatusLabel } from '@/domain/soin/careStatus';
+import { suggestTagLabelsFromLine } from '@/domain/soin/careTags';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import type { CareExpenseCategory, CareStatus } from '@/types/remboursement';

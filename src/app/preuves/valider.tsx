@@ -17,14 +17,14 @@ import {
   CARE_EXPENSE_CATEGORY_OPTIONS,
   normalizeCareExpenseCategory,
   suggestCareExpenseCategory,
-} from '@/domain/careExpenseCategory';
-import { suggestTagLabelsFromLine } from '@/domain/careTags';
+} from '@/domain/soin/careExpenseCategory';
+import { suggestTagLabelsFromLine } from '@/domain/soin/careTags';
 import {
   isCpamDestinatairePayment,
   isCpamInformationLine,
-} from '@/domain/cpamLineRole';
-import { formatReferenceMeta } from '@/domain/cpamMatching';
-import { assessImportedCpamBatch } from '@/domain/cpamReleveCompleteness';
+} from '@/domain/cpam/cpamLineRole';
+import { formatReferenceMeta } from '@/domain/cpam/cpamMatching';
+import { assessImportedCpamBatch } from '@/domain/cpam/cpamReleveCompleteness';
 import {
   CPAM_PAYMENT_DATE_FIELD_LABEL,
   cpamLotPaymentDatePrompt,
@@ -32,7 +32,7 @@ import {
   cpamPaymentDateInputValue,
   cpamPaymentDateRequired,
   parseDateInput,
-} from '@/domain/cpamPaymentDate';
+} from '@/domain/cpam/cpamPaymentDate';
 import {
   buildCpamLotCalculation,
   cpamPrincipalAmountLabel,
@@ -41,22 +41,22 @@ import {
 import {
   suggestBankTransferMatches,
   type BankTransferSuggestion,
-} from '@/domain/matchBankTransfer';
+} from '@/domain/rapprochement/matchBankTransfer';
 import {
   describeDuplicateMatch,
   findDuplicateLines,
-} from '@/domain/duplicateProof';
-import { isMissingExtractedAmount } from '@/domain/extractedAmount';
+} from '@/domain/preuves/duplicateProof';
+import { isMissingExtractedAmount } from '@/domain/preuves/extractedAmount';
 import {
   matchPaymentToReferenceActs,
   type PaymentReferenceMatch,
-} from '@/domain/matchPaymentReference';
-import { shouldCreateCareOnValidate } from '@/domain/validatePaymentCare';
+} from '@/domain/rapprochement/matchPaymentReference';
+import { shouldCreateCareOnValidate } from '@/domain/preuves/validatePaymentCare';
 import {
   batchValidationProgress,
   lineIdsInBatch,
   nextPendingValidationInBatch,
-} from '@/domain/validationQueue';
+} from '@/domain/preuves/validationQueue';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';

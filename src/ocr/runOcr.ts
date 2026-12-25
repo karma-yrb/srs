@@ -1,9 +1,9 @@
-import type { CareImportCategory } from '@/domain/careCategory';
+import type { CareImportCategory } from '@/domain/soin/careCategory';
 import {
   careCategoryAppliesToProofType,
   filterRowsByCareCategory,
-} from '@/domain/careCategory';
-import { isCpamTiersPayantLine } from '@/domain/cpamTiersPayant';
+} from '@/domain/soin/careCategory';
+import { isCpamTiersPayantLine } from '@/domain/cpam/cpamTiersPayant';
 import type {
   BankPersistedLineFields,
   CpamPaymentTotal,

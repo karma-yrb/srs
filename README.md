@@ -73,7 +73,14 @@ src/
     profils.tsx             # bénéficiaires
   components/               # UI ; widgets preuves sous components/preuves/
   hooks/                    # layout, sélection de liste, PWA, orchestration d’import
-  domain/                   # règles métier pures (matching, doublons, CPAM, mutuelle, banque)
+  domain/
+    beneficiaire/           # profils
+    soin/                   # catégorie, tags, statut, règlement
+    cpam/                   # nature, tiers payant, dates, lots
+    mutuelle/               # dates, lots, éclatement
+    banque/                 # exclusions
+    rapprochement/          # matchCare, matchBankTransfer, références
+    preuves/                # doublons, file de validation, purge
   display/                  # libellés et montants d’écran (hors domaine)
   parsing/                  # extracteurs date/montant/réf + lecture Excel
   import/                   # détection, Excel, PDF, modèle mutuelle + fixtures

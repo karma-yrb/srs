@@ -16,7 +16,7 @@ import {
   extractReference,
 } from '@/parsing/extractFields';
 import { fallbackDemoText } from '@/parsing/parsePlainText';
-import { shouldDropCpamBlockClosedByTiersPayant } from '@/domain/cpamTiersPayant';
+import { shouldDropCpamBlockClosedByTiersPayant } from '@/domain/cpam/cpamTiersPayant';
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), '__fixtures__');
 

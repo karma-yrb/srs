@@ -7,7 +7,7 @@ import { EditFormActions } from '@/components/EditFormActions';
 import { FieldEditor } from '@/components/FieldEditor';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
-import { careStatusLabel } from '@/domain/careStatus';
+import { careStatusLabel } from '@/domain/soin/careStatus';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';

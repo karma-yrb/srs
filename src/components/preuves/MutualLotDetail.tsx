@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { PrimaryButton } from '@/components/PrimaryButton';
-import { mutualLotChildren } from '@/domain/mutualLotSplit';
+import { mutualLotChildren } from '@/domain/mutuelle/mutualLotSplit';
 import { colors } from '@/theme/colors';
 import type { ExtractedLine } from '@/types/preuve';
 import { formatDisplayDate } from '@/utils/date';

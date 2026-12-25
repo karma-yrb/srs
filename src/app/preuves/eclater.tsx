@@ -10,7 +10,7 @@ import {
   canSplitMutualLotLine,
   parseMutualLotSplitParts,
   type MutualLotSplitPartInput,
-} from '@/domain/mutualLotSplit';
+} from '@/domain/mutuelle/mutualLotSplit';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';

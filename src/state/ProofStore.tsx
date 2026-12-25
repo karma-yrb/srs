@@ -14,50 +14,50 @@ import {
   maxPaymentAmountCents,
   paymentAmountCents,
   statusFromProofLine,
-} from '@/domain/carePaidFromProof';
-import { advanceCareStatus } from '@/domain/careStatus';
+} from '@/domain/soin/carePaidFromProof';
+import { advanceCareStatus } from '@/domain/soin/careStatus';
 import {
   findSiblingLinesByReference,
   groupLinesByReference,
-} from '@/domain/cpamMatching';
+} from '@/domain/cpam/cpamMatching';
 import {
   bumpTagUsage,
   findOrCreateTag,
   type TagEntry,
-} from '@/domain/careTags';
-import { normalizeCareExpenseCategory } from '@/domain/careExpenseCategory';
-import { resolveCareCategoryAndTags } from '@/domain/createCareMeta';
-import { reconcileCareExpense } from '@/domain/resteACharge';
+} from '@/domain/soin/careTags';
+import { normalizeCareExpenseCategory } from '@/domain/soin/careExpenseCategory';
+import { resolveCareCategoryAndTags } from '@/domain/soin/createCareMeta';
+import { reconcileCareExpense } from '@/domain/soin/resteACharge';
 import {
   computeCareSettlement,
   type CareReading,
-} from '@/domain/careSettlement';
-import { collectReferenceActs } from '@/domain/matchPaymentReference';
-import { applyCpamAmountRecalc } from '@/domain/cpamAttachedAmount';
+} from '@/domain/soin/careSettlement';
+import { collectReferenceActs } from '@/domain/rapprochement/matchPaymentReference';
+import { applyCpamAmountRecalc } from '@/domain/cpam/cpamAttachedAmount';
 import {
   applyGroupedBankTransfer,
   applyProofSideEffectsForLines,
   type ProofSideEffectState,
-} from '@/domain/proofSideEffects';
-import { buildImportedExtractedLines } from '@/domain/cpamImportLines';
+} from '@/domain/preuves/proofSideEffects';
+import { buildImportedExtractedLines } from '@/domain/cpam/cpamImportLines';
 import {
   normalizePaymentTotals,
   normalizeReferenceActs,
   pickCpamPersistedLineFields,
-} from '@/domain/cpamPersistedFields';
-import { applyCpamLotPaymentDate as applyCpamLotPaymentDateState } from '@/domain/cpamPaymentDate';
+} from '@/domain/cpam/cpamPersistedFields';
+import { applyCpamLotPaymentDate as applyCpamLotPaymentDateState } from '@/domain/cpam/cpamPaymentDate';
 import {
   isZeroMutualLotCare,
   pickMutualLotPersistedLineFields,
-} from '@/domain/mutualLotFields';
+} from '@/domain/mutuelle/mutualLotFields';
 import {
   applyMutualLotSplit,
   isHiddenFromClassifyQueue,
   isHiddenFromRegisteredProofs,
   type MutualLotSplitPart,
-} from '@/domain/mutualLotSplit';
-import { minimizeValidatedLine } from '@/domain/validatePaymentCare';
-import { purgeExceptExpenses } from '@/domain/purgeExceptExpenses';
+} from '@/domain/mutuelle/mutualLotSplit';
+import { minimizeValidatedLine } from '@/domain/preuves/validatePaymentCare';
+import { purgeExceptExpenses } from '@/domain/preuves/purgeExceptExpenses';
 import { buildSnapshot, type AppSnapshot } from '@/lib/snapshot';
 import { useAuth } from '@/state/AuthStore';
 import {

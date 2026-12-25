@@ -4,8 +4,8 @@ import { EntityActions } from '@/components/EntityActions';
 import { InfoCard } from '@/components/InfoCard';
 import { ListToolbar } from '@/components/ListToolbar';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
-import { isCpamInformationLine } from '@/domain/cpamLineRole';
-import { formatReferenceMeta } from '@/domain/cpamMatching';
+import { isCpamInformationLine } from '@/domain/cpam/cpamLineRole';
+import { formatReferenceMeta } from '@/domain/cpam/cpamMatching';
 import {
   cpamPrincipalAmountLabel,
   datesForCpamLine,

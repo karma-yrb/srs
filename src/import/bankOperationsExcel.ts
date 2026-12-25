@@ -10,7 +10,7 @@
  */
 
 import * as XLSX from 'xlsx';
-import { mentionsExcludedOrganism } from '@/domain/excludedLines';
+import { mentionsExcludedOrganism } from '@/domain/banque/excludedLines';
 import type { BankClassification, BankCreditSource } from '@/types/preuve';
 import { signedCalendarDays } from '@/utils/date';
 import { normalizeSearchText } from '@/utils/text';

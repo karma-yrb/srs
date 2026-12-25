@@ -3,9 +3,9 @@ import {
   careCategoryAppliesToProofType,
   filterRowsByCareCategory,
   type CareImportCategory,
-} from '@/domain/careCategory';
-import { isCpamTiersPayantLine } from '@/domain/cpamTiersPayant';
-import { mentionsExcludedOrganism } from '@/domain/excludedLines';
+} from '@/domain/soin/careCategory';
+import { isCpamTiersPayantLine } from '@/domain/cpam/cpamTiersPayant';
+import { mentionsExcludedOrganism } from '@/domain/banque/excludedLines';
 import {
   bankSourceForKind,
   looksLikeBankOperationsSheet,
