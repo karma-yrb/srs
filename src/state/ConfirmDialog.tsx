@@ -10,7 +10,7 @@ import {
 import {
   ConfirmModal,
   type ConfirmTone,
-} from '@/components/ConfirmModal';
+} from '@/components/ui/ConfirmModal';
 
 export type ConfirmOptions = {
   title: string;
