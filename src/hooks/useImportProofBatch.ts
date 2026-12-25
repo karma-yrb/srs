@@ -131,7 +131,7 @@ export function useImportProofBatch() {
           }
         }
 
-        reparseCombinedCpamIfNeeded(pdfFiles, ctx, acc);
+        reparseCombinedCpamIfNeeded(ctx, acc);
 
         const drafts: LineDraft[] = acc.drafts;
         const importNotice = composeImportNotice({
@@ -204,6 +204,7 @@ export function useImportProofBatch() {
               natureCode: draft.natureCode,
               role: draft.role,
               operationNumber: draft.operationNumber,
+              sourceDocumentId: draft.sourceDocumentId,
             },
             lines,
             activeBeneficiaryId,
@@ -246,6 +247,7 @@ export function useImportProofBatch() {
             natureCode: draft.natureCode,
             role: draft.role,
             operationNumber: draft.operationNumber,
+            sourceDocumentId: draft.sourceDocumentId,
           })),
           lines,
           activeBeneficiaryId,

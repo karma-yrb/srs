@@ -37,7 +37,11 @@ export async function importPdfFiles(
       acc.ignoredBankCount += parsedPdf.ignoredCount ?? 0;
       addReferenceActs(acc, parsedPdf.referenceActs, ctx.activeBeneficiaryId);
       if (ctx.isCpam && parsedPdf.fullText) {
-        acc.cpamSourceTexts.push(parsedPdf.fullText);
+        acc.cpamSources.push({
+          documentId: pdf.id,
+          text: parsedPdf.fullText,
+          kind: 'pdf',
+        });
       }
       const rows = keepImportRows(acc, parsedPdf.rows);
       if (rows.length === 0 && (parsedPdf.referenceActs?.length ?? 0) > 0) {
@@ -76,7 +80,12 @@ export async function importPdfFiles(
       }
       for (const row of kept) {
         acc.drafts.push(
-          draftFromParsedRow(ctx.proofType, row, ctx.activeBeneficiaryId),
+          draftFromParsedRow(
+            ctx.proofType,
+            row,
+            ctx.activeBeneficiaryId,
+            ctx.isCpam ? pdf.id : undefined,
+          ),
         );
       }
       if (parsedPdf.paymentTotals.length > 0) {

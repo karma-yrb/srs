@@ -93,7 +93,12 @@ export async function importExcelFiles(
       }
       for (const row of kept) {
         acc.drafts.push(
-          draftFromParsedRow(ctx.proofType, row, ctx.activeBeneficiaryId),
+          draftFromParsedRow(
+            ctx.proofType,
+            row,
+            ctx.activeBeneficiaryId,
+            ctx.isCpam ? excel.id : undefined,
+          ),
         );
       }
       acc.successFileNames.push(fileName);

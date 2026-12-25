@@ -60,6 +60,9 @@ export function minimizeValidatedLine(
     reference: merged.reference,
     natureCode: merged.natureCode,
     beneficiaryId: merged.beneficiaryId,
+    ...(merged.sourceDocumentId
+      ? { sourceDocumentId: merged.sourceDocumentId }
+      : {}),
     confidence: merged.confidence,
     careExpenseId,
     ocrSource: merged.ocrSource,

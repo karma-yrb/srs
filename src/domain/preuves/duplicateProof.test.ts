@@ -326,7 +326,7 @@ describe('retenues CPAM et numéro d’opération', () => {
     );
   });
 
-  it('garde l’alerte des franchises à retenir et des honoraires sans numéro', () => {
+  it('garde l’alerte des franchises à retenir et des honoraires sans numéro hors document', () => {
     const franchise = {
       date: '2026-10-24',
       amountCents: -100,
@@ -350,5 +350,107 @@ describe('retenues CPAM et numéro d’opération', () => {
       role: 'acte_information' as const,
     };
     assert.equal(countDuplicateDrafts([honoraire, honoraire], [], 'ben-1'), 1);
+  });
+});
+
+describe('relevé CPAM : pas de doublon interne au même document', () => {
+  const franchise = {
+    date: '2026-01-30',
+    amountCents: -100,
+    label: 'franchise à retenir (FRT)',
+    reference: '0010-2603360006750',
+    beneficiaryId: 'ben-1',
+    proofType: 'releve_cpam' as const,
+    natureCode: 'FRT',
+    role: 'retenue_constatee' as const,
+  };
+
+  it('n’alerte pas deux retenues identiques du même relevé', () => {
+    const drafts = [
+      { ...franchise, sourceDocumentId: 'file-releve-a' },
+      { ...franchise, sourceDocumentId: 'file-releve-a' },
+    ];
+    assert.equal(countDuplicateDrafts(drafts, [], 'ben-1'), 0);
+    assert.equal(listDuplicateDrafts(drafts, [], 'ben-1').length, 0);
+  });
+
+  it('alerte « déjà enregistrée » au réimport du même relevé', () => {
+    const existing = [
+      line({
+        id: 'frt-1',
+        date: franchise.date,
+        amountCents: franchise.amountCents,
+        label: franchise.label,
+        reference: franchise.reference,
+        natureCode: 'FRT',
+        role: 'retenue_constatee',
+        sourceDocumentId: 'file-releve-a',
+        validationStatus: 'classee',
+      }),
+      line({
+        id: 'frt-2',
+        date: franchise.date,
+        amountCents: franchise.amountCents,
+        label: franchise.label,
+        reference: franchise.reference,
+        natureCode: 'FRT',
+        role: 'retenue_constatee',
+        sourceDocumentId: 'file-releve-a',
+        validationStatus: 'classee',
+      }),
+    ];
+    const drafts = [
+      { ...franchise, sourceDocumentId: 'file-releve-a-reimport' },
+      { ...franchise, sourceDocumentId: 'file-releve-a-reimport' },
+    ];
+    const hits = listDuplicateDrafts(drafts, existing, 'ben-1');
+    assert.equal(hits.length, 2);
+    assert.equal(hits[0]?.cause, 'recorded');
+    assert.equal(hits[1]?.cause, 'recorded');
+    assert.equal(
+      findDuplicateLines(
+        { ...franchise, sourceDocumentId: 'file-releve-a' },
+        existing,
+        { excludeLineId: 'frt-1' },
+      ).length,
+      0,
+    );
+  });
+
+  it('alerte encore deux PDF identiques dans le même envoi', () => {
+    const drafts = [
+      { ...franchise, sourceDocumentId: 'file-pdf-1' },
+      { ...franchise, sourceDocumentId: 'file-pdf-2' },
+    ];
+    const hits = listDuplicateDrafts(drafts, [], 'ben-1');
+    assert.equal(hits.length, 1);
+    assert.equal(hits[0]?.cause, 'batch');
+    assert.equal(hits[0]?.index, 1);
+  });
+
+  it('ne change pas la règle des paiements, de la mutuelle ni de la banque', () => {
+    const paiement = {
+      date: '2026-01-30',
+      amountCents: 780,
+      label: 'Pharmacie',
+      beneficiaryId: 'ben-1',
+      proofType: 'paiement_soin' as const,
+      sourceDocumentId: 'file-same',
+    };
+    assert.equal(countDuplicateDrafts([paiement, paiement], [], 'ben-1'), 1);
+
+    const mutuelle = {
+      ...paiement,
+      proofType: 'releve_mutuelle' as const,
+      label: 'Consultation',
+    };
+    assert.equal(countDuplicateDrafts([mutuelle, mutuelle], [], 'ben-1'), 1);
+
+    const banque = {
+      ...paiement,
+      proofType: 'virement_banque' as const,
+      label: 'Virement CPAM',
+    };
+    assert.equal(countDuplicateDrafts([banque, banque], [], 'ben-1'), 1);
   });
 });

@@ -107,6 +107,8 @@ type DraftLineInput = {
   reference?: string;
   natureCode?: string;
   beneficiaryId?: string;
+  /** Fichier source d’un relevé CPAM, pour ne pas comparer ses lignes entre elles. */
+  sourceDocumentId?: string;
   /** Conservé seulement jusqu’à validation humaine. */
   rawText?: string;
   confidence: number;

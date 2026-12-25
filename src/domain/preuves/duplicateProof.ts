@@ -21,6 +21,11 @@ export type ProofIdentityFields = {
    * différents ≠ doublon. Consultations et pharmacies n’utilisent pas ce champ.
    */
   operationNumber?: string;
+  /**
+   * Fichier source d’un relevé CPAM. Deux lignes du même document
+   * ne sont jamais des doublons entre elles.
+   */
+  sourceDocumentId?: string;
 };
 
 export type DuplicateDraftCause = 'recorded' | 'batch';
@@ -114,7 +119,29 @@ export function proofIdentityFromLine(
     natureCode: line.natureCode,
     role: line.role,
     operationNumber: line.operationNumber,
+    sourceDocumentId: line.sourceDocumentId,
   };
+}
+
+function normalizedSourceDocumentId(value: string | undefined): string {
+  return (value ?? '').trim();
+}
+
+/**
+ * Un relevé CPAM ne contient pas de doublon interne : deux lignes du même
+ * fichier source restent deux lignes, même si date, montant, intitulé et
+ * référence coïncident. Les autres types de preuve n’utilisent pas cette règle.
+ */
+export function sameCpamSourceDocument(
+  left: ProofIdentityFields,
+  right: ProofIdentityFields,
+): boolean {
+  if (left.proofType !== 'releve_cpam' || right.proofType !== 'releve_cpam') {
+    return false;
+  }
+  const leftId = normalizedSourceDocumentId(left.sourceDocumentId);
+  const rightId = normalizedSourceDocumentId(right.sourceDocumentId);
+  return Boolean(leftId && rightId && leftId === rightId);
 }
 
 /**
@@ -124,6 +151,7 @@ export function proofIdentityFromLine(
  * Un type absent ou différent empêche le match.
  * Pour une retenue, deux numéros d’opération renseignés et différents ≠ doublon.
  * Un numéro absent reste compatible, pour les anciens enregistrements.
+ * Deux lignes CPAM du même fichier source ≠ doublon.
  */
 export function proofIdentitiesMatch(
   left: ProofIdentityFields,
@@ -131,6 +159,9 @@ export function proofIdentitiesMatch(
   fallbackBeneficiaryId?: string,
 ): boolean {
   if (!left.proofType || !right.proofType || left.proofType !== right.proofType) {
+    return false;
+  }
+  if (sameCpamSourceDocument(left, right)) {
     return false;
   }
   const leftDate = normalizeProofDate(left.date);
@@ -209,6 +240,7 @@ export function canCheckDuplicate(fields: ProofIdentityFields): boolean {
 /**
  * Doublons = même type + date + montant + intitulé + réf, même bénéficiaire.
  * Une retenue ajoute le numéro d’opération quand les deux côtés le portent.
+ * Deux lignes CPAM du même fichier source ne se matchent pas.
  * Les lignes `ignoree` ne comptent pas ; `excludeLineId` évite de se matcher soi-même.
  */
 export function findDuplicateLines(

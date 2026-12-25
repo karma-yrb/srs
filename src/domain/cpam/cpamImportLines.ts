@@ -23,6 +23,7 @@ export type CpamImportDraft = {
   reference?: string;
   natureCode?: string;
   beneficiaryId?: string;
+  sourceDocumentId?: string;
   rawText?: string;
   confidence: number;
   ocrSource: LineExtractionSource;
@@ -59,6 +60,9 @@ export function buildImportedExtractedLines(input: {
       reference: draft.reference,
       natureCode: draft.natureCode,
       beneficiaryId: draft.beneficiaryId,
+      ...(draft.sourceDocumentId
+        ? { sourceDocumentId: draft.sourceDocumentId }
+        : {}),
       rawText: draft.rawText,
       confidence: draft.confidence,
       validationStatus: 'a_valider',

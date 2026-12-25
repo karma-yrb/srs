@@ -169,6 +169,7 @@ export function useValiderExtraction(input: {
         natureCode: line.natureCode,
         role: line.role,
         operationNumber: line.operationNumber,
+        sourceDocumentId: line.sourceDocumentId,
       },
       lines,
       {

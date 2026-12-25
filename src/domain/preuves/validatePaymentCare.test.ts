@@ -53,6 +53,22 @@ describe('minimizeValidatedLine', () => {
     assert.equal(next.validationStatus, 'a_classer');
   });
 
+  it('conserve l’identifiant du fichier source CPAM après validation', () => {
+    const source = line({
+      id: 'cpam-1',
+      proofType: 'releve_cpam',
+      sourceDocumentId: 'file-releve-a',
+      rawText: '30/01/2026 · franchise à retenir (FRT)',
+    });
+    const next = minimizeValidatedLine(source, {
+      date: source.date,
+      amountCents: source.amountCents,
+      label: source.label,
+    });
+    assert.equal(next.sourceDocumentId, 'file-releve-a');
+    assert.equal(next.rawText, undefined);
+  });
+
   it('n’écrase pas un montant existant avec undefined', () => {
     const source = line({ id: 'l2', amountCents: 4500 });
     const next = minimizeValidatedLine(source, {

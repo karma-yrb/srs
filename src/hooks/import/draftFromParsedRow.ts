@@ -24,6 +24,7 @@ export function draftFromParsedRow(
   } & CpamPersistedLineFields &
     BankPersistedLineFields,
   beneficiaryId: string,
+  sourceDocumentId?: string,
 ): LineDraft {
   return {
     proofType,
@@ -33,6 +34,7 @@ export function draftFromParsedRow(
     reference: row.reference,
     natureCode: row.natureCode,
     beneficiaryId,
+    ...(sourceDocumentId ? { sourceDocumentId } : {}),
     rawText: row.rawText,
     confidence: row.confidence,
     ocrSource: row.ocrSource,

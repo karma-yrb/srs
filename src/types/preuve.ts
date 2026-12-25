@@ -139,6 +139,12 @@ export type ExtractedLine = {
   natureCode?: string;
   /** Profil bénéficiaire actif au moment de l’import / création. */
   beneficiaryId?: EntityId;
+  /**
+   * Identifiant opaque du fichier source d’un relevé CPAM.
+   * Les lignes d’un même document ne sont pas des doublons entre elles.
+   * Absent des autres types, des saisies manuelles et des anciens enregistrements.
+   */
+  sourceDocumentId?: string;
   /** Texte brut temporaire, purgé à la validation. */
   rawText?: string;
   confidence: number;

@@ -11,58 +11,102 @@ import {
   keepImportRows,
 } from '@/hooks/import/keepImportRows';
 import type {
+  CpamImportSource,
   ImportAccumulator,
   ImportRunContext,
-  PendingFile,
 } from '@/hooks/import/types';
 import type { LineExtractionSource } from '@/types/preuve';
 
+type CpamReparseDocument = {
+  documentId: string;
+  text: string;
+  ocrSource: LineExtractionSource;
+};
+
 /**
- * Recolle les textes CPAM image/PDF puis reparsing unique.
- * Réinitialise drafts, totaux, actes et excludedCount comme le flux d’origine.
+ * Recolle les pages photo d’un même envoi, puis reparsing.
+ * Chaque PDF reste un document distinct : deux relevés identiques
+ * dans le même envoi restent comparés entre eux.
  * N’appelle pas le parseur lui-même : il réutilise parseCpamReleveForImport.
  */
 export function reparseCombinedCpamIfNeeded(
-  pdfFiles: PendingFile[],
   ctx: ImportRunContext,
   acc: ImportAccumulator,
 ): void {
-  if (!ctx.isCpam || acc.cpamSourceTexts.length === 0) {
+  if (!ctx.isCpam || acc.cpamSources.length === 0) {
     return;
   }
-  const combinedText = acc.cpamSourceTexts.join('\f');
-  if (!looksLikeCpamReleve(combinedText)) {
+
+  const documents = cpamReparseDocuments(acc.cpamSources).filter((document) =>
+    looksLikeCpamReleve(document.text),
+  );
+  if (documents.length === 0) {
     return;
   }
-  const combined = parseCpamReleveForImport(combinedText, ctx.cpamOptions);
+
   acc.drafts.length = 0;
   acc.paymentTotalLists.length = 0;
   acc.referenceActs.length = 0;
-  acc.excludedCount = combined.excludedCount;
-  addReferenceActs(acc, combined.referenceActs, ctx.activeBeneficiaryId);
-  const kept = filterRowsForActiveBeneficiary(
-    keepImportRows(
-      acc,
-      combined.rows.map((row) => ({
-        ...row,
-        rawText: [row.date, row.label, row.reference, row.natureCode]
-          .filter(Boolean)
-          .join(' · '),
-        ocrSource: (pdfFiles.length > 0
-          ? 'pdf'
-          : 'native') as LineExtractionSource,
-      })),
-    ),
-    ctx.activeBeneficiary,
-    ctx.beneficiaries,
-  );
-  for (const result of kept) {
-    acc.drafts.push(
-      draftFromParsedRow(ctx.proofType, result, ctx.activeBeneficiaryId),
+  acc.excludedCount = 0;
+  acc.cpamIncompleteNotice = undefined;
+
+  for (const document of documents) {
+    const parsed = parseCpamReleveForImport(document.text, ctx.cpamOptions);
+    acc.excludedCount += parsed.excludedCount;
+    addReferenceActs(acc, parsed.referenceActs, ctx.activeBeneficiaryId);
+    const kept = filterRowsForActiveBeneficiary(
+      keepImportRows(
+        acc,
+        parsed.rows.map((row) => ({
+          ...row,
+          rawText: [row.date, row.label, row.reference, row.natureCode]
+            .filter(Boolean)
+            .join(' · '),
+          ocrSource: document.ocrSource,
+        })),
+      ),
+      ctx.activeBeneficiary,
+      ctx.beneficiaries,
     );
+    for (const result of kept) {
+      acc.drafts.push(
+        draftFromParsedRow(
+          ctx.proofType,
+          result,
+          ctx.activeBeneficiaryId,
+          document.documentId,
+        ),
+      );
+    }
+    if (parsed.paymentTotals.length > 0) {
+      acc.paymentTotalLists.push(parsed.paymentTotals);
+    }
+    if (parsed.incompleteNotice) {
+      acc.cpamIncompleteNotice = parsed.incompleteNotice;
+    }
   }
-  if (combined.paymentTotals.length > 0) {
-    acc.paymentTotalLists.push(combined.paymentTotals);
+}
+
+/** Photos du même envoi : un relevé recollé. Chaque PDF : son propre document. */
+function cpamReparseDocuments(
+  sources: CpamImportSource[],
+): CpamReparseDocument[] {
+  const images = sources.filter((source) => source.kind === 'image');
+  const pdfs = sources.filter((source) => source.kind === 'pdf');
+  const documents: CpamReparseDocument[] = [];
+  if (images.length > 0) {
+    documents.push({
+      documentId: images.map((source) => source.documentId).join('+'),
+      text: images.map((source) => source.text).join('\f'),
+      ocrSource: 'native',
+    });
   }
-  acc.cpamIncompleteNotice = combined.incompleteNotice;
+  for (const pdf of pdfs) {
+    documents.push({
+      documentId: pdf.documentId,
+      text: pdf.text,
+      ocrSource: 'pdf',
+    });
+  }
+  return documents;
 }

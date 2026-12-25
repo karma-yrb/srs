@@ -33,6 +33,7 @@ export type LineDraft = {
   reference?: string;
   natureCode?: string;
   beneficiaryId?: string;
+  sourceDocumentId?: string;
   rawText?: string;
   confidence: number;
   ocrSource: LineExtractionSource;
@@ -54,11 +55,18 @@ export type ImportRunContext = {
   cpamOptions: { activeFirstName?: string };
 };
 
+export type CpamImportSource = {
+  documentId: string;
+  text: string;
+  kind: 'image' | 'pdf';
+};
+
 export type ImportAccumulator = {
   drafts: LineDraft[];
   paymentTotalLists: CpamPaymentTotal[][];
   referenceActs: CpamReferenceAct[];
-  cpamSourceTexts: string[];
+  /** Textes CPAM par fichier source, pour reparsing sans fusionner les PDF. */
+  cpamSources: CpamImportSource[];
   excludedCount: number;
   ignoredBankCount: number;
   cpamIncompleteNotice: string | undefined;
@@ -71,7 +79,7 @@ export function emptyImportAccumulator(): ImportAccumulator {
     drafts: [],
     paymentTotalLists: [],
     referenceActs: [],
-    cpamSourceTexts: [],
+    cpamSources: [],
     excludedCount: 0,
     ignoredBankCount: 0,
     cpamIncompleteNotice: undefined,
