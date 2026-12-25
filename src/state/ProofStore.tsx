@@ -9,20 +9,10 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  sampleBankTransfers,
-  sampleBeneficiaries,
-  sampleCareExpenses,
-  sampleCpamReimbursements,
-  sampleMutualReimbursements,
-  sampleTagVocabulary,
-} from '@/data/sample';
-import {
   backfillAmountPaidFromPayments,
-  backfillCareExpensesFromPayments,
   initialCareStatusFromLines,
   maxPaymentAmountCents,
   paymentAmountCents,
-  relinkOrphanPaymentLines,
   statusFromProofLine,
 } from '@/domain/carePaidFromProof';
 import { advanceCareStatus } from '@/domain/careStatus';
@@ -33,13 +23,9 @@ import {
 import {
   bumpTagUsage,
   findOrCreateTag,
-  resolveTagLabels,
   type TagEntry,
 } from '@/domain/careTags';
-import {
-  backfillCareCategories,
-  normalizeCareExpenseCategory,
-} from '@/domain/careExpenseCategory';
+import { normalizeCareExpenseCategory } from '@/domain/careExpenseCategory';
 import { resolveCareCategoryAndTags } from '@/domain/createCareMeta';
 import { reconcileCareExpense } from '@/domain/resteACharge';
 import {
@@ -72,16 +58,21 @@ import {
 } from '@/domain/mutualLotSplit';
 import { minimizeValidatedLine } from '@/domain/validatePaymentCare';
 import { purgeExceptExpenses } from '@/domain/purgeExceptExpenses';
-import {
-  buildSnapshot,
-  isAppSnapshot,
-  loadLocalSnapshot,
-  SNAPSHOT_STORAGE_KEY,
-  type AppSnapshot,
-} from '@/lib/snapshot';
-import { loadJson } from '@/utils/persist';
-import { createDefaultSnapshotFromSamples } from '@/lib/snapshotRemote';
+import { buildSnapshot, type AppSnapshot } from '@/lib/snapshot';
 import { useAuth } from '@/state/AuthStore';
+import {
+  idsToRemove,
+  patchById,
+  removeById,
+  removeByIds,
+  stripReimbursementLinks,
+} from '@/state/proofStoreLists';
+import {
+  createId,
+  createSampleSnapshot,
+  healSnapshotAmounts,
+  resolveInitialSnapshot,
+} from '@/state/proofStoreSnapshot';
 import {
   useSnapshotSync,
   type SyncStatus,
@@ -107,88 +98,6 @@ import type {
 } from '@/types/remboursement';
 
 export type { SyncStatus };
-
-function createId(prefix: string): string {
-  const uuid =
-    typeof globalThis.crypto?.randomUUID === 'function'
-      ? globalThis.crypto.randomUUID()
-      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  return `${prefix}-${uuid}`;
-}
-
-function createSampleSnapshot(): AppSnapshot {
-  return createDefaultSnapshotFromSamples({
-    beneficiaries: sampleBeneficiaries,
-    activeBeneficiaryId: sampleBeneficiaries[0]?.id ?? 'ben-1',
-    careExpenses: sampleCareExpenses,
-    cpamReimbursements: sampleCpamReimbursements,
-    mutualReimbursements: sampleMutualReimbursements,
-    bankTransfers: sampleBankTransfers,
-    tagVocabulary: sampleTagVocabulary,
-  });
-}
-
-function healSnapshotAmounts(snapshot: AppSnapshot): AppSnapshot {
-  const relinked = relinkOrphanPaymentLines(
-    snapshot.careExpenses,
-    snapshot.lines,
-  );
-  const healedAmounts = backfillCareExpensesFromPayments(
-    snapshot.careExpenses,
-    relinked.lines,
-  );
-  const vocabulary = snapshot.tagVocabulary ?? [];
-  const healedCategories = backfillCareCategories({
-    cares: healedAmounts.cares,
-    lines: relinked.lines,
-    resolveTagLabels: (tagIds) => resolveTagLabels(vocabulary, tagIds),
-  });
-  if (
-    !healedAmounts.changed &&
-    !relinked.changed &&
-    !healedCategories.changed
-  ) {
-    return snapshot;
-  }
-  return {
-    ...snapshot,
-    careExpenses: healedCategories.cares,
-    lines: relinked.lines,
-  };
-}
-
-function resolveInitialSnapshot(): AppSnapshot {
-  const stored = loadJson<unknown>(SNAPSHOT_STORAGE_KEY, null);
-  const local = loadLocalSnapshot();
-  if (local && local.beneficiaries.length > 0) {
-    // Snapshot déjà persisté : le garder tel quel, y compris après une purge.
-    if (isAppSnapshot(stored)) {
-      return healSnapshotAmounts(local);
-    }
-    // Migration partielle : anciennes clés bénéficiaires sans soins → samples métiers
-    if (
-      local.careExpenses.length === 0 &&
-      local.cpamReimbursements.length === 0 &&
-      local.mutualReimbursements.length === 0 &&
-      local.bankTransfers.length === 0 &&
-      local.batches.length === 0 &&
-      local.lines.length === 0
-    ) {
-      return buildSnapshot({
-        beneficiaries: local.beneficiaries,
-        activeBeneficiaryId: local.activeBeneficiaryId,
-        careExpenses: sampleCareExpenses,
-        cpamReimbursements: sampleCpamReimbursements,
-        mutualReimbursements: sampleMutualReimbursements,
-        bankTransfers: sampleBankTransfers,
-        batches: [],
-        lines: [],
-      });
-    }
-    return healSnapshotAmounts(local);
-  }
-  return createSampleSnapshot();
-}
 
 type DraftLineInput = {
   proofType: ProofType;
@@ -410,18 +319,6 @@ type ProofStoreValue = {
 };
 
 const ProofStoreContext = createContext<ProofStoreValue | null>(null);
-
-function stripReimbursementLinks(
-  transfers: BankTransfer[],
-  reimbursementIds: Set<string>,
-): BankTransfer[] {
-  return transfers.map((transfer) => ({
-    ...transfer,
-    linkedReimbursementIds: transfer.linkedReimbursementIds.filter(
-      (id) => !reimbursementIds.has(id),
-    ),
-  }));
-}
 
 export function ProofStoreProvider({ children }: { children: ReactNode }) {
   const auth = useAuth();
@@ -1413,9 +1310,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
 
   const updateCpamReimbursement = useCallback(
     (id: string, patch: CpamPatch) => {
-      setCpamReimbursements((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
-      );
+      setCpamReimbursements((prev) => patchById(prev, id, patch));
     },
     [],
   );
@@ -1445,65 +1340,57 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const deleteCpamReimbursement = useCallback((id: string) => {
-    setCpamReimbursements((prev) => prev.filter((item) => item.id !== id));
+    setCpamReimbursements((prev) => removeById(prev, id));
     setBankTransfers((prev) => stripReimbursementLinks(prev, new Set([id])));
   }, []);
 
   const deleteCpamReimbursements = useCallback((ids: string[]) => {
-    const remove = new Set(ids.filter(Boolean));
+    const remove = idsToRemove(ids);
     if (remove.size === 0) {
       return;
     }
-    setCpamReimbursements((prev) =>
-      prev.filter((item) => !remove.has(item.id)),
-    );
+    setCpamReimbursements((prev) => removeByIds(prev, remove));
     setBankTransfers((prev) => stripReimbursementLinks(prev, remove));
   }, []);
 
   const updateMutualReimbursement = useCallback(
     (id: string, patch: MutualPatch) => {
-      setMutualReimbursements((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
-      );
+      setMutualReimbursements((prev) => patchById(prev, id, patch));
     },
     [],
   );
 
   const deleteMutualReimbursement = useCallback((id: string) => {
-    setMutualReimbursements((prev) => prev.filter((item) => item.id !== id));
+    setMutualReimbursements((prev) => removeById(prev, id));
     setBankTransfers((prev) => stripReimbursementLinks(prev, new Set([id])));
   }, []);
 
   const deleteMutualReimbursements = useCallback((ids: string[]) => {
-    const remove = new Set(ids.filter(Boolean));
+    const remove = idsToRemove(ids);
     if (remove.size === 0) {
       return;
     }
-    setMutualReimbursements((prev) =>
-      prev.filter((item) => !remove.has(item.id)),
-    );
+    setMutualReimbursements((prev) => removeByIds(prev, remove));
     setBankTransfers((prev) => stripReimbursementLinks(prev, remove));
   }, []);
 
   const updateBankTransfer = useCallback(
     (id: string, patch: BankTransferPatch) => {
-      setBankTransfers((prev) =>
-        prev.map((item) => (item.id === id ? { ...item, ...patch } : item)),
-      );
+      setBankTransfers((prev) => patchById(prev, id, patch));
     },
     [],
   );
 
   const deleteBankTransfer = useCallback((id: string) => {
-    setBankTransfers((prev) => prev.filter((item) => item.id !== id));
+    setBankTransfers((prev) => removeById(prev, id));
   }, []);
 
   const deleteBankTransfers = useCallback((ids: string[]) => {
-    const remove = new Set(ids.filter(Boolean));
+    const remove = idsToRemove(ids);
     if (remove.size === 0) {
       return;
     }
-    setBankTransfers((prev) => prev.filter((item) => !remove.has(item.id)));
+    setBankTransfers((prev) => removeByIds(prev, remove));
   }, []);
 
   const purgeExceptExpensesAction = useCallback(() => {

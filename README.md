@@ -49,7 +49,7 @@ Compléments :
 - **`expo-image-picker`** : caméra native uniquement
 - **`xlsx`** : lecture locale des classeurs (colonnes date / montant / intitulé)
 - **`pdfjs-dist`** : extraction de la couche texte des PDF
-- parsing heuristique local (`src/ocr/parseOcrText.ts`) + parseur relevé CPAM (`src/ocr/parseCpamReleve.ts`) + parseur extrait bancaire CPAM (`src/ocr/parseBanqueReleve.ts`)
+- extracteurs génériques (`src/parsing/`) + parseur relevé CPAM (`src/ocr/parseCpamReleve.ts`) + parseur extrait bancaire CPAM (`src/ocr/parseBanqueReleve.ts`)
 - **fallback démo** si le module natif est indisponible (**navigateur**, Expo Go sans development build) : texte d'exemple + même parsing pour les images ; Excel et PDF textuels sont lus réellement
 
 OCR natif réel = **development build** (`npx expo run:ios|android` ou EAS `development`), pas le navigateur.
@@ -74,6 +74,8 @@ src/
   components/               # UI ; widgets preuves sous components/preuves/
   hooks/                    # layout, sélection de liste, PWA, orchestration d’import
   domain/                   # règles métier pures (matching, doublons, CPAM, mutuelle, banque)
+  display/                  # libellés et montants d’écran (hors domaine)
+  parsing/                  # extracteurs date/montant/réf + lecture Excel
   import/                   # détection, Excel, PDF, modèle mutuelle + fixtures
   ocr/                      # OCR image + parseurs relevé CPAM / banque + fixtures
   state/                    # ProofStore, AuthStore, ConfirmDialog, sync snapshot
@@ -103,8 +105,9 @@ public/
 Frontières :
 
 1. `domain/` n’importe que `domain/`, `types/` et `utils/`.
-2. `import/` et `ocr/` n’importent pas `app/`, `components/` ni `state/`.
-3. `app/` orchestre les écrans ; un helper de route (`firstSearchParam`) vit dans `utils/`, pas dans `domain/`.
+2. `parsing/`, `import/` et `ocr/` n’importent pas `app/`, `components/` ni `state/`.
+3. `import/` et `ocr/` consomment `parsing/` et `domain/` ; `import/` n’importe plus `ocr/parseOcrText`.
+4. `app/` orchestre les écrans ; un helper de route (`firstSearchParam`) vit dans `utils/`, pas dans `domain/`.
 
 Le script Python `scripts/fixtures/make-releve-lbp-fictif.py` régénère le PDF Banque Postale fictif ; il n’est pas requis pour `npm test` (le PDF est déjà commité).
 
