@@ -313,13 +313,21 @@ describe('affichage opération CPAM agrégée', () => {
       cpamLinkHeaderAmountLabel(firstLine, group) ?? '',
       /7,80|8,46|comparable|0,00/,
     );
+    const summarySource = readFileSync(
+      join(
+        dirname(fileURLToPath(import.meta.url)),
+        '../components/preuves/LinkLineSummary.tsx',
+      ),
+      'utf8',
+    );
     const lierSource = readFileSync(
       join(dirname(fileURLToPath(import.meta.url)), '../app/preuves/lier.tsx'),
       'utf8',
     );
-    assert.match(lierSource, /cpamLinkHeaderAmountLabel\(line, refGroup\)/);
+    assert.match(summarySource, /cpamLinkHeaderAmountLabel\(line, refGroup\)/);
+    assert.match(lierSource, /LinkLineSummary/);
     assert.doesNotMatch(
-      lierSource,
+      summarySource,
       /summaryMeta[\s\S]{0,200}cpamPrincipalAmountLabel\(line\)/,
     );
   });

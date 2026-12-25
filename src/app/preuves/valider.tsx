@@ -1,78 +1,42 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text } from 'react-native';
 import { ActionWithHelp } from '@/components/ui/ActionWithHelp';
 import { BankTransferSuggestionList } from '@/components/preuves/BankTransferSuggestionList';
 import { CpamCalculationAccordion } from '@/components/preuves/CpamCalculationAccordion';
-import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import { PaymentReferenceHint } from '@/components/preuves/PaymentReferenceHint';
+import {
+  ValidationFieldNotices,
+  ValidationInformationNotice,
+  ValidationNotices,
+} from '@/components/preuves/ValidationNotices';
+import {
+  ValidationLineHeader,
+  ValidationRawText,
+} from '@/components/preuves/ValidationLineHeader';
 import { ChoiceChips } from '@/components/ui/ChoiceChips';
 import { FieldEditor } from '@/components/ui/FieldEditor';
 import { InfoModal } from '@/components/ui/InfoModal';
-import { NoticeBanner } from '@/components/ui/NoticeBanner';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { Screen } from '@/components/ui/Screen';
 import { TagPicker } from '@/components/soins/TagPicker';
 import {
-  CARE_EXPENSE_CATEGORY_OPTIONS,
-  normalizeCareExpenseCategory,
-  suggestCareExpenseCategory,
-} from '@/domain/soin/careExpenseCategory';
-import { suggestTagLabelsFromLine } from '@/domain/soin/careTags';
-import {
-  isCpamDestinatairePayment,
-  isCpamInformationLine,
-} from '@/domain/cpam/cpamLineRole';
-import { formatReferenceMeta } from '@/domain/cpam/cpamMatching';
-import { assessImportedCpamBatch } from '@/domain/cpam/cpamReleveCompleteness';
-import {
   CPAM_PAYMENT_DATE_FIELD_LABEL,
   cpamLotPaymentDatePrompt,
   cpamLotSiblingLines,
-  cpamPaymentDateInputValue,
-  cpamPaymentDateRequired,
   parseDateInput,
 } from '@/domain/cpam/cpamPaymentDate';
+import type { BankTransferSuggestion } from '@/domain/rapprochement/matchBankTransfer';
+import type { PaymentReferenceMatch } from '@/domain/rapprochement/matchPaymentReference';
 import {
-  buildCpamLotCalculation,
-  cpamPrincipalAmountLabel,
-  datesForCpamLine,
-} from '@/display/cpamScreenDisplay';
-import {
-  suggestBankTransferMatches,
-  type BankTransferSuggestion,
-} from '@/domain/rapprochement/matchBankTransfer';
-import {
-  describeDuplicateMatch,
-  findDuplicateLines,
-} from '@/domain/preuves/duplicateProof';
-import { isMissingExtractedAmount } from '@/domain/preuves/extractedAmount';
-import {
-  matchPaymentToReferenceActs,
-  type PaymentReferenceMatch,
-} from '@/domain/rapprochement/matchPaymentReference';
-import { shouldCreateCareOnValidate } from '@/domain/preuves/validatePaymentCare';
-import {
-  batchValidationProgress,
   lineIdsInBatch,
   nextPendingValidationInBatch,
 } from '@/domain/preuves/validationQueue';
+import { useValiderExtraction } from '@/hooks/useValiderExtraction';
 import { useConfirm } from '@/state/ConfirmDialog';
-import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';
-import {
-  BANK_CLASSIFICATION_LABELS,
-  PROOF_TYPE_LABELS,
-  type ExtractedLine,
-} from '@/types/preuve';
-import type { CareExpenseCategory } from '@/types/remboursement';
-import {
-  DATE_FIELD_LABEL,
-  formatDisplayDate,
-  toInputDate,
-  toStorageDate,
-} from '@/utils/date';
-import { centsToInput, euroInputToCents } from '@/utils/money';
+import type { ExtractedLine } from '@/types/preuve';
+import { toInputDate, toStorageDate } from '@/utils/date';
 
 type ValidationContinueMode =
   | 'create_care'
@@ -102,11 +66,10 @@ export default function ValiderOcrScreen() {
     importFailures?: string | string[];
     importNotice?: string | string[];
   }>();
+  const model = useValiderExtraction({ lineId, importFailures, importNotice });
   const {
     lines,
     batches,
-    activeBeneficiaryId,
-    tagVocabulary,
     confirmLineValidation,
     applyCpamLotPaymentDate,
     confirmValidationAndCreateCare,
@@ -114,67 +77,11 @@ export default function ValiderOcrScreen() {
     deleteLine,
     cancelImportBatch,
     ensureTag,
-    careExpenses,
     cpamReimbursements,
-    mutualReimbursements,
-    bankTransfers,
     linkLineToCare,
     linkBankTransferToCpamReimbursements,
-  } = useProofStore();
+  } = model.store;
   const confirm = useConfirm();
-  const line = useMemo(
-    () => lines.find((item) => item.id === lineId),
-    [lineId, lines],
-  );
-  const importFailuresText = useMemo(() => {
-    if (typeof importFailures === 'string' && importFailures.trim()) {
-      return importFailures.trim();
-    }
-    if (Array.isArray(importFailures)) {
-      const joined = importFailures.filter(Boolean).join('\n').trim();
-      return joined || undefined;
-    }
-    return undefined;
-  }, [importFailures]);
-  const batchFailureNote = useMemo(() => {
-    if (!line) {
-      return undefined;
-    }
-    const batch = batches.find((item) => item.id === line.batchId);
-    const note = batch?.note?.trim();
-    if (!note || !note.includes('Échecs partiels')) {
-      return undefined;
-    }
-    return note;
-  }, [batches, line]);
-  const partialImportMessage = importFailuresText ?? batchFailureNote;
-  const importNoticeText = Array.isArray(importNotice)
-    ? importNotice.filter(Boolean).join('\n').trim() || undefined
-    : importNotice?.trim() || undefined;
-  const progress = useMemo(
-    () => (line ? batchValidationProgress(lines, line) : null),
-    [line, lines],
-  );
-
-  const initialCategory = normalizeCareExpenseCategory(
-    suggestCareExpenseCategory({
-      natureCode: line?.natureCode,
-      label: line?.label,
-    }) ?? 'autre',
-  );
-  const [date, setDate] = useState(toInputDate(line?.date));
-  const [paymentDate, setPaymentDate] = useState(
-    line?.proofType === 'releve_cpam'
-      ? cpamPaymentDateInputValue(line?.paymentDate)
-      : toInputDate(line?.paymentDate),
-  );
-  const [amount, setAmount] = useState(centsToInput(line?.amountCents));
-  const [label, setLabel] = useState(line?.label ?? '');
-  const [reference, setReference] = useState(line?.reference ?? '');
-  const [category, setCategory] =
-    useState<CareExpenseCategory>(initialCategory);
-  const [tagIds, setTagIds] = useState<string[]>([]);
-  const [formLineId, setFormLineId] = useState(lineId);
   const [actionHelp, setActionHelp] = useState<{
     title: string;
     message: string;
@@ -183,143 +90,7 @@ export default function ValiderOcrScreen() {
     string | null
   >(null);
 
-  // Remise à zéro des champs à chaque ligne du lot (même écran, lineId qui change).
-  if (lineId !== formLineId) {
-    setFormLineId(lineId);
-    const nextLine = lines.find((item) => item.id === lineId);
-    setDate(toInputDate(nextLine?.date));
-    setPaymentDate(
-      nextLine?.proofType === 'releve_cpam'
-        ? cpamPaymentDateInputValue(nextLine?.paymentDate)
-        : toInputDate(nextLine?.paymentDate),
-    );
-    setAmount(centsToInput(nextLine?.amountCents));
-    setLabel(nextLine?.label ?? '');
-    setReference(nextLine?.reference ?? '');
-    setCategory(
-      normalizeCareExpenseCategory(
-        suggestCareExpenseCategory({
-          natureCode: nextLine?.natureCode,
-          label: nextLine?.label,
-        }) ?? 'autre',
-      ),
-    );
-    setTagIds([]);
-  }
-
-  const softTagSuggestions = useMemo(
-    () =>
-      suggestTagLabelsFromLine({
-        natureCode: line?.natureCode,
-        label: label || line?.label,
-      }),
-    [label, line?.label, line?.natureCode],
-  );
-
-  const selectedTagLabels = useMemo(() => {
-    const byId = new Map(tagVocabulary.map((entry) => [entry.id, entry.label]));
-    return tagIds
-      .map((id) => byId.get(id))
-      .filter((item): item is string => Boolean(item));
-  }, [tagIds, tagVocabulary]);
-
-  const amountCents = euroInputToCents(amount);
-  const duplicates = useMemo(() => {
-    if (!line) {
-      return [];
-    }
-    return findDuplicateLines(
-      {
-        date,
-        amountCents,
-        label,
-        reference,
-        beneficiaryId: line.beneficiaryId ?? activeBeneficiaryId,
-        proofType: line.proofType,
-        natureCode: line.natureCode,
-        role: line.role,
-        operationNumber: line.operationNumber,
-      },
-      lines,
-      {
-        excludeLineId: line.id,
-        fallbackBeneficiaryId: activeBeneficiaryId,
-      },
-    );
-  }, [activeBeneficiaryId, amountCents, date, label, line, lines, reference]);
-
-
-  const isVirement = line?.proofType === 'virement_banque';
-  const isCpamLine = line?.proofType === 'releve_cpam';
-  const isMutuelleLine = line?.proofType === 'releve_mutuelle';
-  const isInformationLine = line ? isCpamInformationLine(line) : false;
-  const isDestinataireLine = line ? isCpamDestinatairePayment(line) : false;
-  const bankSuggestions = useMemo(() => {
-    if (!line || line.proofType !== 'virement_banque') {
-      return [];
-    }
-    return suggestBankTransferMatches({
-      line: {
-        ...line,
-        date: toStorageDate(date) || line.date,
-        amountCents: amountCents ?? line.amountCents,
-        label: label || line.label,
-      },
-      cares: careExpenses,
-      cpamReimbursements,
-      mutualReimbursements,
-      bankTransfers,
-      allLines: lines,
-      batches,
-    });
-  }, [
-    amountCents,
-    bankTransfers,
-    batches,
-    careExpenses,
-    cpamReimbursements,
-    date,
-    label,
-    line,
-    lines,
-    mutualReimbursements,
-  ]);
-
-  const paymentReferenceMatches = useMemo(() => {
-    if (!line || line.proofType !== 'paiement_soin') {
-      return [];
-    }
-    return matchPaymentToReferenceActs({
-      line: {
-        proofType: line.proofType,
-        date: toStorageDate(date) || line.date,
-        amountCents: amountCents ?? line.amountCents,
-        beneficiaryId: line.beneficiaryId ?? activeBeneficiaryId,
-      },
-      batches,
-    });
-  }, [activeBeneficiaryId, amountCents, batches, date, line]);
-
-  const hasDuplicate = duplicates.length > 0;
-  const duplicateSummary = duplicates
-    .slice(0, 3)
-    .map(describeDuplicateMatch)
-    .join(' · ');
-  const cpamIncompleteNotice = useMemo(() => {
-    if (!line || line.proofType !== 'releve_cpam') {
-      return undefined;
-    }
-    const batch = batches.find((item) => item.id === line.batchId);
-    if (batch?.cpamIncompleteNotice) {
-      return batch.cpamIncompleteNotice;
-    }
-    return assessImportedCpamBatch({
-      rows: lines.filter((item) => item.batchId === line.batchId),
-      paymentTotals: batch?.paymentTotals,
-    }).notice;
-  }, [batches, line, lines]);
-
-  if (!line) {
+  if (!model.line) {
     return (
       <Screen title="Validation OCR" subtitle="Ligne introuvable.">
         <PrimaryButton
@@ -330,58 +101,25 @@ export default function ValiderOcrScreen() {
     );
   }
 
-  const currentLine = line;
-  const createsCareOnValidate = shouldCreateCareOnValidate(
-    currentLine.proofType,
-  );
-  const isCurrentVirement = currentLine.proofType === 'virement_banque';
-  const lowConfidenceMessage =
-    currentLine.bankClassification && currentLine.bankClassification !== 'libelle'
-      ? BANK_CLASSIFICATION_LABELS[currentLine.bankClassification]
-      : undefined;
-  const isCurrentCpam = currentLine.proofType === 'releve_cpam';
-  const isCurrentMutuelle = currentLine.proofType === 'releve_mutuelle';
-  const isCurrentInformation =
-    isCpamInformationLine(currentLine) || isCpamDestinatairePayment(currentLine);
-  const showCpamPaymentDateField =
-    isCurrentCpam && cpamPaymentDateRequired(currentLine);
-  const parsedCpamPaymentDate = parseDateInput(paymentDate);
-  const cpamDates = isCurrentCpam
-    ? datesForCpamLine({
-        line: {
-          ...currentLine,
-          date: toStorageDate(date) || currentLine.date,
-          paymentDate:
-            parsedCpamPaymentDate.status === 'ok'
-              ? parsedCpamPaymentDate.iso
-              : currentLine.paymentDate,
-        },
-        bankTransfers,
-        pendingBankLines: lines,
-      })
-    : isCurrentVirement
-      ? { bankCreditDate: toStorageDate(date) || currentLine.date }
-      : {};
-  const cpamCalculation = isCurrentCpam
-    ? buildCpamLotCalculation({
-        line: currentLine,
-        allLines: lines,
-        batches,
-      })
-    : null;
-  const principalAmountLabel = cpamPrincipalAmountLabel(currentLine);
-  const dateFieldLabel = isCurrentVirement
-    ? 'Date du crédit bancaire (JJ/MM/AAAA)'
-    : isCurrentCpam
-      ? 'Date de l’acte (JJ/MM/AAAA)'
-      : isCurrentMutuelle
-        ? currentLine.paymentDate || paymentDate
-          ? 'Date des soins (JJ/MM/AAAA)'
-          : DATE_FIELD_LABEL
-        : DATE_FIELD_LABEL;
-  const hasMoreInBatch =
-    nextPendingValidationInBatch(lines, currentLine.batchId, currentLine.id) !=
-    null;
+  const currentLine = model.line;
+  const {
+    hasDuplicate,
+    duplicates,
+    duplicateSummary,
+    hasMoreInBatch,
+  } = model;
+  const isCurrentMutuelle = model.isMutuelleLine;
+  const isCurrentVirement = model.isVirement;
+  const showCpamPaymentDateField = model.showCpamPaymentDateField;
+  const amountCents = model.amountCents;
+  const date = model.date;
+  const paymentDate = model.paymentDate;
+  const label = model.label;
+  const reference = model.reference;
+  const category = model.category;
+  const tagIds = model.tagIds;
+  const selectedTagLabels = model.selectedTagLabels;
+  const cpamIncompleteNotice = model.cpamIncompleteNotice;
 
   async function confirmIncompleteIfNeeded(): Promise<boolean> {
     if (!cpamIncompleteNotice) {
@@ -649,9 +387,9 @@ export default function ValiderOcrScreen() {
       if (!ok) {
         return;
       }
-      setDate(toInputDate(match.act.date));
+      model.setDate(toInputDate(match.act.date));
       if (match.act.reference) {
-        setReference(match.act.reference);
+        model.setReference(match.act.reference);
       }
     });
   }
@@ -735,162 +473,65 @@ export default function ValiderOcrScreen() {
     });
   }
 
-  const sourceLabel =
-    currentLine.ocrSource === 'excel'
-      ? 'Excel'
-      : currentLine.ocrSource === 'pdf'
-        ? 'PDF'
-        : currentLine.ocrSource === 'fallback'
-          ? 'OCR'
-          : currentLine.ocrSource === 'manual'
-            ? 'saisie'
-            : 'native';
-
-  const lotLabel =
-    progress && progress.total > 1
-      ? ` · lot ${progress.current}/${progress.total}`
-      : '';
-
   return (
-    <Screen
-      title="Valider l'extraction"
-      subtitle={
-        createsCareOnValidate
-          ? 'Corrigez les infos et la catégorie, puis Valider pour créer le soin.'
-          : isVirement
-            ? 'Virement reçu : vérifiez date, montant et intitulé, puis confirmez une suggestion.'
-            : isInformationLine || isDestinataireLine
-              ? 'Ligne pour information : enregistrez-la sans la traiter comme un remboursement reçu.'
-              : isCpamLine
-                ? 'Vérifiez la date de l’acte, la date du versement Ameli, le montant versé et le détail du calcul, puis validez.'
-                : isMutuelleLine
-                  ? 'Vérifiez la date des soins, la date du virement, le montant et l’intitulé, puis validez.'
-                  : 'Corrigez date, montant et intitulé, puis validez.'
-      }
-    >
-      {partialImportMessage ? (
-        <NoticeBanner
-          tone="warning"
-          title="Import partiel"
-          message={partialImportMessage}
-        />
+    <Screen title="Valider l'extraction" subtitle={model.subtitle}>
+      <ValidationNotices
+        partialImportMessage={model.partialImportMessage}
+        importNoticeText={model.importNoticeText}
+        lowConfidenceMessage={model.lowConfidenceMessage}
+        duplicateCount={duplicates.length}
+        duplicateSummary={duplicateSummary}
+        cpamIncompleteNotice={cpamIncompleteNotice}
+      />
+
+      <ValidationLineHeader
+        proofType={currentLine.proofType}
+        hasDuplicate={hasDuplicate}
+        date={date}
+        fallbackDate={currentLine.date}
+        isMutuelle={isCurrentMutuelle}
+        paymentDate={paymentDate}
+        storedPaymentDate={currentLine.paymentDate}
+        showCpamPaymentDate={showCpamPaymentDateField}
+        parsedCpamPaymentIso={
+          model.parsedCpamPaymentDate.status === 'ok'
+            ? model.parsedCpamPaymentDate.iso
+            : undefined
+        }
+        sourceLabel={model.sourceLabel}
+        confidence={currentLine.confidence}
+        lotLabel={model.lotLabel}
+        principalAmountLabel={model.principalAmountLabel}
+        reference={currentLine.reference}
+        natureCode={currentLine.natureCode}
+        showCpamOrBankDates={model.isCpamLine || isCurrentVirement}
+        cpamDates={model.cpamDates}
+        storedActDate={currentLine.date}
+      />
+
+      <ValidationInformationNotice visible={model.isCurrentInformation} />
+
+      {model.cpamCalculation ? (
+        <CpamCalculationAccordion calculation={model.cpamCalculation} />
       ) : null}
 
-      {importNoticeText ? (
-        <NoticeBanner tone="info" title="Tri de l’import" message={importNoticeText} />
-      ) : null}
-
-      {lowConfidenceMessage ? (
-        <NoticeBanner
-          tone="warning"
-          title="Confiance basse"
-          message={lowConfidenceMessage}
-        />
-      ) : null}
-
-      {hasDuplicate ? (
-        <NoticeBanner
-          tone="warning"
-          title={`Doublon (${duplicates.length})`}
-          message={`${duplicateSummary}. Ignorez, conservez, ou écartez.`}
-        />
-      ) : null}
-
-      {cpamIncompleteNotice ? (
-        <NoticeBanner
-          tone="warning"
-          title="Relevé incomplet"
-          message={cpamIncompleteNotice}
-        />
-      ) : null}
-
-      <View style={styles.metaBox}>
-        <Text style={styles.metaTitle}>
-          {PROOF_TYPE_LABELS[currentLine.proofType]}
-          {hasDuplicate ? ' · Doublon' : ''}
-        </Text>
-        <Text style={styles.metaText}>
-          {formatDisplayDate(date || currentLine.date)}
-          {isCurrentMutuelle && (paymentDate || currentLine.paymentDate)
-            ? ` · virement ${formatDisplayDate(paymentDate || currentLine.paymentDate)}`
-            : ''}
-          {showCpamPaymentDateField && parsedCpamPaymentDate.status === 'ok'
-            ? ` · versement ${formatDisplayDate(parsedCpamPaymentDate.iso)}`
-            : ''}
-          {' · '}
-          {sourceLabel}
-          {` · ${Math.round(currentLine.confidence * 100)}%`}
-          {lotLabel}
-          {principalAmountLabel ? ` · ${principalAmountLabel}` : ''}
-        </Text>
-        {formatReferenceMeta(currentLine.reference, currentLine.natureCode) ? (
-          <Text style={styles.metaText}>
-            {formatReferenceMeta(currentLine.reference, currentLine.natureCode)}
-          </Text>
-        ) : null}
-      </View>
-
-      {isCurrentCpam || isCurrentVirement ? (
-        <CpamDatesBlock dates={cpamDates} />
-      ) : null}
-
-      {isCurrentMutuelle && currentLine.paymentDate ? (
-        <View style={styles.metaBox}>
-          {currentLine.date ? (
-            <Text style={styles.metaText}>
-              Date des soins · {formatDisplayDate(currentLine.date)}
-            </Text>
-          ) : null}
-          <Text style={styles.metaText}>
-            Date du virement · {formatDisplayDate(currentLine.paymentDate)}
-          </Text>
-        </View>
-      ) : null}
-
-      {isCurrentInformation ? (
-        <NoticeBanner
-          tone="info"
-          title="Pour information"
-          message="Cette ligne explique un acte déjà réglé, une retenue constatée, ou un règlement au professionnel. Elle ne se valide pas comme un remboursement reçu, et elle ne devient pas un virement."
-        />
-      ) : null}
-
-      {cpamCalculation ? (
-        <CpamCalculationAccordion calculation={cpamCalculation} />
-      ) : null}
-
-      {isMissingExtractedAmount(amountCents) &&
-      cpamPrincipalAmountLabel(currentLine) == null ? (
-        <NoticeBanner
-          tone="warning"
-          title="Montant manquant"
-          message={
-            currentLine.proofType === 'paiement_soin'
-              ? 'Saisissez le montant payé, sinon le soin restera non renseigné.'
-              : 'Saisissez le montant si vous le connaissez.'
-          }
-        />
-      ) : null}
-
-      {showCpamPaymentDateField && parsedCpamPaymentDate.status === 'empty' ? (
-        <NoticeBanner
-          tone="warning"
-          title="Date du versement Ameli manquante"
-          message="Saisissez la date du versement Ameli. Elle ne reprend pas la date de l’acte."
-        />
-      ) : null}
+      <ValidationFieldNotices
+        missingAmount={model.missingAmount}
+        missingAmountIsPayment={currentLine.proofType === 'paiement_soin'}
+        missingCpamPaymentDate={model.missingCpamPaymentDate}
+      />
 
       <FieldEditor
-        label={dateFieldLabel}
+        label={model.dateFieldLabel}
         value={date}
-        onChangeText={setDate}
+        onChangeText={model.setDate}
         placeholder="JJ/MM/AAAA"
       />
       {showCpamPaymentDateField ? (
         <FieldEditor
           label={CPAM_PAYMENT_DATE_FIELD_LABEL}
           value={paymentDate}
-          onChangeText={setPaymentDate}
+          onChangeText={model.setPaymentDate}
           placeholder="JJ/MM/AAAA"
         />
       ) : null}
@@ -898,27 +539,27 @@ export default function ValiderOcrScreen() {
         <FieldEditor
           label="Date du virement (JJ/MM/AAAA)"
           value={paymentDate}
-          onChangeText={setPaymentDate}
+          onChangeText={model.setPaymentDate}
           placeholder="JJ/MM/AAAA"
         />
       ) : null}
       <FieldEditor
         label="Montant (€)"
-        value={amount}
-        onChangeText={setAmount}
+        value={model.amount}
+        onChangeText={model.setAmount}
         keyboardType={
           currentLine.proofType === 'releve_cpam' ? 'default' : 'decimal-pad'
         }
         placeholder="Saisir le montant"
       />
-      <FieldEditor label="Intitulé" value={label} onChangeText={setLabel} />
+      <FieldEditor label="Intitulé" value={label} onChangeText={model.setLabel} />
       <PaymentReferenceHint
-        matches={paymentReferenceMatches}
+        matches={model.paymentReferenceMatches}
         onUse={askUseReferenceAct}
       />
       {isCurrentVirement ? (
         <BankTransferSuggestionList
-          suggestions={bankSuggestions}
+          suggestions={model.bankSuggestions}
           onConfirm={askConfirmBankSuggestion}
           allLines={lines}
           batches={batches}
@@ -929,20 +570,20 @@ export default function ValiderOcrScreen() {
           <ChoiceChips
             label="Catégorie du soin"
             value={category}
-            onChange={setCategory}
-            options={CARE_EXPENSE_CATEGORY_OPTIONS}
+            onChange={model.setCategory}
+            options={model.categoryOptions}
           />
           <TagPicker
-            vocabulary={tagVocabulary}
+            vocabulary={model.tagVocabulary}
             selectedIds={tagIds}
-            onChange={setTagIds}
+            onChange={model.setTagIds}
             onEnsureTag={ensureTag}
-            softSuggestions={softTagSuggestions}
+            softSuggestions={model.softTagSuggestions}
           />
           <FieldEditor
             label="Réf liquidation CPAM (rapprochement)"
             value={reference}
-            onChangeText={setReference}
+            onChangeText={model.setReference}
             placeholder="Saisir la réf CPAM"
           />
           {currentLine.natureCode ? (
@@ -954,10 +595,7 @@ export default function ValiderOcrScreen() {
       )}
 
       {currentLine.rawText ? (
-        <View style={styles.rawBox}>
-          <Text style={styles.rawLabel}>Texte source (non conservé)</Text>
-          <Text style={styles.rawText}>{currentLine.rawText}</Text>
-        </View>
+        <ValidationRawText rawText={currentLine.rawText} />
       ) : null}
 
       {hasDuplicate ? (
@@ -968,7 +606,7 @@ export default function ValiderOcrScreen() {
         />
       ) : null}
 
-      {isCurrentInformation ? (
+      {model.isCurrentInformation ? (
         <ActionWithHelp
           hint="Enregistre la ligne pour information, sans remboursement reçu."
           infoAccessibilityLabel="Aide : enregistrer pour information"
@@ -1010,7 +648,7 @@ export default function ValiderOcrScreen() {
             }}
           />
         </ActionWithHelp>
-      ) : createsCareOnValidate ? (
+      ) : model.createsCareOnValidate ? (
         <>
           <ActionWithHelp
             hint="Crée directement le soin de référence (date, montant, intitulé, catégorie, tags)."
@@ -1157,43 +795,10 @@ export default function ValiderOcrScreen() {
 }
 
 const styles = StyleSheet.create({
-  metaBox: {
-    backgroundColor: colors.accentSoft,
-    borderRadius: 14,
-    padding: 14,
-    gap: 4,
-  },
-  metaTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.accent,
-  },
-  metaText: {
-    fontSize: 13,
-    color: colors.textMuted,
-  },
   natureHint: {
     fontSize: 12,
     lineHeight: 17,
     color: colors.textMuted,
     marginTop: -4,
-  },
-  rawBox: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    padding: 14,
-    gap: 6,
-  },
-  rawLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.textMuted,
-  },
-  rawText: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.text,
   },
 });
