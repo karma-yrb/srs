@@ -1,5 +1,34 @@
 [
   {
+    "version": "0.51.3",
+    "date": "2026-12-25",
+    "summary": "Correctifs : brancher ConfirmDialog sur ConfirmModal déplacé · ranger l’UI en primitives et widgets métier · ranger les modules métier par sujet….",
+    "sections": [
+      {
+        "heading": "Refactoring",
+        "items": [
+          "components: brancher ConfirmDialog sur ConfirmModal déplacé",
+          "components: ranger l’UI en primitives et widgets métier",
+          "domain: ranger les modules métier par sujet",
+          "state: extraire le boot snapshot et le CRUD de listes",
+          "display: sortir les libellés d’écran du domaine",
+          "import: réutiliser signedCalendarDays pour la date carte",
+          "parsing: extraire les extracteurs et la lecture Excel",
+          "utils: sortir firstSearchParam du domaine"
+        ]
+      },
+      {
+        "heading": "Performance",
+        "items": [
+          "n’embarquer que la police d’icônes Ionicons",
+          "charger l’historique des notes seulement sur /notes",
+          "pwa: ne plus précacher logo512 à l’installation",
+          "compresser les PNG PWA et les icônes Expo"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.51.2",
     "date": "2026-12-24",
     "summary": "distinguer les retenues différées par leur numéro d’opération.",

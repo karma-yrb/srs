@@ -9,6 +9,28 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.51.3] — 2026-12-25
+
+Correctifs : brancher ConfirmDialog sur ConfirmModal déplacé · ranger l’UI en primitives et widgets métier · ranger les modules métier par sujet….
+
+### Refactoring
+
+- components: brancher ConfirmDialog sur ConfirmModal déplacé
+- components: ranger l’UI en primitives et widgets métier
+- domain: ranger les modules métier par sujet
+- state: extraire le boot snapshot et le CRUD de listes
+- display: sortir les libellés d’écran du domaine
+- import: réutiliser signedCalendarDays pour la date carte
+- parsing: extraire les extracteurs et la lecture Excel
+- utils: sortir firstSearchParam du domaine
+
+### Performance
+
+- n’embarquer que la police d’icônes Ionicons
+- charger l’historique des notes seulement sur /notes
+- pwa: ne plus précacher logo512 à l’installation
+- compresser les PNG PWA et les icônes Expo
+
 ## [0.51.2] — 2026-12-24
 
 distinguer les retenues différées par leur numéro d’opération.
@@ -909,3 +931,4 @@ déploiement GitHub Pages.
 [0.51.0]: https://github.com/karma-yrb/srs/releases/tag/v0.51.0
 [0.51.1]: https://github.com/karma-yrb/srs/releases/tag/v0.51.1
 [0.51.2]: https://github.com/karma-yrb/srs/releases/tag/v0.51.2
+[0.51.3]: https://github.com/karma-yrb/srs/releases/tag/v0.51.3
