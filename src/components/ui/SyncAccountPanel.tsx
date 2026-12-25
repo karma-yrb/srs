@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { FieldEditor } from '@/components/FieldEditor';
-import { PrimaryButton } from '@/components/PrimaryButton';
+import { FieldEditor } from '@/components/ui/FieldEditor';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { useAuth } from '@/state/AuthStore';
 import { useProofStore } from '@/state/ProofStore';
 import { colors } from '@/theme/colors';

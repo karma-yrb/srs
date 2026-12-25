@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { BrandWithVersion } from '@/components/BrandWithVersion';
+import { BrandWithVersion } from '@/components/ui/BrandWithVersion';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { colors } from '@/theme/colors';
 import { pastelBackgroundStyle } from '@/theme/pastelBackground';

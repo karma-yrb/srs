@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
-import { EntityActions } from '@/components/EntityActions';
-import { InfoCard } from '@/components/InfoCard';
-import { ListToolbar } from '@/components/ListToolbar';
-import { PrimaryButton } from '@/components/PrimaryButton';
-import { Screen } from '@/components/Screen';
+import { ActiveBeneficiaryPicker } from '@/components/beneficiaire/ActiveBeneficiaryPicker';
+import { EntityActions } from '@/components/ui/EntityActions';
+import { InfoCard } from '@/components/ui/InfoCard';
+import { ListToolbar } from '@/components/ui/ListToolbar';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { Screen } from '@/components/ui/Screen';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import { datesForBankTransfer } from '@/display/cpamScreenDisplay';
 import { centsToEuroLabel } from '@/utils/money';

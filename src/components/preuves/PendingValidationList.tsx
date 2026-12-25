@@ -1,8 +1,8 @@
 import { router } from 'expo-router';
 import { Text, StyleSheet } from 'react-native';
-import { EntityActions } from '@/components/EntityActions';
-import { InfoCard } from '@/components/InfoCard';
-import { ListToolbar } from '@/components/ListToolbar';
+import { EntityActions } from '@/components/ui/EntityActions';
+import { InfoCard } from '@/components/ui/InfoCard';
+import { ListToolbar } from '@/components/ui/ListToolbar';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import { isCpamInformationLine } from '@/domain/cpam/cpamLineRole';
 import { formatReferenceMeta } from '@/domain/cpam/cpamMatching';

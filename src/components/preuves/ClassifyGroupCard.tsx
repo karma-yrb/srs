@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { EntityActions } from '@/components/EntityActions';
-import { InfoCard } from '@/components/InfoCard';
-import { PrimaryButton } from '@/components/PrimaryButton';
+import { EntityActions } from '@/components/ui/EntityActions';
+import { InfoCard } from '@/components/ui/InfoCard';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import { isCpamInformationLine } from '@/domain/cpam/cpamLineRole';
 import {

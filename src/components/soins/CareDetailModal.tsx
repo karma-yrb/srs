@@ -1,8 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { CarePills } from '@/components/CarePills';
-import { EntityActions } from '@/components/EntityActions';
+import { CarePills } from '@/components/soins/CarePills';
+import { EntityActions } from '@/components/ui/EntityActions';
 import { careAmountDisplay } from '@/display/careAmountDisplay';
 import {
   transferSentence,

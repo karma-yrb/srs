@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { PrimaryButton } from '@/components/PrimaryButton';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { useConfirm } from '@/state/ConfirmDialog';
 
 type EditFormActionsProps = {

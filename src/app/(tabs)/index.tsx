@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
-import { CareDetailModal } from '@/components/CareDetailModal';
-import { CareFilterBar } from '@/components/CareFilterBar';
-import { CarePills } from '@/components/CarePills';
-import { InfoCard } from '@/components/InfoCard';
-import { ListToolbar } from '@/components/ListToolbar';
-import { Screen } from '@/components/Screen';
+import { ActiveBeneficiaryPicker } from '@/components/beneficiaire/ActiveBeneficiaryPicker';
+import { CareDetailModal } from '@/components/soins/CareDetailModal';
+import { CareFilterBar } from '@/components/soins/CareFilterBar';
+import { CarePills } from '@/components/soins/CarePills';
+import { InfoCard } from '@/components/ui/InfoCard';
+import { ListToolbar } from '@/components/ui/ListToolbar';
+import { Screen } from '@/components/ui/Screen';
 import { careAmountDisplay } from '@/display/careAmountDisplay';
 import { careMatchesFilters, resolveTagLabels } from '@/domain/soin/careTags';
 import {

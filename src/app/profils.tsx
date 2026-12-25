@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { EntityActions } from '@/components/EntityActions';
-import { FieldEditor } from '@/components/FieldEditor';
-import { ListToolbar } from '@/components/ListToolbar';
-import { PrimaryButton } from '@/components/PrimaryButton';
-import { Screen } from '@/components/Screen';
-import { SelectMark } from '@/components/SelectMark';
-import { SyncAccountPanel } from '@/components/SyncAccountPanel';
+import { EntityActions } from '@/components/ui/EntityActions';
+import { FieldEditor } from '@/components/ui/FieldEditor';
+import { ListToolbar } from '@/components/ui/ListToolbar';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { Screen } from '@/components/ui/Screen';
+import { SelectMark } from '@/components/ui/SelectMark';
+import { SyncAccountPanel } from '@/components/ui/SyncAccountPanel';
 import { beneficiaryDisplayName } from '@/domain/beneficiaire/beneficiary';
 import {
   canPurgeExceptExpenses,

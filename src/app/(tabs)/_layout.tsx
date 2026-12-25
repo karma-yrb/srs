@@ -1,7 +1,7 @@
 import { Tabs, Link, usePathname } from 'expo-router';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { BrandWithVersion } from '@/components/BrandWithVersion';
-import { NavIcon, type NavIconName } from '@/components/NavIcon';
+import { BrandWithVersion } from '@/components/ui/BrandWithVersion';
+import { NavIcon, type NavIconName } from '@/components/ui/NavIcon';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { colors } from '@/theme/colors';
 import { pastelBackgroundStyle } from '@/theme/pastelBackground';

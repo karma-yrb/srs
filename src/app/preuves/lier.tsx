@@ -1,13 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { CareAmountLabel } from '@/components/CareAmountLabel';
-import { CarePills } from '@/components/CarePills';
-import { ChoiceChips } from '@/components/ChoiceChips';
-import { NoticeBanner } from '@/components/NoticeBanner';
-import { PrimaryButton } from '@/components/PrimaryButton';
-import { Screen } from '@/components/Screen';
-import { TagPicker } from '@/components/TagPicker';
+import { CareAmountLabel } from '@/components/soins/CareAmountLabel';
+import { CarePills } from '@/components/soins/CarePills';
+import { ChoiceChips } from '@/components/ui/ChoiceChips';
+import { NoticeBanner } from '@/components/ui/NoticeBanner';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { Screen } from '@/components/ui/Screen';
+import { TagPicker } from '@/components/soins/TagPicker';
 import {
   CARE_EXPENSE_CATEGORY_OPTIONS,
   careExpenseCategoryLabel,

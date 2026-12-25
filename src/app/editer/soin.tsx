@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ChoiceChips } from '@/components/ChoiceChips';
-import { EditFormActions } from '@/components/EditFormActions';
-import { FieldEditor } from '@/components/FieldEditor';
-import { PrimaryButton } from '@/components/PrimaryButton';
-import { Screen } from '@/components/Screen';
-import { TagPicker } from '@/components/TagPicker';
+import { ChoiceChips } from '@/components/ui/ChoiceChips';
+import { EditFormActions } from '@/components/ui/EditFormActions';
+import { FieldEditor } from '@/components/ui/FieldEditor';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { Screen } from '@/components/ui/Screen';
+import { TagPicker } from '@/components/soins/TagPicker';
 import { beneficiaryDisplayName } from '@/domain/beneficiaire/beneficiary';
 import {
   CARE_EXPENSE_CATEGORY_OPTIONS,

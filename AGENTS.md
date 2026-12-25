@@ -6,7 +6,7 @@ PWA web d’abord. Routes dans `src/app/` uniquement.
 
 ```text
 src/app/          routes (tabs, preuves, editer, notes, profils)
-src/components/   UI ; preuves sous components/preuves/
+src/components/   ui/, preuves/, soins/, beneficiaire/
 src/hooks/        layout, sélection, PWA, import
 src/domain/       règles métier (sous-dossiers par sujet)
 src/display/      libellés d’écran

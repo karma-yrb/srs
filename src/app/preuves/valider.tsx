@@ -1,18 +1,18 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { ActionWithHelp } from '@/components/ActionWithHelp';
+import { ActionWithHelp } from '@/components/ui/ActionWithHelp';
 import { BankTransferSuggestionList } from '@/components/preuves/BankTransferSuggestionList';
 import { CpamCalculationAccordion } from '@/components/preuves/CpamCalculationAccordion';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import { PaymentReferenceHint } from '@/components/preuves/PaymentReferenceHint';
-import { ChoiceChips } from '@/components/ChoiceChips';
-import { FieldEditor } from '@/components/FieldEditor';
-import { InfoModal } from '@/components/InfoModal';
-import { NoticeBanner } from '@/components/NoticeBanner';
-import { PrimaryButton } from '@/components/PrimaryButton';
-import { Screen } from '@/components/Screen';
-import { TagPicker } from '@/components/TagPicker';
+import { ChoiceChips } from '@/components/ui/ChoiceChips';
+import { FieldEditor } from '@/components/ui/FieldEditor';
+import { InfoModal } from '@/components/ui/InfoModal';
+import { NoticeBanner } from '@/components/ui/NoticeBanner';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { Screen } from '@/components/ui/Screen';
+import { TagPicker } from '@/components/soins/TagPicker';
 import {
   CARE_EXPENSE_CATEGORY_OPTIONS,
   normalizeCareExpenseCategory,

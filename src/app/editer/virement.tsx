@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ChoiceChips } from '@/components/ChoiceChips';
-import { EditFormActions } from '@/components/EditFormActions';
-import { FieldEditor } from '@/components/FieldEditor';
-import { PrimaryButton } from '@/components/PrimaryButton';
-import { Screen } from '@/components/Screen';
+import { ChoiceChips } from '@/components/ui/ChoiceChips';
+import { EditFormActions } from '@/components/ui/EditFormActions';
+import { FieldEditor } from '@/components/ui/FieldEditor';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { Screen } from '@/components/ui/Screen';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';
 import { useProofStore } from '@/state/ProofStore';
 import type { BankTransfer } from '@/types/remboursement';

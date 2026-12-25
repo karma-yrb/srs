@@ -1,12 +1,12 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
-import { ChoiceChips } from '@/components/ChoiceChips';
-import { FieldEditor } from '@/components/FieldEditor';
-import { InfoModal } from '@/components/InfoModal';
-import { PrimaryButton } from '@/components/PrimaryButton';
-import { Screen } from '@/components/Screen';
+import { ActiveBeneficiaryPicker } from '@/components/beneficiaire/ActiveBeneficiaryPicker';
+import { ChoiceChips } from '@/components/ui/ChoiceChips';
+import { FieldEditor } from '@/components/ui/FieldEditor';
+import { InfoModal } from '@/components/ui/InfoModal';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { Screen } from '@/components/ui/Screen';
 import { beneficiaryDisplayName } from '@/domain/beneficiaire/beneficiary';
 import { CARE_EXPENSE_CATEGORY_OPTIONS } from '@/domain/soin/careExpenseCategory';
 import { CPAM_PAYMENT_DATE_FIELD_LABEL } from '@/domain/cpam/cpamPaymentDate';

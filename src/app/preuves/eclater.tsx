@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { FieldEditor } from '@/components/FieldEditor';
-import { NoticeBanner } from '@/components/NoticeBanner';
-import { PrimaryButton } from '@/components/PrimaryButton';
-import { Screen } from '@/components/Screen';
+import { FieldEditor } from '@/components/ui/FieldEditor';
+import { NoticeBanner } from '@/components/ui/NoticeBanner';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { Screen } from '@/components/ui/Screen';
 import { firstSearchParam } from '@/utils/searchParam';
 import {
   canSplitMutualLotLine,

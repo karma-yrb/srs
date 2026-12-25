@@ -11,12 +11,12 @@ import {
   Text,
   View,
 } from 'react-native';
-import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
-import { ExclusiveSwitch } from '@/components/ExclusiveSwitch';
-import { NAV_ICON_THEME, type NavIconName } from '@/components/NavIcon';
-import { NoticeBanner } from '@/components/NoticeBanner';
-import { PrimaryButton } from '@/components/PrimaryButton';
-import { Screen } from '@/components/Screen';
+import { ActiveBeneficiaryPicker } from '@/components/beneficiaire/ActiveBeneficiaryPicker';
+import { ExclusiveSwitch } from '@/components/ui/ExclusiveSwitch';
+import { NAV_ICON_THEME, type NavIconName } from '@/components/ui/NavIcon';
+import { NoticeBanner } from '@/components/ui/NoticeBanner';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { Screen } from '@/components/ui/Screen';
 import {
   CARE_IMPORT_OPTIONS,
   careCategoryAppliesToProofType,

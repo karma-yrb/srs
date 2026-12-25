@@ -1,14 +1,14 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { ActiveBeneficiaryPicker } from '@/components/ActiveBeneficiaryPicker';
-import { CollapsibleSection } from '@/components/CollapsibleSection';
-import { EntityActions } from '@/components/EntityActions';
-import { InfoCard } from '@/components/InfoCard';
-import { ListToolbar } from '@/components/ListToolbar';
-import { NoticeBanner } from '@/components/NoticeBanner';
-import { PrimaryButton } from '@/components/PrimaryButton';
-import { Screen } from '@/components/Screen';
+import { ActiveBeneficiaryPicker } from '@/components/beneficiaire/ActiveBeneficiaryPicker';
+import { CollapsibleSection } from '@/components/ui/CollapsibleSection';
+import { EntityActions } from '@/components/ui/EntityActions';
+import { InfoCard } from '@/components/ui/InfoCard';
+import { ListToolbar } from '@/components/ui/ListToolbar';
+import { NoticeBanner } from '@/components/ui/NoticeBanner';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { Screen } from '@/components/ui/Screen';
 import {
   ClassifyGroupCard,
   ClassifyLineCard,

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { CountChip } from '@/components/CountChip';
+import { CountChip } from '@/components/ui/CountChip';
 import { colors } from '@/theme/colors';
 
 type ListToolbarProps = {

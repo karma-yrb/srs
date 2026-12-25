@@ -71,7 +71,11 @@ src/
     editer/                 # modifier / supprimer preuves, soins, remboursements, virements
     notes.tsx               # notes de version (changelog paginé)
     profils.tsx             # bénéficiaires
-  components/               # UI ; widgets preuves sous components/preuves/
+  components/
+    ui/                     # primitives (Screen, boutons, champs, modales)
+    preuves/                # widgets du parcours Preuves
+    soins/                  # cartes, filtres, tags, montants soin
+    beneficiaire/           # sélecteur de bénéficiaire actif
   hooks/                    # layout, sélection de liste, PWA, orchestration d’import
   domain/
     beneficiaire/           # profils

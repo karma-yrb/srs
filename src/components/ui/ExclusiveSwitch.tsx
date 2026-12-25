@@ -1,5 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { NavIcon, type NavIconName } from '@/components/NavIcon';
+import { NavIcon, type NavIconName } from '@/components/ui/NavIcon';
 import { useLayoutMode } from '@/hooks/useLayoutMode';
 import { colors } from '@/theme/colors';
 

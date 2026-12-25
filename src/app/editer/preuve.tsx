@@ -1,15 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { ChoiceChips } from '@/components/ChoiceChips';
-import { EditFormActions } from '@/components/EditFormActions';
-import { ExclusiveSwitch } from '@/components/ExclusiveSwitch';
-import { NAV_ICON_THEME, type NavIconName } from '@/components/NavIcon';
-import { FieldEditor } from '@/components/FieldEditor';
-import { NoticeBanner } from '@/components/NoticeBanner';
-import { PrimaryButton } from '@/components/PrimaryButton';
-import { Screen } from '@/components/Screen';
-import { TagPicker } from '@/components/TagPicker';
+import { ChoiceChips } from '@/components/ui/ChoiceChips';
+import { EditFormActions } from '@/components/ui/EditFormActions';
+import { ExclusiveSwitch } from '@/components/ui/ExclusiveSwitch';
+import { NAV_ICON_THEME, type NavIconName } from '@/components/ui/NavIcon';
+import { FieldEditor } from '@/components/ui/FieldEditor';
+import { NoticeBanner } from '@/components/ui/NoticeBanner';
+import { PrimaryButton } from '@/components/ui/PrimaryButton';
+import { Screen } from '@/components/ui/Screen';
+import { TagPicker } from '@/components/soins/TagPicker';
 import {
   CARE_EXPENSE_CATEGORY_OPTIONS,
   normalizeCareExpenseCategory,

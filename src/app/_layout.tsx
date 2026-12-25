@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
-import { PwaUpdateBanner } from '@/components/PwaUpdateBanner';
+import { PwaUpdateBanner } from '@/components/ui/PwaUpdateBanner';
 import { AuthProvider } from '@/state/AuthStore';
 import { ConfirmDialogProvider } from '@/state/ConfirmDialog';
 import { ProofStoreProvider } from '@/state/ProofStore';
