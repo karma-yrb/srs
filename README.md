@@ -76,7 +76,7 @@ src/
     preuves/                # widgets du parcours Preuves
     soins/                  # cartes, filtres, tags, montants soin
     beneficiaire/           # sélecteur de bénéficiaire actif
-  hooks/                    # layout, sélection de liste, PWA, orchestration d’import
+  hooks/                    # layout, sélection, PWA, validation, rattachement, import par type
   domain/
     beneficiaire/           # profils
     soin/                   # catégorie, tags, statut, règlement
