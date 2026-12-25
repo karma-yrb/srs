@@ -9,6 +9,15 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.51.4] — 2026-12-25
+
+Correctifs : découper useImportProofBatch par type de fichier · extraire bandeaux et calculs de valider puis lier.
+
+### Refactoring
+
+- import: découper useImportProofBatch par type de fichier
+- preuves: extraire bandeaux et calculs de valider puis lier
+
 ## [0.51.3] — 2026-12-25
 
 Correctifs : brancher ConfirmDialog sur ConfirmModal déplacé · ranger l’UI en primitives et widgets métier · ranger les modules métier par sujet….
@@ -932,3 +941,4 @@ déploiement GitHub Pages.
 [0.51.1]: https://github.com/karma-yrb/srs/releases/tag/v0.51.1
 [0.51.2]: https://github.com/karma-yrb/srs/releases/tag/v0.51.2
 [0.51.3]: https://github.com/karma-yrb/srs/releases/tag/v0.51.3
+[0.51.4]: https://github.com/karma-yrb/srs/releases/tag/v0.51.4

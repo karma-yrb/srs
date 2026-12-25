@@ -5,7 +5,7 @@
  * et ne sont chargées que sur l’écran Notes.
  */
 
-export const APP_VERSION = '0.51.3';
+export const APP_VERSION = '0.51.4';
 
 export type ReleaseSection = {
   heading: string;

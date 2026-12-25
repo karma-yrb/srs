@@ -2,7 +2,7 @@
   "expo": {
     "name": "Suivi remboursements santé",
     "slug": "suivi-remboursements-sante",
-    "version": "0.51.3",
+    "version": "0.51.4",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
