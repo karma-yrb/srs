@@ -56,7 +56,7 @@ import {
   cpamGroupLinkBannerMessage,
   cpamLinkHeaderAmountLabel,
   datesForCpamLine,
-} from '@/domain/cpamScreenDisplay';
+} from '@/display/cpamScreenDisplay';
 import {
   batchValidationProgress,
   nextPendingValidationInBatch,

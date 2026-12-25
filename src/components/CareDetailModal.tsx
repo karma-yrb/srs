@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CarePills } from '@/components/CarePills';
 import { EntityActions } from '@/components/EntityActions';
-import { careAmountDisplay } from '@/domain/careAmountDisplay';
+import { careAmountDisplay } from '@/display/careAmountDisplay';
 import {
   transferSentence,
   type CareReading,

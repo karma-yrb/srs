@@ -8,7 +8,7 @@ import { ListToolbar } from '@/components/ListToolbar';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
-import { datesForBankTransfer } from '@/domain/cpamScreenDisplay';
+import { datesForBankTransfer } from '@/display/cpamScreenDisplay';
 import { centsToEuroLabel } from '@/utils/money';
 import { useListSelection } from '@/hooks/useListSelection';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';

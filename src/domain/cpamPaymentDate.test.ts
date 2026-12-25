@@ -6,7 +6,7 @@ import {
   cpamPaymentDateInputValue,
   parseDateInput,
 } from './cpamPaymentDate';
-import { datesForCpamReimbursement } from './cpamScreenDisplay';
+import { datesForCpamReimbursement } from '@/display/cpamScreenDisplay';
 import { applyProofSideEffects } from './proofSideEffects';
 import { suggestBankTransferMatches } from './matchBankTransfer';
 import { parseCpamReleve } from '@/ocr/parseCpamReleve';

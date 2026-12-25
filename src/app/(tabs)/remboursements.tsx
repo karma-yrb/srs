@@ -12,7 +12,7 @@ import { cpamAmountRecalcOffer } from '@/domain/cpamAttachedAmount';
 import {
   cpamReimbursementAmountLabel,
   datesForCpamReimbursement,
-} from '@/domain/cpamScreenDisplay';
+} from '@/display/cpamScreenDisplay';
 import { centsToEuroLabel } from '@/utils/money';
 import { useListSelection } from '@/hooks/useListSelection';
 import { confirmDelete, useConfirm } from '@/state/ConfirmDialog';

@@ -18,7 +18,7 @@ import {
 import {
   groupComparableAmountCents,
   groupLinesByReference,
-} from './cpamMatching';
+} from '@/domain/cpamMatching';
 import { parseCpamReleveForImport } from '@/ocr/parseCpamReleve';
 import type { ExtractedLine, ProofBatch } from '@/types/preuve';
 import type { CareExpense, CpamReimbursement } from '@/types/remboursement';

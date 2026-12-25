@@ -8,7 +8,7 @@ import { CarePills } from '@/components/CarePills';
 import { InfoCard } from '@/components/InfoCard';
 import { ListToolbar } from '@/components/ListToolbar';
 import { Screen } from '@/components/Screen';
-import { careAmountDisplay } from '@/domain/careAmountDisplay';
+import { careAmountDisplay } from '@/display/careAmountDisplay';
 import { careMatchesFilters, resolveTagLabels } from '@/domain/careTags';
 import {
   settlementBadge,

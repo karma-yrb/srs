@@ -9,7 +9,7 @@ import { formatReferenceMeta } from '@/domain/cpamMatching';
 import {
   cpamPrincipalAmountLabel,
   datesForCpamLine,
-} from '@/domain/cpamScreenDisplay';
+} from '@/display/cpamScreenDisplay';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS, type ExtractedLine } from '@/types/preuve';
 import { formatDisplayDate } from '@/utils/date';

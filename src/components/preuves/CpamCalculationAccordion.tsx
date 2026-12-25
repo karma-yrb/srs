@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import type { CpamLotCalculation } from '@/domain/cpamScreenDisplay';
+import type { CpamLotCalculation } from '@/display/cpamScreenDisplay';
 import { colors } from '@/theme/colors';
 import { formatDisplayDate } from '@/utils/date';
 import { centsToEuroLabel } from '@/utils/money';

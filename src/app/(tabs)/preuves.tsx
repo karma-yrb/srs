@@ -20,7 +20,7 @@ import { formatReferenceMeta, type CpamRefGroup } from '@/domain/cpamMatching';
 import {
   cpamPrincipalAmountLabel,
   datesForCpamLine,
-} from '@/domain/cpamScreenDisplay';
+} from '@/display/cpamScreenDisplay';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import { MutualLotDetail } from '@/components/preuves/MutualLotDetail';
 import { canSplitMutualLotLine } from '@/domain/mutualLotSplit';

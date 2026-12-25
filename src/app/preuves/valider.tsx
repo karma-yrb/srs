@@ -37,7 +37,7 @@ import {
   buildCpamLotCalculation,
   cpamPrincipalAmountLabel,
   datesForCpamLine,
-} from '@/domain/cpamScreenDisplay';
+} from '@/display/cpamScreenDisplay';
 import {
   suggestBankTransferMatches,
   type BankTransferSuggestion,

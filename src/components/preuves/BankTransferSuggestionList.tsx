@@ -4,7 +4,7 @@ import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import {
   buildCpamLotCalculation,
   datesForCpamLine,
-} from '@/domain/cpamScreenDisplay';
+} from '@/display/cpamScreenDisplay';
 import { MoreSuggestionsToggle } from '@/components/preuves/MoreSuggestionsToggle';
 import {
   SUGGESTION_PROBABILITY_LABELS,

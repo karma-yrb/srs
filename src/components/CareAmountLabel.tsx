@@ -2,7 +2,7 @@ import { StyleSheet, Text, type StyleProp, type TextStyle } from 'react-native';
 import {
   careAmountDisplay,
   type CareAmountTone,
-} from '@/domain/careAmountDisplay';
+} from '@/display/careAmountDisplay';
 import { colors } from '@/theme/colors';
 import type {
   CareExpense,

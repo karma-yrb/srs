@@ -10,7 +10,7 @@ import { ListToolbar } from '@/components/ListToolbar';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { Screen } from '@/components/Screen';
 import { beneficiaryDisplayName } from '@/domain/beneficiary';
-import { careAmountDisplay } from '@/domain/careAmountDisplay';
+import { careAmountDisplay } from '@/display/careAmountDisplay';
 import { backfillAmountPaidFromPayments } from '@/domain/carePaidFromProof';
 import { careMatchesFilters, resolveTagLabels } from '@/domain/careTags';
 import { settlementBadge } from '@/domain/careSettlement';

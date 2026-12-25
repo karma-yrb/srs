@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SelectMark } from '@/components/SelectMark';
-import type { CareAmountTone } from '@/domain/careAmountDisplay';
+import type { CareAmountTone } from '@/display/careAmountDisplay';
 import { colors } from '@/theme/colors';
 
 type InfoCardProps = {

@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import {
   formatCpamDateRows,
   type CpamScreenDates,
-} from '@/domain/cpamScreenDisplay';
+} from '@/display/cpamScreenDisplay';
 import { colors } from '@/theme/colors';
 
 type Props = {
