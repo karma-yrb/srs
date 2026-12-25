@@ -12,6 +12,7 @@
 import * as XLSX from 'xlsx';
 import { mentionsExcludedOrganism } from '@/domain/excludedLines';
 import type { BankClassification, BankCreditSource } from '@/types/preuve';
+import { signedCalendarDays } from '@/utils/date';
 import { normalizeSearchText } from '@/utils/text';
 
 export type BankOperationKind =
@@ -121,13 +122,6 @@ function cellText(cell: Cell): string {
   return String(cell).trim();
 }
 
-function daysBetween(later: string, earlier: string): number {
-  return (
-    (Date.parse(`${later}T00:00:00Z`) - Date.parse(`${earlier}T00:00:00Z`)) /
-    86_400_000
-  );
-}
-
 const LABEL_CARD_DATE_RE =
   /\b(?:CARTE|CB|PAIEMENT(?:\s+PAR)?\s+CARTE)\s+(?:X\d{2,4}\s+)?(\d{2})[/.](\d{2})(?:[/.](\d{2}|\d{4}))?\b/i;
 
@@ -158,8 +152,8 @@ export function operationDateFromLabel(
   if (!iso) {
     return undefined;
   }
-  const gap = daysBetween(bookingDate, iso);
-  return gap >= 0 && gap <= 31 ? iso : undefined;
+  const gap = signedCalendarDays(bookingDate, iso);
+  return gap != null && gap >= 0 && gap <= 31 ? iso : undefined;
 }
 
 function earliest(dates: (string | undefined)[]): string | undefined {
