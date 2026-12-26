@@ -14,6 +14,7 @@ import {
   formatDuplicateImportItems,
   listDuplicateDrafts,
 } from '@/domain/preuves/duplicateProof';
+import { nextPendingValidationInBatch } from '@/domain/preuves/validationQueue';
 import { importExcelFiles } from '@/hooks/import/importExcelFiles';
 import { importImageFiles } from '@/hooks/import/importImageFiles';
 import { importPdfFiles } from '@/hooks/import/importPdfFiles';
@@ -43,6 +44,7 @@ export type { PendingFile, PendingKind } from '@/hooks/import/types';
 export function useImportProofBatch() {
   const {
     createBatchWithLines,
+    getLatestQueueContext,
     beneficiaries,
     activeBeneficiary,
     activeBeneficiaryId,
@@ -270,7 +272,7 @@ export function useImportProofBatch() {
         }
 
         const paymentTotals = mergePaymentTotals(acc.paymentTotalLists);
-        const { pendingLineIds } = createBatchWithLines({
+        const { batchId, pendingLineIds } = createBatchWithLines({
           proofType,
           drafts,
           sourceKind,
@@ -283,7 +285,14 @@ export function useImportProofBatch() {
           cpamIncompleteNotice: acc.cpamIncompleteNotice,
         });
 
-        const firstLineId = pendingLineIds[0];
+        const queueContext = getLatestQueueContext();
+        const firstPriorityLine = nextPendingValidationInBatch(
+          queueContext.allLines,
+          batchId,
+          undefined,
+          queueContext,
+        );
+        const firstLineId = firstPriorityLine?.id ?? pendingLineIds[0];
         if (firstLineId) {
           router.replace({
             pathname: '/preuves/valider',
@@ -316,6 +325,7 @@ export function useImportProofBatch() {
       beneficiaries,
       confirm,
       createBatchWithLines,
+      getLatestQueueContext,
       lines,
     ],
   );

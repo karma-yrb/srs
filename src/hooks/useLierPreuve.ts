@@ -30,6 +30,10 @@ import {
   suggestCareExpenseCategory,
 } from '@/domain/soin/careExpenseCategory';
 import {
+  classifyLineQueuePriority,
+  type QueuePriorityContext,
+} from '@/domain/preuves/queuePriority';
+import {
   batchValidationProgress,
   nextPendingValidationInBatch,
 } from '@/domain/preuves/validationQueue';
@@ -287,13 +291,42 @@ export function useLierPreuve(params: {
     );
   }, [line, siblings]);
 
+  const queueContext = useMemo<QueuePriorityContext>(
+    () => ({
+      cares: activeCareExpenses,
+      allLines: lines,
+      cpamReimbursements,
+      mutualReimbursements,
+      bankTransfers,
+      batches,
+      beneficiaryId: activeBeneficiaryId,
+      careTagLabelsById,
+    }),
+    [
+      activeBeneficiaryId,
+      activeCareExpenses,
+      bankTransfers,
+      batches,
+      careTagLabelsById,
+      cpamReimbursements,
+      lines,
+      mutualReimbursements,
+    ],
+  );
+
+  const linePriority = useMemo(
+    () => (line ? classifyLineQueuePriority(line, queueContext) : null),
+    [line, queueContext],
+  );
+
   const progress = useMemo(
-    () => (line ? batchValidationProgress(lines, line) : null),
-    [line, lines],
+    () => (line ? batchValidationProgress(lines, line, queueContext) : null),
+    [line, lines, queueContext],
   );
 
   const hasMoreInBatch = line
-    ? nextPendingValidationInBatch(lines, line.batchId, line.id) != null
+    ? nextPendingValidationInBatch(lines, line.batchId, line.id, queueContext) !=
+      null
     : false;
 
   const canBatchLink = Boolean(refGroup && batchLineIds.length > 1);
@@ -358,6 +391,7 @@ export function useLierPreuve(params: {
     batchLineIds,
     refGroup,
     progress,
+    linePriority,
     hasMoreInBatch,
     canBatchLink,
     informationLine,

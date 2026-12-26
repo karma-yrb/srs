@@ -7,6 +7,10 @@ import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import { isCpamInformationLine } from '@/domain/cpam/cpamLineRole';
 import { formatReferenceMeta } from '@/domain/cpam/cpamMatching';
 import {
+  queuePriorityBadge,
+  type QueuePriorityResult,
+} from '@/domain/preuves/queuePriority';
+import {
   cpamPrincipalAmountLabel,
   datesForCpamLine,
 } from '@/display/cpamScreenDisplay';
@@ -29,15 +33,17 @@ type SelectionApi = {
 
 type Props = {
   lines: ExtractedLine[];
+  priorityById?: Record<string, QueuePriorityResult>;
   duplicateIds: Set<string>;
   selection: SelectionApi;
   onAskDelete: (lineId: string, title: string) => void;
   onAskDeleteSelected: () => void;
 };
 
-/** Section « Validation OCR en cours » : toolbar + cartes à corriger. */
+/** Section « Validation OCR en cours » : toolbar + cartes triées par priorité. */
 export function PendingValidationList({
   lines,
+  priorityById,
   duplicateIds,
   selection,
   onAskDelete,
@@ -65,6 +71,9 @@ export function PendingValidationList({
         lines.map((line) => {
           const isDup = duplicateIds.has(line.id);
           const information = isCpamInformationLine(line);
+          const priority = priorityById?.[line.id];
+          const prioBadge = priority ? queuePriorityBadge(priority) : null;
+          const displayDate = line.date ?? priority?.resolvedDate;
           const amountLabel =
             line.proofType === 'releve_cpam'
               ? cpamPrincipalAmountLabel(line)
@@ -75,18 +84,26 @@ export function PendingValidationList({
             <InfoCard
               key={line.id}
               title={line.label ?? 'Extraction OCR'}
-              date={formatDisplayDate(line.date)}
-              meta={`${PROOF_TYPE_LABELS[line.proofType]}${line.proofType === 'releve_mutuelle' && line.paymentDate ? ` · virement ${formatDisplayDate(line.paymentDate)}` : ''}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''} · source ${line.ocrSource}`}
+              date={formatDisplayDate(displayDate)}
+              meta={`${PROOF_TYPE_LABELS[line.proofType]}${line.proofType === 'releve_mutuelle' && line.paymentDate ? ` · virement ${formatDisplayDate(line.paymentDate)}` : ''}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''}${line.operationNumber ? ` · n° ${line.operationNumber}` : ''} · source ${line.ocrSource}`}
               amount={amountLabel}
               amountTone={amountLabel ? 'paid' : 'missing'}
               badge={
                 isDup
-                  ? 'Doublon · à corriger'
+                  ? prioBadge
+                    ? `Doublon · ${prioBadge.label}`
+                    : 'Doublon · à corriger'
                   : information
                     ? 'Pour information'
-                    : 'À corriger'
+                    : prioBadge?.label ?? 'À corriger'
               }
-              badgeTone={isDup ? 'warning' : information ? 'cpam' : 'default'}
+              badgeTone={
+                isDup
+                  ? 'warning'
+                  : information
+                    ? 'cpam'
+                    : prioBadge?.tone ?? 'default'
+              }
               selectable={selection.active}
               selected={selection.isSelected(line.id)}
               onToggleSelect={() => selection.toggle(line.id)}

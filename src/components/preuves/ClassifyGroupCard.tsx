@@ -9,6 +9,10 @@ import {
   type CpamRefGroup,
 } from '@/domain/cpam/cpamMatching';
 import {
+  queuePriorityBadge,
+  type QueuePriorityResult,
+} from '@/domain/preuves/queuePriority';
+import {
   cpamGroupClassifyMeta,
   cpamGroupPrincipalAmountLabel,
   cpamPrincipalAmountLabel,
@@ -22,6 +26,7 @@ import { centsToEuroLabel } from '@/utils/money';
 
 type Props = {
   group: CpamRefGroup;
+  priority?: QueuePriorityResult;
   duplicateIds: Set<string>;
   selectable?: boolean;
   selected?: boolean;
@@ -32,6 +37,7 @@ type Props = {
 /** Carte « opération CPAM » (plusieurs lignes même réf) dans la file à classer. */
 export function ClassifyGroupCard({
   group,
+  priority,
   duplicateIds,
   selectable,
   selected,
@@ -42,20 +48,23 @@ export function ClassifyGroupCard({
   const hasDup = group.lines.some((line) => duplicateIds.has(line.id));
   const information = group.lines.every((line) => isCpamInformationLine(line));
   const amountLabel = cpamGroupPrincipalAmountLabel(group);
+  const prioBadge = priority ? queuePriorityBadge(priority) : null;
 
   return (
     <InfoCard
       key={`ref-${group.matchingKey}`}
       title={group.summaryLabel}
-      date={formatDisplayDate(group.date)}
+      date={formatDisplayDate(group.date ?? priority?.resolvedDate)}
       meta={cpamGroupClassifyMeta(group, information)}
       amount={amountLabel}
       badge={
         hasDup
           ? `Doublon · opération (${group.lines.length})`
-          : `Opération · ${group.lines.length} lignes`
+          : prioBadge
+            ? `${prioBadge.label} · ${group.lines.length} lignes`
+            : `Opération · ${group.lines.length} lignes`
       }
-      badgeTone={hasDup ? 'warning' : 'default'}
+      badgeTone={hasDup ? 'warning' : prioBadge?.tone ?? 'default'}
       selectable={selectable}
       selected={selected}
       onToggleSelect={onToggleSelect}
@@ -90,6 +99,7 @@ export function ClassifyGroupCard({
 
 type LineProps = {
   line: ExtractedLine;
+  priority?: QueuePriorityResult;
   isDup: boolean;
   selectable?: boolean;
   selected?: boolean;
@@ -100,6 +110,7 @@ type LineProps = {
 /** Ligne seule à classer (hors groupe réf). */
 export function ClassifyLineCard({
   line,
+  priority,
   isDup,
   selectable,
   selected,
@@ -107,6 +118,8 @@ export function ClassifyLineCard({
   onDelete,
 }: LineProps) {
   const information = isCpamInformationLine(line);
+  const prioBadge = priority ? queuePriorityBadge(priority) : null;
+  const displayDate = line.date ?? priority?.resolvedDate;
   const amountLabel =
     line.proofType === 'releve_cpam'
       ? cpamPrincipalAmountLabel(line)
@@ -118,18 +131,22 @@ export function ClassifyLineCard({
     <InfoCard
       key={line.id}
       title={line.label ?? 'Ligne OCR'}
-      date={formatDisplayDate(line.date)}
+      date={formatDisplayDate(displayDate)}
       meta={`${PROOF_TYPE_LABELS[line.proofType]}${line.proofType === 'releve_mutuelle' && line.paymentDate ? ` · virement ${formatDisplayDate(line.paymentDate)}` : ''}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''}${line.operationNumber ? ` · n° ${line.operationNumber}` : ''} · conf. ${Math.round(line.confidence * 100)}%`}
       amount={amountLabel}
       amountTone={amountLabel ? 'paid' : 'missing'}
       badge={
         isDup
-          ? 'Doublon · à classer'
+          ? prioBadge
+            ? `Doublon · ${prioBadge.label}`
+            : 'Doublon · à classer'
           : information
             ? 'Pour information'
-            : 'À classer'
+            : prioBadge?.label ?? 'À classer'
       }
-      badgeTone={isDup ? 'warning' : information ? 'cpam' : 'default'}
+      badgeTone={
+        isDup ? 'warning' : information ? 'cpam' : prioBadge?.tone ?? 'default'
+      }
       selectable={selectable}
       selected={selected}
       onToggleSelect={onToggleSelect}

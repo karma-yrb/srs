@@ -2,6 +2,10 @@ import { StyleSheet, Text, View } from 'react-native';
 import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import type { CpamScreenDates } from '@/display/cpamScreenDisplay';
 import { formatReferenceMeta } from '@/domain/cpam/cpamMatching';
+import {
+  queuePriorityHeaderHint,
+  type QueuePriorityResult,
+} from '@/domain/preuves/queuePriority';
 import { colors } from '@/theme/colors';
 import { PROOF_TYPE_LABELS, type ProofType } from '@/types/preuve';
 import { formatDisplayDate } from '@/utils/date';
@@ -25,6 +29,7 @@ type Props = {
   showCpamOrBankDates: boolean;
   cpamDates: CpamScreenDates;
   storedActDate?: string;
+  priority?: QueuePriorityResult | null;
 };
 
 /** En-tête de ligne : type, dates, source, calcul déjà extrait. */
@@ -47,6 +52,7 @@ export function ValidationLineHeader({
   showCpamOrBankDates,
   cpamDates,
   storedActDate,
+  priority,
 }: Props) {
   const referenceMeta = formatReferenceMeta(reference, natureCode);
   return (
@@ -72,6 +78,11 @@ export function ValidationLineHeader({
         </Text>
         {referenceMeta ? (
           <Text style={styles.metaText}>{referenceMeta}</Text>
+        ) : null}
+        {priority ? (
+          <Text style={styles.priorityText}>
+            {queuePriorityHeaderHint(priority)}
+          </Text>
         ) : null}
       </View>
 
@@ -117,6 +128,11 @@ const styles = StyleSheet.create({
   metaText: {
     fontSize: 13,
     color: colors.textMuted,
+  },
+  priorityText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.accent,
   },
   rawBox: {
     backgroundColor: colors.surface,

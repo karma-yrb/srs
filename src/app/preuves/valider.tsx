@@ -29,6 +29,7 @@ import {
 } from '@/domain/cpam/cpamPaymentDate';
 import type { BankTransferSuggestion } from '@/domain/rapprochement/matchBankTransfer';
 import type { PaymentReferenceMatch } from '@/domain/rapprochement/matchPaymentReference';
+import type { QueuePriorityContext } from '@/domain/preuves/queuePriority';
 import {
   lineIdsInBatch,
   nextPendingValidationInBatch,
@@ -37,7 +38,6 @@ import { nextRouteAfterLink } from '@/domain/preuves/linkBatchNavigation';
 import { useValiderExtraction } from '@/hooks/useValiderExtraction';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { colors } from '@/theme/colors';
-import type { ExtractedLine } from '@/types/preuve';
 import type { CareExpense } from '@/types/remboursement';
 import { formatDisplayDate, toInputDate, toStorageDate } from '@/utils/date';
 import { centsToEuroLabel } from '@/utils/money';
@@ -47,13 +47,18 @@ type ValidationContinueMode =
   | 'link_existing'
   | 'classify_only';
 
-/** Après une ligne du lot : enchaîne la suivante à valider, sinon retour Preuves. */
+/** Après une ligne du lot : enchaîne la prochaine prioritaire à valider, sinon retour Preuves. */
 function continueBatchOrPreuves(
-  lines: ExtractedLine[],
   batchId: string,
   excludeLineId: string,
+  queueContext: QueuePriorityContext,
 ) {
-  const next = nextPendingValidationInBatch(lines, batchId, excludeLineId);
+  const next = nextPendingValidationInBatch(
+    queueContext.allLines,
+    batchId,
+    excludeLineId,
+    queueContext,
+  );
   if (next) {
     router.replace({
       pathname: '/preuves/valider',
@@ -85,6 +90,7 @@ export default function ValiderOcrScreen() {
     linkLineToCare,
     confirmValidationAndLinkToCare,
     linkBankTransferToCpamReimbursements,
+    getLatestQueueContext,
   } = model.store;
   const confirm = useConfirm();
   const [actionHelp, setActionHelp] = useState<{
@@ -259,7 +265,11 @@ export default function ValiderOcrScreen() {
             tagIds: tagIdsAtSave,
             tagLabels: tagLabelsAtSave,
           });
-          continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+          continueBatchOrPreuves(
+            currentLine.batchId,
+            currentLine.id,
+            getLatestQueueContext(),
+          );
           return;
         }
 
@@ -279,8 +289,12 @@ export default function ValiderOcrScreen() {
           });
           return;
         }
-        // Sans lier : enchaîne la prochaine ligne du lot, pas un saut aux résultats.
-        continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+        // Sans lier : enchaîne la prochaine ligne prioritaire du lot.
+        continueBatchOrPreuves(
+          currentLine.batchId,
+          currentLine.id,
+          getLatestQueueContext(),
+        );
       };
 
       if (nextPaymentDate) {
@@ -368,15 +382,27 @@ export default function ValiderOcrScreen() {
 
     if (reimbursementIds.length > 1) {
       linkBankTransferToCpamReimbursements(currentLine.id, reimbursementIds);
-      continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+      continueBatchOrPreuves(
+        currentLine.batchId,
+        currentLine.id,
+        getLatestQueueContext(),
+      );
       return;
     }
     if (suggestion.careIds.length >= 1) {
       linkLineToCare(currentLine.id, suggestion.careIds[0]);
-      continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+      continueBatchOrPreuves(
+        currentLine.batchId,
+        currentLine.id,
+        getLatestQueueContext(),
+      );
       return;
     }
-    continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+    continueBatchOrPreuves(
+      currentLine.batchId,
+      currentLine.id,
+      getLatestQueueContext(),
+    );
   }
 
   function askUseReferenceAct(match: PaymentReferenceMatch) {
@@ -452,10 +478,12 @@ export default function ValiderOcrScreen() {
             care.id,
             patch,
           );
+          const latestContext = getLatestQueueContext();
           const route = nextRouteAfterLink(
-            lines,
+            latestContext.allLines,
             currentLine.batchId,
             linkedIds.length > 0 ? linkedIds : [currentLine.id],
+            latestContext,
           );
           if (route.pathname === '/preuves/valider') {
             router.replace(route);
@@ -503,7 +531,11 @@ export default function ValiderOcrScreen() {
         return;
       }
       ignoreLine(currentLine.id);
-      continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+      continueBatchOrPreuves(
+        currentLine.batchId,
+        currentLine.id,
+        getLatestQueueContext(),
+      );
     });
   }
 
@@ -524,7 +556,7 @@ export default function ValiderOcrScreen() {
       const batchId = currentLine.batchId;
       const excludedId = currentLine.id;
       deleteLine(excludedId);
-      continueBatchOrPreuves(lines, batchId, excludedId);
+      continueBatchOrPreuves(batchId, excludedId, getLatestQueueContext());
     });
   }
 
@@ -585,6 +617,7 @@ export default function ValiderOcrScreen() {
         showCpamOrBankDates={model.isCpamLine || isCurrentVirement}
         cpamDates={model.cpamDates}
         storedActDate={currentLine.date}
+        priority={model.linePriority}
       />
 
       <ValidationInformationNotice visible={model.isCurrentInformation} />
@@ -732,7 +765,11 @@ export default function ValiderOcrScreen() {
                     reference: reference || undefined,
                     validationStatus: 'classee',
                   });
-                  continueBatchOrPreuves(lines, currentLine.batchId, currentLine.id);
+                  continueBatchOrPreuves(
+                    currentLine.batchId,
+                    currentLine.id,
+                    getLatestQueueContext(),
+                  );
                 });
               });
             }}

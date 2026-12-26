@@ -62,6 +62,7 @@ export default function LierPreuveScreen() {
     createCareFromLine,
     ensureTag,
     linkBankTransferToCpamReimbursements,
+    getLatestQueueContext,
   } = model.store;
   const confirm = useConfirm();
   const [showAllCares, setShowAllCares] = useState(false);
@@ -85,7 +86,13 @@ export default function LierPreuveScreen() {
   } = model;
 
   function finishAfterIds(ids: string[]) {
-    const route = nextRouteAfterLink(lines, line.batchId, ids);
+    const latestContext = getLatestQueueContext();
+    const route = nextRouteAfterLink(
+      latestContext.allLines,
+      line.batchId,
+      ids,
+      latestContext,
+    );
     if (route.pathname === '/preuves/valider') {
       router.replace(route);
     } else {
@@ -154,6 +161,7 @@ export default function LierPreuveScreen() {
         batches={batches}
         bankTransfers={model.bankTransfers}
         refGroup={model.refGroup}
+        priority={model.linePriority}
       />
 
       <LinkProofBanners

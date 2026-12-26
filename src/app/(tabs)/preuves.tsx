@@ -15,6 +15,13 @@ import {
 } from '@/components/preuves/ClassifyGroupCard';
 import { PendingValidationList } from '@/components/preuves/PendingValidationList';
 import { buildClassifyRows } from '@/domain/preuves/buildClassifyRows';
+import {
+  classifyLineQueuePriority,
+  sortLinesByQueuePriority,
+  type QueuePriorityContext,
+  type QueuePriorityResult,
+} from '@/domain/preuves/queuePriority';
+import { resolveTagLabels } from '@/domain/soin/careTags';
 import { isCpamInformationLine } from '@/domain/cpam/cpamLineRole';
 import { formatReferenceMeta, type CpamRefGroup } from '@/domain/cpam/cpamMatching';
 import {
@@ -44,17 +51,64 @@ export default function PreuvesScreen() {
     lines,
     batches,
     careExpenses,
+    cpamReimbursements,
+    mutualReimbursements,
+    bankTransfers,
+    tagVocabulary,
     activeBeneficiaryId,
     deleteLine,
     deleteLines,
   } = useProofStore();
   const confirm = useConfirm();
-  const pendingValidation = lines.filter(
-    (line) =>
-      line.validationStatus === 'a_valider' &&
-      (line.beneficiaryId == null ||
-        line.beneficiaryId === activeBeneficiaryId),
+
+  const careTagLabelsById = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    for (const care of careExpenses) {
+      map[care.id] = resolveTagLabels(tagVocabulary, care.tags);
+    }
+    return map;
+  }, [careExpenses, tagVocabulary]);
+
+  const queueContext = useMemo<QueuePriorityContext>(
+    () => ({
+      cares: careExpenses,
+      allLines: lines,
+      cpamReimbursements,
+      mutualReimbursements,
+      bankTransfers,
+      batches,
+      beneficiaryId: activeBeneficiaryId,
+      careTagLabelsById,
+    }),
+    [
+      activeBeneficiaryId,
+      bankTransfers,
+      batches,
+      careExpenses,
+      careTagLabelsById,
+      cpamReimbursements,
+      lines,
+      mutualReimbursements,
+    ],
   );
+
+  const pendingValidation = useMemo(() => {
+    const raw = lines.filter(
+      (line) =>
+        line.validationStatus === 'a_valider' &&
+        (line.beneficiaryId == null ||
+          line.beneficiaryId === activeBeneficiaryId),
+    );
+    return sortLinesByQueuePriority(raw, queueContext);
+  }, [activeBeneficiaryId, lines, queueContext]);
+
+  const pendingPriorityById = useMemo(() => {
+    const map: Record<string, QueuePriorityResult> = {};
+    for (const line of pendingValidation) {
+      map[line.id] = classifyLineQueuePriority(line, queueContext);
+    }
+    return map;
+  }, [pendingValidation, queueContext]);
 
   const duplicateIds = useMemo(() => {
     const ids = new Set<string>();
@@ -78,8 +132,8 @@ export default function PreuvesScreen() {
   }, [activeBeneficiaryId, lines, linesToClassify, pendingValidation]);
 
   const classifyRows = useMemo(
-    () => buildClassifyRows(linesToClassify),
-    [linesToClassify],
+    () => buildClassifyRows(linesToClassify, queueContext),
+    [linesToClassify, queueContext],
   );
 
   const classifyIds = useMemo(
@@ -234,6 +288,7 @@ export default function PreuvesScreen() {
                 <ClassifyGroupCard
                   key={`ref-${row.group.matchingKey}`}
                   group={row.group}
+                  priority={row.priority}
                   duplicateIds={duplicateIds}
                   selectable={classifySelection.active}
                   selected={groupSelected}
@@ -247,6 +302,7 @@ export default function PreuvesScreen() {
               <ClassifyLineCard
                 key={row.line.id}
                 line={row.line}
+                priority={row.priority}
                 isDup={duplicateIds.has(row.line.id)}
                 selectable={classifySelection.active}
                 selected={classifySelection.isSelected(row.line.id)}
@@ -265,6 +321,7 @@ export default function PreuvesScreen() {
       >
         <PendingValidationList
           lines={pendingValidation}
+          priorityById={pendingPriorityById}
           duplicateIds={duplicateIds}
           selection={pendingSelection}
           onAskDelete={askDelete}

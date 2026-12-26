@@ -23,8 +23,10 @@ import {
 import {
   bumpTagUsage,
   findOrCreateTag,
+  resolveTagLabels,
   type TagEntry,
 } from '@/domain/soin/careTags';
+import type { QueuePriorityContext } from '@/domain/preuves/queuePriority';
 import { normalizeCareExpenseCategory } from '@/domain/soin/careExpenseCategory';
 import { resolveCareCategoryAndTags } from '@/domain/soin/createCareMeta';
 import { reconcileCareExpense } from '@/domain/soin/resteACharge';
@@ -328,6 +330,8 @@ type ProofStoreValue = {
   syncStatus: SyncStatus;
   syncError: string | null;
   pushSnapshotNow: () => Promise<boolean>;
+  /** Contexte synchrone le plus récent pour trier les files de validation et de rattachement. */
+  getLatestQueueContext: () => QueuePriorityContext;
 };
 
 const ProofStoreContext = createContext<ProofStoreValue | null>(null);
@@ -815,8 +819,8 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
   );
 
   const ignoreLine = useCallback((lineId: string) => {
-    setLines((prev) =>
-      prev.map((line) => {
+    setLines((prev) => {
+      const next = prev.map((line) => {
         if (line.id !== lineId) {
           return line;
         }
@@ -838,8 +842,10 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
           ...pickCpamPersistedLineFields(line),
           ...pickMutualLotPersistedLineFields(line),
         };
-      }),
-    );
+      });
+      linesRef.current = next;
+      return next;
+    });
   }, []);
 
   const confirmLineValidation = useCallback(
@@ -943,8 +949,8 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       setCpamReimbursements(nextState.cpamReimbursements);
       setMutualReimbursements(nextState.mutualReimbursements);
       setBankTransfers(nextState.bankTransfers);
-      setLines((prev) =>
-        prev.map((line) =>
+      setLines((prev) => {
+        const next = prev.map((line) =>
           line.id === lineId
             ? {
                 ...line,
@@ -952,8 +958,10 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
                 validationStatus: 'classee' as const,
               }
             : line,
-        ),
-      );
+        );
+        linesRef.current = next;
+        return next;
+      });
     },
     [],
   );
@@ -1532,6 +1540,25 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
     [activeBeneficiaryId, lines],
   );
 
+  const getLatestQueueContext = useCallback((): QueuePriorityContext => {
+    const state = sideEffectStateRef.current;
+    const vocab = tagVocabularyRef.current;
+    const careTagLabelsById: Record<string, string[]> = {};
+    for (const care of state.careExpenses) {
+      careTagLabelsById[care.id] = resolveTagLabels(vocab, care.tags);
+    }
+    return {
+      cares: state.careExpenses,
+      allLines: linesRef.current,
+      cpamReimbursements: state.cpamReimbursements,
+      mutualReimbursements: state.mutualReimbursements,
+      bankTransfers: state.bankTransfers,
+      batches: batchesRef.current,
+      beneficiaryId: activeBeneficiaryId,
+      careTagLabelsById,
+    };
+  }, [activeBeneficiaryId]);
+
   const value = useMemo<ProofStoreValue>(
     () => ({
       beneficiaries,
@@ -1587,6 +1614,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       syncStatus,
       syncError,
       pushSnapshotNow,
+      getLatestQueueContext,
     }),
     [
       activeBeneficiary,
@@ -1619,6 +1647,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       deleteMutualReimbursements,
       purgeExceptExpensesAction,
       ensureTag,
+      getLatestQueueContext,
       ignoreLine,
       lines,
       linesToClassify,

@@ -6,6 +6,10 @@ import { NoticeBanner } from '@/components/ui/NoticeBanner';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { formatReferenceMeta } from '@/domain/cpam/cpamMatching';
 import { resolveRetenueActDate } from '@/domain/cpam/cpamRetenueMatching';
+import {
+  queuePriorityHeaderHint,
+  type QueuePriorityResult,
+} from '@/domain/preuves/queuePriority';
 import { canSplitMutualLotLine } from '@/domain/mutuelle/mutualLotSplit';
 import { isZeroMutualLotCare } from '@/domain/mutuelle/mutualLotFields';
 import {
@@ -25,6 +29,7 @@ type Props = {
   batches: ProofBatch[];
   bankTransfers: BankTransfer[];
   refGroup: CpamRefGroup | null;
+  priority?: QueuePriorityResult | null;
 };
 
 /** Résumé de la ligne à rattacher : dates, montants, lot mutuelle, calcul CPAM. */
@@ -34,6 +39,7 @@ export function LinkLineSummary({
   batches,
   bankTransfers,
   refGroup,
+  priority,
 }: Props) {
   const amountLabel = cpamLinkHeaderAmountLabel(line, refGroup);
   const resolvedActDate =
@@ -125,6 +131,11 @@ export function LinkLineSummary({
       {referenceMeta ? (
         <Text style={styles.summaryMeta}>{referenceMeta}</Text>
       ) : null}
+      {priority ? (
+        <Text style={styles.priorityMeta}>
+          {queuePriorityHeaderHint(priority)}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -157,5 +168,10 @@ const styles = StyleSheet.create({
   summaryMeta: {
     fontSize: 13,
     color: colors.textMuted,
+  },
+  priorityMeta: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.accent,
   },
 });
