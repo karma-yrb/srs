@@ -311,7 +311,7 @@ export default function PreuvesScreen() {
               key={line.id}
               title={line.label ?? 'Preuve classée'}
               date={formatDisplayDate(line.date)}
-              meta={`${PROOF_TYPE_LABELS[line.proofType]}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''}${careLabel(line.careExpenseId) ? ` · ${careLabel(line.careExpenseId)}` : ''}`}
+              meta={`${PROOF_TYPE_LABELS[line.proofType]}${formatReferenceMeta(line.reference, line.natureCode) ? ` · ${formatReferenceMeta(line.reference, line.natureCode)}` : ''}${line.operationNumber ? ` · n° ${line.operationNumber}` : ''}${careLabel(line.careExpenseId) ? ` · ${careLabel(line.careExpenseId)}` : ''}`}
               amount={
                 line.proofType === 'releve_cpam'
                   ? cpamPrincipalAmountLabel(line)

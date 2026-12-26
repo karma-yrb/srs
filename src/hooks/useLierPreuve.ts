@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { beneficiaryDisplayName } from '@/domain/beneficiaire/beneficiary';
+import { previewCpamNetAmountCents } from '@/domain/cpam/cpamAttachedAmount';
 import {
   findTagByLabel,
   resolveTagLabels,
@@ -12,6 +14,7 @@ import {
   isCpamDestinatairePayment,
   isCpamInformationLine,
 } from '@/domain/cpam/cpamLineRole';
+import { matchRetenueToCares } from '@/domain/cpam/cpamRetenueMatching';
 import {
   linkableSiblingIds,
 } from '@/domain/preuves/linkBatchNavigation';
@@ -60,6 +63,8 @@ export function useLierPreuve(params: {
   const {
     lines,
     batches,
+    beneficiaries,
+    activeBeneficiaryId,
     activeCareExpenses,
     cpamReimbursements,
     mutualReimbursements,
@@ -218,6 +223,57 @@ export function useLierPreuve(params: {
     [line, siblings],
   );
 
+  const lineBeneficiaryName = useMemo(() => {
+    const targetId = line?.beneficiaryId ?? activeBeneficiaryId;
+    const found = beneficiaries.find((item) => item.id === targetId);
+    return found ? beneficiaryDisplayName(found) : undefined;
+  }, [activeBeneficiaryId, beneficiaries, line?.beneficiaryId]);
+
+  const retenueMatch = useMemo(() => {
+    if (!line || line.proofType !== 'releve_cpam') {
+      return null;
+    }
+    return matchRetenueToCares({
+      line,
+      cares: activeCareExpenses,
+      allLines: lines,
+      cpamReimbursements,
+      beneficiaryId: line.beneficiaryId ?? activeBeneficiaryId,
+      beneficiaryName: lineBeneficiaryName,
+      careTagLabelsById,
+    });
+  }, [
+    activeBeneficiaryId,
+    activeCareExpenses,
+    careTagLabelsById,
+    cpamReimbursements,
+    line,
+    lineBeneficiaryName,
+    lines,
+  ]);
+
+  const retenueNetPreviewByCareId = useMemo(() => {
+    const map: Record<string, number | undefined> = {};
+    if (!line || !retenueMatch || retenueMatch.matches.length === 0) {
+      return map;
+    }
+    const attaching =
+      batchLineIds.length > 1
+        ? lines.filter((item) => batchLineIds.includes(item.id))
+        : [line];
+    for (const care of retenueMatch.matches) {
+      map[care.id] = previewCpamNetAmountCents({
+        careExpenseId: care.id,
+        existingLines: lines,
+        attaching,
+        existingReimbursement: cpamReimbursements.find(
+          (item) => item.careExpenseId === care.id,
+        ),
+      });
+    }
+    return map;
+  }, [batchLineIds, cpamReimbursements, line, lines, retenueMatch]);
+
   const refGroup = useMemo(() => {
     if (!line?.reference) {
       return null;
@@ -295,6 +351,8 @@ export function useLierPreuve(params: {
     bankSuggestions,
     suggestions,
     splitSuggestions,
+    retenueMatch,
+    retenueNetPreviewByCareId,
     caresSorted,
     siblings,
     batchLineIds,

@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { BankTransferSuggestionList } from '@/components/preuves/BankTransferSuggestionList';
 import { CareLinkRow } from '@/components/preuves/CareLinkRow';
@@ -8,16 +9,14 @@ import {
   LinkProofBanners,
 } from '@/components/preuves/LinkProofBanners';
 import { MoreSuggestionsToggle } from '@/components/preuves/MoreSuggestionsToggle';
+import { RetenueMatchCard } from '@/components/preuves/RetenueMatchCard';
 import { ChoiceChips } from '@/components/ui/ChoiceChips';
 import { NoticeBanner } from '@/components/ui/NoticeBanner';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { Screen } from '@/components/ui/Screen';
 import { TagPicker } from '@/components/soins/TagPicker';
 import { careExpenseCategoryLabel } from '@/domain/soin/careExpenseCategory';
-import {
-  mergeAttachedCpamLines,
-  sumCpamAttachedAmountCents,
-} from '@/domain/cpam/cpamAttachedAmount';
+import { previewCpamNetAmountCents } from '@/domain/cpam/cpamAttachedAmount';
 import { nextRouteAfterLink } from '@/domain/preuves/linkBatchNavigation';
 import { useLierPreuve } from '@/hooks/useLierPreuve';
 import { useConfirm } from '@/state/ConfirmDialog';
@@ -65,6 +64,7 @@ export default function LierPreuveScreen() {
     linkBankTransferToCpamReimbursements,
   } = model.store;
   const confirm = useConfirm();
+  const [showAllCares, setShowAllCares] = useState(false);
 
   if (!model.line) {
     return (
@@ -115,17 +115,20 @@ export default function LierPreuveScreen() {
       batch && batchLineIds.length > 0
         ? lines.filter((item) => batchLineIds.includes(item.id))
         : [line];
-    const preview = sumCpamAttachedAmountCents(
-      careId,
-      mergeAttachedCpamLines({
-        careExpenseId: careId,
-        existingLines: lines,
-        attaching,
-      }),
+    const existingReimbursement = cpamReimbursements.find(
+      (item) => item.careExpenseId === careId,
     );
+    const preview = previewCpamNetAmountCents({
+      careExpenseId: careId,
+      existingLines: lines,
+      attaching,
+      existingReimbursement,
+    });
     const amountHint =
-      preview != null && preview !== 0
-        ? ` Le montant CPAM sera la somme des lignes rattachées, retenues négatives comprises : ${centsToEuroLabel(preview)}.`
+      preview != null
+        ? existingReimbursement
+          ? ` Le montant CPAM du soin passera de ${centsToEuroLabel(existingReimbursement.amountCents)} à ${centsToEuroLabel(preview)} net (versements moins retenues rattachées).`
+          : ` Le montant CPAM du soin sera le net des lignes rattachées, retenues négatives comprises : ${centsToEuroLabel(preview)}.`
         : '';
     askLinkConfirm(
       confirm,
@@ -174,132 +177,169 @@ export default function LierPreuveScreen() {
         </>
       ) : (
         <>
-          <Text style={styles.section}>Nouveau soin</Text>
-          <ChoiceChips
-            label="Catégorie"
-            value={model.category}
-            onChange={model.setCategory}
-            options={model.categoryOptions}
-          />
-          <TagPicker
-            vocabulary={tagVocabulary}
-            selectedIds={model.tagIds}
-            onChange={model.setTagIds}
-            onEnsureTag={ensureTag}
-            softSuggestions={model.softTagSuggestions}
-          />
-          <Text style={styles.createHint}>
-            Catégorie « {careExpenseCategoryLabel(model.category)} » appliquée à
-            la création uniquement (pas au rattachement d’un soin existant).
-          </Text>
-
-          {line.proofType === 'virement_banque' ? (
-            <BankTransferSuggestionList
-              suggestions={model.bankSuggestions}
-              allLines={lines}
-              batches={batches}
-              bankCreditDate={line.date}
-              onConfirm={(suggestion) => {
-                if (
-                  suggestion.confirmable === false ||
-                  suggestion.kind === 'cpam_ecart'
-                ) {
-                  return;
-                }
-                void confirm({
-                  title: 'Confirmer cette suggestion ?',
-                  message: `${suggestion.title}\n${suggestion.detail}\n\nLe rattachement n’est appliqué qu’après votre validation.`,
-                  tone: 'primary',
-                  confirmLabel: 'Confirmer',
-                }).then((ok) => {
-                  if (!ok) {
-                    return;
-                  }
-                  if (suggestion.reimbursementIds.length > 1) {
-                    linkBankTransferToCpamReimbursements(
-                      line.id,
-                      suggestion.reimbursementIds,
-                    );
-                    finishAfterIds([line.id]);
-                    return;
-                  }
-                  if (suggestion.careIds[0]) {
-                    linkOne(suggestion.careIds[0]);
-                  }
-                });
-              }}
+          {model.retenueMatch ? (
+            <RetenueMatchCard
+              match={model.retenueMatch}
+              tagVocabulary={tagVocabulary}
+              cpamReimbursements={cpamReimbursements}
+              mutualReimbursements={mutualReimbursements}
+              netPreviewByCareId={model.retenueNetPreviewByCareId}
+              uniqueActionLabel={
+                canBatchLink
+                  ? `Rattacher l’opération (${batchLineIds.length} lignes) à ce soin`
+                  : 'Rattacher la retenue à ce soin'
+              }
+              onSelectCare={(care) => confirmLink(care.id, canBatchLink)}
             />
-          ) : null}
-
-          <Text style={styles.section}>Suggestions complémentaires</Text>
-          {model.suggestions.length === 0 ? (
-            <Text style={styles.empty}>
-              Aucune suggestion d’étape complémentaire (dépense ↔ CPAM / mutuelle /
-              virement). Choisissez un soin ci-dessous ou créez-en un.
-            </Text>
           ) : (
             <>
-              {model.splitSuggestions.visible.map((item) => (
-                <CareLinkRow
-                  key={`suggest-${item.care.id}`}
-                  care={item.care}
-                  tagVocabulary={tagVocabulary}
-                  cpam={cpamReimbursements.find(
-                    (r) => r.careExpenseId === item.care.id,
-                  )}
-                  mutual={mutualReimbursements.find(
-                    (r) => r.careExpenseId === item.care.id,
-                  )}
-                  reasons={item.reasons}
-                  batchLinkCount={canBatchLink ? batchLineIds.length : undefined}
-                  onPress={() => confirmLink(item.care.id, canBatchLink)}
-                  onBatchPress={() => confirmLink(item.care.id, true)}
-                />
-              ))}
-              <MoreSuggestionsToggle
-                count={model.splitSuggestions.folded.length}
-                label="Moins probables"
-              >
-                {model.splitSuggestions.folded.map((item) => (
-                  <CareLinkRow
-                    key={`suggest-${item.care.id}`}
-                    care={item.care}
-                    tagVocabulary={tagVocabulary}
-                    cpam={cpamReimbursements.find(
-                      (r) => r.careExpenseId === item.care.id,
-                    )}
-                    mutual={mutualReimbursements.find(
-                      (r) => r.careExpenseId === item.care.id,
-                    )}
-                    reasons={item.reasons}
-                    batchLinkCount={
-                      canBatchLink ? batchLineIds.length : undefined
+              <Text style={styles.section}>Nouveau soin</Text>
+              <ChoiceChips
+                label="Catégorie"
+                value={model.category}
+                onChange={model.setCategory}
+                options={model.categoryOptions}
+              />
+              <TagPicker
+                vocabulary={tagVocabulary}
+                selectedIds={model.tagIds}
+                onChange={model.setTagIds}
+                onEnsureTag={ensureTag}
+                softSuggestions={model.softTagSuggestions}
+              />
+              <Text style={styles.createHint}>
+                Catégorie « {careExpenseCategoryLabel(model.category)} » appliquée à
+                la création uniquement (pas au rattachement d’un soin existant).
+              </Text>
+
+              {line.proofType === 'virement_banque' ? (
+                <BankTransferSuggestionList
+                  suggestions={model.bankSuggestions}
+                  allLines={lines}
+                  batches={batches}
+                  bankCreditDate={line.date}
+                  onConfirm={(suggestion) => {
+                    if (
+                      suggestion.confirmable === false ||
+                      suggestion.kind === 'cpam_ecart'
+                    ) {
+                      return;
                     }
-                    onPress={() => confirmLink(item.care.id, canBatchLink)}
-                    onBatchPress={() => confirmLink(item.care.id, true)}
-                  />
-                ))}
-              </MoreSuggestionsToggle>
+                    void confirm({
+                      title: 'Confirmer cette suggestion ?',
+                      message: `${suggestion.title}\n${suggestion.detail}\n\nLe rattachement n’est appliqué qu’après votre validation.`,
+                      tone: 'primary',
+                      confirmLabel: 'Confirmer',
+                    }).then((ok) => {
+                      if (!ok) {
+                        return;
+                      }
+                      if (suggestion.reimbursementIds.length > 1) {
+                        linkBankTransferToCpamReimbursements(
+                          line.id,
+                          suggestion.reimbursementIds,
+                        );
+                        finishAfterIds([line.id]);
+                        return;
+                      }
+                      if (suggestion.careIds[0]) {
+                        linkOne(suggestion.careIds[0]);
+                      }
+                    });
+                  }}
+                />
+              ) : null}
+
+              <Text style={styles.section}>Suggestions complémentaires</Text>
+              {model.suggestions.length === 0 ? (
+                <Text style={styles.empty}>
+                  Aucune suggestion d’étape complémentaire (dépense ↔ CPAM / mutuelle /
+                  virement). Affichez la liste complète des soins ou créez un soin.
+                </Text>
+              ) : (
+                <>
+                  {model.splitSuggestions.visible.map((item) => (
+                    <CareLinkRow
+                      key={`suggest-${item.care.id}`}
+                      care={item.care}
+                      tagVocabulary={tagVocabulary}
+                      cpam={cpamReimbursements.find(
+                        (r) => r.careExpenseId === item.care.id,
+                      )}
+                      mutual={mutualReimbursements.find(
+                        (r) => r.careExpenseId === item.care.id,
+                      )}
+                      reasons={item.reasons}
+                      batchLinkCount={canBatchLink ? batchLineIds.length : undefined}
+                      onPress={() => confirmLink(item.care.id, canBatchLink)}
+                      onBatchPress={() => confirmLink(item.care.id, true)}
+                    />
+                  ))}
+                  <MoreSuggestionsToggle
+                    count={model.splitSuggestions.folded.length}
+                    label="Moins probables"
+                  >
+                    {model.splitSuggestions.folded.map((item) => (
+                      <CareLinkRow
+                        key={`suggest-${item.care.id}`}
+                        care={item.care}
+                        tagVocabulary={tagVocabulary}
+                        cpam={cpamReimbursements.find(
+                          (r) => r.careExpenseId === item.care.id,
+                        )}
+                        mutual={mutualReimbursements.find(
+                          (r) => r.careExpenseId === item.care.id,
+                        )}
+                        reasons={item.reasons}
+                        batchLinkCount={
+                          canBatchLink ? batchLineIds.length : undefined
+                        }
+                        onPress={() => confirmLink(item.care.id, canBatchLink)}
+                        onBatchPress={() => confirmLink(item.care.id, true)}
+                      />
+                    ))}
+                  </MoreSuggestionsToggle>
+                </>
+              )}
             </>
           )}
 
-          <Text style={styles.section}>
-            Dépenses engagées du bénéficiaire actif
-          </Text>
-          {model.caresSorted.map((care) => (
-            <CareLinkRow
-              key={care.id}
-              care={care}
-              tagVocabulary={tagVocabulary}
-              cpam={cpamReimbursements.find((r) => r.careExpenseId === care.id)}
-              mutual={mutualReimbursements.find(
-                (r) => r.careExpenseId === care.id,
-              )}
-              onPress={() => confirmLink(care.id, canBatchLink)}
-            />
-          ))}
+          {model.caresSorted.length > 0 ? (
+            <>
+              <PrimaryButton
+                label={
+                  showAllCares
+                    ? 'Masquer la liste complète des soins'
+                    : `Afficher la liste complète des soins (${model.caresSorted.length})`
+                }
+                variant="secondary"
+                onPress={() => setShowAllCares((prev) => !prev)}
+              />
+              {showAllCares ? (
+                <>
+                  <Text style={styles.section}>
+                    Dépenses engagées du bénéficiaire actif
+                  </Text>
+                  {model.caresSorted.map((care) => (
+                    <CareLinkRow
+                      key={care.id}
+                      care={care}
+                      tagVocabulary={tagVocabulary}
+                      cpam={cpamReimbursements.find(
+                        (r) => r.careExpenseId === care.id,
+                      )}
+                      mutual={mutualReimbursements.find(
+                        (r) => r.careExpenseId === care.id,
+                      )}
+                      onPress={() => confirmLink(care.id, canBatchLink)}
+                    />
+                  ))}
+                </>
+              ) : null}
+            </>
+          ) : null}
 
-          {canBatchLink ? (
+          {model.retenueMatch && !canBatchLink ? null : canBatchLink ? (
             <PrimaryButton
               label={`Créer un soin et rattacher l’opération (${batchLineIds.length} lignes)`}
               onPress={() =>
@@ -330,7 +370,7 @@ export default function LierPreuveScreen() {
               }
             />
           )}
-          {!canBatchLink ? null : (
+          {!canBatchLink || model.retenueMatch ? null : (
             <PrimaryButton
               label="Créer un soin depuis cette ligne seule"
               variant="secondary"

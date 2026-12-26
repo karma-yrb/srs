@@ -5,6 +5,7 @@ import { ActionWithHelp } from '@/components/ui/ActionWithHelp';
 import { BankTransferSuggestionList } from '@/components/preuves/BankTransferSuggestionList';
 import { CpamCalculationAccordion } from '@/components/preuves/CpamCalculationAccordion';
 import { PaymentReferenceHint } from '@/components/preuves/PaymentReferenceHint';
+import { RetenueMatchCard } from '@/components/preuves/RetenueMatchCard';
 import {
   ValidationFieldNotices,
   ValidationInformationNotice,
@@ -32,11 +33,14 @@ import {
   lineIdsInBatch,
   nextPendingValidationInBatch,
 } from '@/domain/preuves/validationQueue';
+import { nextRouteAfterLink } from '@/domain/preuves/linkBatchNavigation';
 import { useValiderExtraction } from '@/hooks/useValiderExtraction';
 import { useConfirm } from '@/state/ConfirmDialog';
 import { colors } from '@/theme/colors';
 import type { ExtractedLine } from '@/types/preuve';
-import { toInputDate, toStorageDate } from '@/utils/date';
+import type { CareExpense } from '@/types/remboursement';
+import { formatDisplayDate, toInputDate, toStorageDate } from '@/utils/date';
+import { centsToEuroLabel } from '@/utils/money';
 
 type ValidationContinueMode =
   | 'create_care'
@@ -79,6 +83,7 @@ export default function ValiderOcrScreen() {
     ensureTag,
     cpamReimbursements,
     linkLineToCare,
+    confirmValidationAndLinkToCare,
     linkBankTransferToCpamReimbursements,
   } = model.store;
   const confirm = useConfirm();
@@ -394,6 +399,79 @@ export default function ValiderOcrScreen() {
     });
   }
 
+  function askConfirmRetenueLink(care: CareExpense) {
+    const dates = readValidatedDates();
+    if (!dates.ok) {
+      return;
+    }
+    const patch = {
+      date:
+        toStorageDate(date) ||
+        model.retenueMatch?.keys.actDate ||
+        undefined,
+      paymentDate: dates.paymentDateIso ?? currentLine.paymentDate,
+      amountCents,
+      label: label || undefined,
+      reference: reference || undefined,
+    };
+    const existingCpam = cpamReimbursements.find(
+      (item) => item.careExpenseId === care.id,
+    );
+    const previewNet = model.retenueNetPreviewByCareId[care.id];
+    const netText =
+      previewNet != null
+        ? existingCpam
+          ? ` Le montant CPAM du soin passera de ${centsToEuroLabel(existingCpam.amountCents)} à ${centsToEuroLabel(previewNet)} net.`
+          : ` Le montant CPAM du soin deviendra ${centsToEuroLabel(previewNet)} net.`
+        : '';
+    const siblingText =
+      model.retenueUnlinkedSiblings.length > 0
+        ? ` Les ${model.retenueUnlinkedSiblings.length + 1} lignes de la même référence seront rattachées ensemble.`
+        : '';
+    const dupText = hasDuplicate
+      ? ` Attention : un doublon est signalé (${duplicateSummary}).`
+      : '';
+
+    void confirmIncompleteIfNeeded().then((allowed) => {
+      if (!allowed) {
+        return;
+      }
+      void confirm({
+        title: 'Valider et rattacher cette retenue ?',
+        message: `${formatDisplayDate(care.careDate)} · ${care.label}.${siblingText}${netText}${dupText}\n\nLe texte source est effacé et le lien n’est appliqué qu’après votre confirmation.`,
+        tone: 'primary',
+        confirmLabel: 'Confirmer le lien',
+        cancelLabel: 'Annuler',
+      }).then((ok) => {
+        if (!ok) {
+          return;
+        }
+        const finalize = () => {
+          const linkedIds = confirmValidationAndLinkToCare(
+            currentLine.id,
+            care.id,
+            patch,
+          );
+          const route = nextRouteAfterLink(
+            lines,
+            currentLine.batchId,
+            linkedIds.length > 0 ? linkedIds : [currentLine.id],
+          );
+          if (route.pathname === '/preuves/valider') {
+            router.replace(route);
+          } else {
+            router.replace(route.pathname);
+          }
+        };
+        if (dates.paymentDateIso) {
+          void confirmLotPaymentDateIfNeeded(dates.paymentDateIso).then(finalize);
+          return;
+        }
+        finalize();
+      });
+    });
+  }
+
   function askConfirmBankSuggestion(suggestion: BankTransferSuggestion) {
     if (suggestion.confirmable === false || suggestion.kind === 'cpam_ecart') {
       return;
@@ -510,6 +588,18 @@ export default function ValiderOcrScreen() {
       />
 
       <ValidationInformationNotice visible={model.isCurrentInformation} />
+
+      {model.retenueMatch ? (
+        <RetenueMatchCard
+          match={model.retenueMatch}
+          tagVocabulary={model.tagVocabulary}
+          cpamReimbursements={cpamReimbursements}
+          mutualReimbursements={model.mutualReimbursements}
+          netPreviewByCareId={model.retenueNetPreviewByCareId}
+          uniqueActionLabel="Valider et rattacher à ce soin"
+          onSelectCare={askConfirmRetenueLink}
+        />
+      ) : null}
 
       {model.cpamCalculation ? (
         <CpamCalculationAccordion calculation={model.cpamCalculation} />

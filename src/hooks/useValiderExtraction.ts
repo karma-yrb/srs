@@ -1,8 +1,15 @@
 import { useMemo, useState } from 'react';
+import { beneficiaryDisplayName } from '@/domain/beneficiaire/beneficiary';
+import { previewCpamNetAmountCents } from '@/domain/cpam/cpamAttachedAmount';
 import {
   isCpamDestinatairePayment,
   isCpamInformationLine,
 } from '@/domain/cpam/cpamLineRole';
+import { findSiblingLinesByReference } from '@/domain/cpam/cpamMatching';
+import {
+  matchRetenueToCares,
+  resolveRetenueActDate,
+} from '@/domain/cpam/cpamRetenueMatching';
 import { assessImportedCpamBatch } from '@/domain/cpam/cpamReleveCompleteness';
 import {
   cpamPaymentDateInputValue,
@@ -28,7 +35,7 @@ import {
   normalizeCareExpenseCategory,
   suggestCareExpenseCategory,
 } from '@/domain/soin/careExpenseCategory';
-import { suggestTagLabelsFromLine } from '@/domain/soin/careTags';
+import { resolveTagLabels, suggestTagLabelsFromLine } from '@/domain/soin/careTags';
 import {
   buildCpamLotCalculation,
   cpamPrincipalAmountLabel,
@@ -80,6 +87,7 @@ export function useValiderExtraction(input: {
   const {
     lines,
     batches,
+    beneficiaries,
     activeBeneficiaryId,
     tagVocabulary,
     careExpenses,
@@ -92,6 +100,10 @@ export function useValiderExtraction(input: {
     () => lines.find((item) => item.id === input.lineId),
     [input.lineId, lines],
   );
+  const initialDate = (target?: typeof line) =>
+    toInputDate(
+      target ? (target.date ?? resolveRetenueActDate(target, lines).date) : undefined,
+    );
   const importFailuresText = firstSearchParamText(input.importFailures);
   const batchFailureNote = useMemo(() => {
     if (!line) {
@@ -111,7 +123,7 @@ export function useValiderExtraction(input: {
     [line, lines],
   );
 
-  const [date, setDate] = useState(toInputDate(line?.date));
+  const [date, setDate] = useState(initialDate(line));
   const [paymentDate, setPaymentDate] = useState(
     paymentDateInput(line?.proofType, line?.paymentDate),
   );
@@ -128,7 +140,7 @@ export function useValiderExtraction(input: {
   if (input.lineId !== formLineId) {
     setFormLineId(input.lineId);
     const nextLine = lines.find((item) => item.id === input.lineId);
-    setDate(toInputDate(nextLine?.date));
+    setDate(initialDate(nextLine));
     setPaymentDate(paymentDateInput(nextLine?.proofType, nextLine?.paymentDate));
     setAmount(centsToInput(nextLine?.amountCents));
     setLabel(nextLine?.label ?? '');
@@ -224,6 +236,103 @@ export function useValiderExtraction(input: {
       batches,
     });
   }, [activeBeneficiaryId, amountCents, batches, date, line]);
+
+  const careTagLabelsById = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    for (const care of careExpenses) {
+      map[care.id] = resolveTagLabels(tagVocabulary, care.tags);
+    }
+    return map;
+  }, [careExpenses, tagVocabulary]);
+
+  const lineBeneficiaryName = useMemo(() => {
+    const targetId = line?.beneficiaryId ?? activeBeneficiaryId;
+    const found = beneficiaries.find((item) => item.id === targetId);
+    return found ? beneficiaryDisplayName(found) : undefined;
+  }, [activeBeneficiaryId, beneficiaries, line?.beneficiaryId]);
+
+  const retenueMatch = useMemo(() => {
+    if (!line || line.proofType !== 'releve_cpam') {
+      return null;
+    }
+    const editedLine = {
+      ...line,
+      date: toStorageDate(date) || undefined,
+      amountCents: amountCents ?? line.amountCents,
+      label: label || line.label,
+      reference: reference || undefined,
+    };
+    return matchRetenueToCares({
+      line: editedLine,
+      cares: careExpenses,
+      allLines: lines,
+      cpamReimbursements,
+      beneficiaryId: line.beneficiaryId ?? activeBeneficiaryId,
+      beneficiaryName: lineBeneficiaryName,
+      careTagLabelsById,
+    });
+  }, [
+    activeBeneficiaryId,
+    amountCents,
+    careExpenses,
+    careTagLabelsById,
+    cpamReimbursements,
+    date,
+    label,
+    line,
+    lineBeneficiaryName,
+    lines,
+    reference,
+  ]);
+
+  const retenueUnlinkedSiblings = useMemo(() => {
+    if (!line || line.proofType !== 'releve_cpam') {
+      return [];
+    }
+    const editedLine = {
+      ...line,
+      reference: reference || undefined,
+    };
+    return findSiblingLinesByReference(editedLine, lines).filter(
+      (item) => !item.careExpenseId && item.validationStatus !== 'ignoree',
+    );
+  }, [line, lines, reference]);
+
+  const retenueNetPreviewByCareId = useMemo(() => {
+    const map: Record<string, number | undefined> = {};
+    if (!line || !retenueMatch || retenueMatch.matches.length === 0) {
+      return map;
+    }
+    const editedLine = {
+      ...line,
+      date: toStorageDate(date) || retenueMatch.keys.actDate,
+      amountCents: amountCents ?? line.amountCents,
+      label: label || line.label,
+      reference: reference || undefined,
+    };
+    const attaching = [editedLine, ...retenueUnlinkedSiblings];
+    for (const care of retenueMatch.matches) {
+      map[care.id] = previewCpamNetAmountCents({
+        careExpenseId: care.id,
+        existingLines: lines,
+        attaching,
+        existingReimbursement: cpamReimbursements.find(
+          (item) => item.careExpenseId === care.id,
+        ),
+      });
+    }
+    return map;
+  }, [
+    amountCents,
+    cpamReimbursements,
+    date,
+    label,
+    line,
+    lines,
+    reference,
+    retenueMatch,
+    retenueUnlinkedSiblings,
+  ]);
 
   const hasDuplicate = duplicates.length > 0;
   const duplicateSummary = duplicates
@@ -325,6 +434,7 @@ export function useValiderExtraction(input: {
     tagVocabulary,
     careExpenses,
     cpamReimbursements,
+    mutualReimbursements,
     bankTransfers,
     partialImportMessage,
     importNoticeText,
@@ -351,6 +461,9 @@ export function useValiderExtraction(input: {
     duplicateSummary,
     bankSuggestions,
     paymentReferenceMatches,
+    retenueMatch,
+    retenueUnlinkedSiblings,
+    retenueNetPreviewByCareId,
     cpamIncompleteNotice,
     createsCareOnValidate,
     isVirement: Boolean(isVirement),

@@ -5,6 +5,7 @@ import { CpamDatesBlock } from '@/components/preuves/CpamDatesBlock';
 import { NoticeBanner } from '@/components/ui/NoticeBanner';
 import { PrimaryButton } from '@/components/ui/PrimaryButton';
 import { formatReferenceMeta } from '@/domain/cpam/cpamMatching';
+import { resolveRetenueActDate } from '@/domain/cpam/cpamRetenueMatching';
 import { canSplitMutualLotLine } from '@/domain/mutuelle/mutualLotSplit';
 import { isZeroMutualLotCare } from '@/domain/mutuelle/mutualLotFields';
 import {
@@ -35,6 +36,17 @@ export function LinkLineSummary({
   refGroup,
 }: Props) {
   const amountLabel = cpamLinkHeaderAmountLabel(line, refGroup);
+  const resolvedActDate =
+    line.date ??
+    (line.proofType === 'releve_cpam'
+      ? resolveRetenueActDate(line, lines).date
+      : undefined);
+  const referenceMeta = [
+    formatReferenceMeta(line.reference, line.natureCode),
+    line.operationNumber ? `n° ${line.operationNumber}` : undefined,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const calculation =
     line.proofType === 'releve_cpam'
       ? buildCpamLotCalculation({
@@ -46,8 +58,8 @@ export function LinkLineSummary({
 
   return (
     <View style={styles.summary}>
-      {line.date ? (
-        <Text style={styles.summaryDate}>{formatDisplayDate(line.date)}</Text>
+      {resolvedActDate ? (
+        <Text style={styles.summaryDate}>{formatDisplayDate(resolvedActDate)}</Text>
       ) : (
         <Text style={styles.summaryDateMissing}>Date manquante</Text>
       )}
@@ -110,10 +122,8 @@ export function LinkLineSummary({
       {calculation ? (
         <CpamCalculationAccordion calculation={calculation} />
       ) : null}
-      {formatReferenceMeta(line.reference, line.natureCode) ? (
-        <Text style={styles.summaryMeta}>
-          {formatReferenceMeta(line.reference, line.natureCode)}
-        </Text>
+      {referenceMeta ? (
+        <Text style={styles.summaryMeta}>{referenceMeta}</Text>
       ) : null}
     </View>
   );
