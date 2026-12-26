@@ -9,6 +9,15 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.53.0] — 2026-12-26
+
+Fonctionnalités : appliquer l’ordre prioritaire après import et dans les écrans Preuves, Valider et Rattacher · trier la file de validation et de rattachement par priorité (1 à 4).
+
+### Fonctionnalités
+
+- preuves: appliquer l’ordre prioritaire après import et dans les écrans Preuves, Valider et Rattacher
+- preuves: trier la file de validation et de rattachement par priorité (1 à 4)
+
 ## [0.52.0] — 2026-12-26
 
 Fonctionnalités : proposer le soin des retenues à la validation et liste complète sur demande · calcul du net CPAM après rattachement confirmé d’une retenue · rapprochement déterministe des retenues immédiates et différées.
@@ -962,3 +971,4 @@ déploiement GitHub Pages.
 [0.51.4]: https://github.com/karma-yrb/srs/releases/tag/v0.51.4
 [0.51.5]: https://github.com/karma-yrb/srs/releases/tag/v0.51.5
 [0.52.0]: https://github.com/karma-yrb/srs/releases/tag/v0.52.0
+[0.53.0]: https://github.com/karma-yrb/srs/releases/tag/v0.53.0
