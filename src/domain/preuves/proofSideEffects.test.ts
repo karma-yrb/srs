@@ -417,4 +417,57 @@ describe('applyProofSideEffects', () => {
     });
     assert.equal(next.bankTransfers.length, 0);
   });
+
+  it('règle 4 · rattacher une retenue différée passe le montant CPAM au net et préserve la réf de l’acte d’origine', () => {
+    const state: ProofSideEffectState = {
+      careExpenses: [care({ id: 'care-1', status: 'cpam_vire' })],
+      cpamReimbursements: [
+        {
+          id: 'cpam-1',
+          careExpenseId: 'care-1',
+          amountCents: 2100,
+          reference: '0051-2601010000111',
+          paymentDate: '2026-02-18',
+          status: 'recu',
+        },
+      ],
+      mutualReimbursements: [],
+      bankTransfers: [],
+    };
+    const actLine = line({
+      id: 'l-act',
+      proofType: 'releve_cpam',
+      careExpenseId: 'care-1',
+      validationStatus: 'classee',
+      date: '2026-02-14',
+      paymentDate: '2026-02-18',
+      amountCents: 2100,
+      natureCode: 'G',
+      role: 'versement_assure',
+      reference: '0051-2601010000111',
+    });
+    const deferredLine = line({
+      id: 'l-def',
+      proofType: 'releve_cpam',
+      date: '2026-02-14',
+      paymentDate: '2026-11-04',
+      amountCents: -200,
+      natureCode: 'PFT',
+      role: 'retenue_prelevee',
+      label: 'participation forfaitaire différée · C GENERALISTE (PFT)',
+      operationNumber: '2614464118',
+      reference: '8954-2630810000001',
+    });
+
+    const next = applyProofSideEffects({
+      line: deferredLine,
+      careExpenseId: 'care-1',
+      state,
+      createId,
+      attachedLines: [actLine],
+    });
+    assert.equal(next.cpamReimbursements.length, 1);
+    assert.equal(next.cpamReimbursements[0].amountCents, 1900);
+    assert.equal(next.cpamReimbursements[0].reference, '0051-2601010000111');
+  });
 });

@@ -4,6 +4,7 @@ import {
   applyCpamAmountRecalc,
   cpamAmountRecalcOffer,
   mergeAttachedCpamLines,
+  previewCpamNetAmountCents,
   sumCpamAttachedAmountCents,
 } from '@/domain/cpam/cpamAttachedAmount';
 import type { ExtractedLine } from '@/types/preuve';
@@ -157,5 +158,43 @@ describe('cpamAttachedAmount', () => {
       attaching,
     });
     assert.equal(sumCpamAttachedAmountCents('care-1', merged), 846);
+  });
+
+  it('calcule le net CPAM (versements moins retenues) y compris quand le soin a un remboursement sans ligne d’acte source', () => {
+    const manualCpam: CpamReimbursement = {
+      id: 'cpam-man',
+      careExpenseId: 'care-man',
+      amountCents: 2100,
+      status: 'recu',
+    };
+    const deferredRetenue = line({
+      id: 'ret-1',
+      amountCents: -200,
+      role: 'retenue_prelevee',
+      natureCode: 'PFT',
+      operationNumber: '2614464118',
+      careExpenseId: undefined,
+      validationStatus: 'a_valider',
+    });
+
+    assert.equal(
+      previewCpamNetAmountCents({
+        careExpenseId: 'care-man',
+        existingLines: [],
+        attaching: [deferredRetenue],
+        existingReimbursement: manualCpam,
+      }),
+      1900,
+    );
+
+    // Une fois la retenue rattachée seule sur ce remboursement manuel passé à 19,00 €,
+    // cpamAmountRecalcOffer ne propose pas de remplacer 19,00 € par -2,00 €.
+    assert.equal(
+      cpamAmountRecalcOffer({
+        reimbursement: { ...manualCpam, amountCents: 1900 },
+        lines: [{ ...deferredRetenue, careExpenseId: 'care-man', validationStatus: 'classee' }],
+      }),
+      null,
+    );
   });
 });

@@ -262,6 +262,16 @@ type ProofStoreValue = {
   /** Rattache plusieurs lignes (ex. sœurs même réf) au même soin. */
   linkLinesToCare: (lineIds: string[], careExpenseId: string) => void;
   /**
+   * Valider + rattacher à un soin existant en une seule opération (après
+   * confirmation explicite). Applique le patch, purge rawText, puis lie au soin.
+   * Retourne les ids rattachés (y compris les éventuelles sœurs immédiates même réf).
+   */
+  confirmValidationAndLinkToCare: (
+    lineId: string,
+    careExpenseId: string,
+    patch?: LineEditablePatch,
+  ) => string[];
+  /**
    * Virement groupé : un seul virement lié à plusieurs remboursements CPAM
    * encore libres (suggestion confirmée, pas d’auto-lien).
    */
@@ -1001,16 +1011,15 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       const targets = currentLines.filter((line) => idSet.has(line.id));
       const attachedLines = currentLines.map((line) =>
         idSet.has(line.id)
-          ? {
-              ...line,
+          ? minimizeValidatedLine(line, {
               careExpenseId,
-              validationStatus: 'classee' as const,
-            }
+              validationStatus: 'classee',
+            })
           : line,
       );
       linesRef.current = attachedLines;
       setLines(attachedLines);
-      runProofSideEffects(targets, careExpenseId, attachedLines);
+      runProofSideEffects(targets, careExpenseId, currentLines);
     },
     [collectLinkableSiblingIds, runProofSideEffects],
   );
@@ -1035,16 +1044,45 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       const targets = currentLines.filter((line) => idSet.has(line.id));
       const attachedLines = currentLines.map((line) =>
         idSet.has(line.id)
-          ? {
-              ...line,
+          ? minimizeValidatedLine(line, {
               careExpenseId,
-              validationStatus: 'classee' as const,
-            }
+              validationStatus: 'classee',
+            })
           : line,
       );
       linesRef.current = attachedLines;
       setLines(attachedLines);
-      runProofSideEffects(targets, careExpenseId, attachedLines);
+      runProofSideEffects(targets, careExpenseId, currentLines);
+    },
+    [collectLinkableSiblingIds, runProofSideEffects],
+  );
+
+  const confirmValidationAndLinkToCare = useCallback(
+    (lineId: string, careExpenseId: string, patch?: LineEditablePatch) => {
+      const currentLines = linesRef.current;
+      const target = currentLines.find((line) => line.id === lineId);
+      if (!target) {
+        return [];
+      }
+      const minimized = minimizeValidatedLine(target, patch);
+      const patchedLines = currentLines.map((line) =>
+        line.id === lineId ? minimized : line,
+      );
+      const siblingIds = collectLinkableSiblingIds(minimized, patchedLines);
+      const idSet = new Set<string>([lineId, ...siblingIds]);
+      const targets = patchedLines.filter((line) => idSet.has(line.id));
+      const attachedLines = patchedLines.map((line) =>
+        idSet.has(line.id)
+          ? minimizeValidatedLine(line, {
+              careExpenseId,
+              validationStatus: 'classee',
+            })
+          : line,
+      );
+      linesRef.current = attachedLines;
+      setLines(attachedLines);
+      runProofSideEffects(targets, careExpenseId, patchedLines);
+      return [...idSet];
     },
     [collectLinkableSiblingIds, runProofSideEffects],
   );
@@ -1526,6 +1564,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       splitMutualLot,
       linkLineToCare,
       linkLinesToCare,
+      confirmValidationAndLinkToCare,
       linkBankTransferToCpamReimbursements,
       unlinkLineFromCare,
       createCareFromLine,
@@ -1585,6 +1624,7 @@ export function ProofStoreProvider({ children }: { children: ReactNode }) {
       linesToClassify,
       linkLineToCare,
       linkLinesToCare,
+      confirmValidationAndLinkToCare,
       linkBankTransferToCpamReimbursements,
       mutualReimbursements,
       pushSnapshotNow,

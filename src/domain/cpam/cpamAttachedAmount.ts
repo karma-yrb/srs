@@ -102,6 +102,49 @@ export type CpamAmountRecalcOffer = {
 };
 
 /**
+ * Montant CPAM net d’un soin après rattachement d’une ou plusieurs lignes :
+ * versements de l’acte moins les retenues rattachées.
+ * Si le soin a déjà un montant CPAM enregistré sans ligne d’acte source en
+ * snapshot et qu’on rattache uniquement des retenues négatives pas encore
+ * liées à ce soin, on déduit ces retenues du montant existant.
+ */
+export function previewCpamNetAmountCents(input: {
+  careExpenseId: string;
+  existingLines: ExtractedLine[];
+  attaching: ExtractedLine[];
+  existingReimbursement?: Pick<CpamReimbursement, 'amountCents'>;
+}): number | undefined {
+  const merged = mergeAttachedCpamLines({
+    careExpenseId: input.careExpenseId,
+    existingLines: input.existingLines,
+    attaching: input.attaching,
+  });
+  const sources = cpamSourceLinesForCare(input.careExpenseId, merged);
+  if (sources.length === 0) {
+    return undefined;
+  }
+  const hasPositiveSource = sources.some((line) => (line.amountCents ?? 0) > 0);
+  if (hasPositiveSource || !input.existingReimbursement || input.existingReimbursement.amountCents <= 0) {
+    return sources.reduce((sum, line) => sum + (line.amountCents ?? 0), 0);
+  }
+  const alreadyLinkedIds = new Set(
+    input.existingLines
+      .filter((line) => line.careExpenseId === input.careExpenseId)
+      .map((line) => line.id),
+  );
+  const newLines = input.attaching.filter(
+    (line) =>
+      !alreadyLinkedIds.has(line.id) &&
+      lineCountsTowardCpamReimbursement(line),
+  );
+  if (newLines.length === 0) {
+    return input.existingReimbursement.amountCents;
+  }
+  const delta = newLines.reduce((sum, line) => sum + (line.amountCents ?? 0), 0);
+  return input.existingReimbursement.amountCents + delta;
+}
+
+/**
  * Propose un recalcul seulement si les lignes sources sont encore là
  * et que leur somme diffère du montant déjà enregistré.
  * Ne s’applique pas tout seul au chargement.
@@ -115,6 +158,10 @@ export function cpamAmountRecalcOffer(input: {
     input.lines,
   );
   if (sources.length === 0) {
+    return null;
+  }
+  const hasPositiveSource = sources.some((line) => (line.amountCents ?? 0) > 0);
+  if (!hasPositiveSource && input.reimbursement.amountCents > 0) {
     return null;
   }
   const summedAmountCents = sources.reduce(

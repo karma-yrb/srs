@@ -205,6 +205,41 @@ describe('cpamScreenDisplay', () => {
       ],
     });
     assert.equal(label, centsToEuroLabel(3000));
+
+    // En revanche, un vrai net 0,00 € (versement annulé par une retenue) affiche 0,00 €.
+    const netZeroLabel = cpamReimbursementAmountLabel({
+      reimbursement: {
+        id: 'cpam-net-zero',
+        careExpenseId: 'care-zero',
+        amountCents: 0,
+        status: 'recu',
+      },
+      lines: [
+        {
+          id: 'l-act',
+          batchId: 'b1',
+          proofType: 'releve_cpam',
+          careExpenseId: 'care-zero',
+          amountCents: 100,
+          role: 'versement_assure',
+          confidence: 1,
+          ocrSource: 'pdf',
+          validationStatus: 'classee',
+        },
+        {
+          id: 'l-ret',
+          batchId: 'b2',
+          proofType: 'releve_cpam',
+          careExpenseId: 'care-zero',
+          amountCents: -100,
+          role: 'retenue_prelevee',
+          confidence: 1,
+          ocrSource: 'pdf',
+          validationStatus: 'classee',
+        },
+      ],
+    });
+    assert.equal(netZeroLabel, centsToEuroLabel(0));
   });
 
   it('garde les trois dates d’un remboursement d’exemple', () => {

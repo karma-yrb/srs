@@ -1,3 +1,4 @@
+import { sumCpamAttachedAmountCents } from '@/domain/cpam/cpamAttachedAmount';
 import {
   isCpamInformationLine,
   isCpamInsuredLotLine,
@@ -365,6 +366,20 @@ export function cpamReimbursementAmountLabel(input: {
       line.careExpenseId === input.reimbursement.careExpenseId &&
       line.proofType === 'releve_cpam',
   );
+  const hasNegativeRetenue = linked.some(
+    (line) =>
+      line.role === 'retenue_prelevee' ||
+      (line.amountCents != null && line.amountCents < 0),
+  );
+  if (
+    hasNegativeRetenue &&
+    sumCpamAttachedAmountCents(
+      input.reimbursement.careExpenseId,
+      input.lines,
+    ) === 0
+  ) {
+    return centsToEuroLabel(0);
+  }
   for (const line of linked) {
     const principal = cpamPrincipalAmountCents(line);
     if (principal != null) {

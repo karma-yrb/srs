@@ -11,12 +11,13 @@ import {
 import { advanceCareStatus, statusFromProofType } from '@/domain/soin/careStatus';
 import {
   mergeAttachedCpamLines,
-  sumCpamAttachedAmountCents,
+  previewCpamNetAmountCents,
 } from '@/domain/cpam/cpamAttachedAmount';
 import {
   isCpamDestinatairePayment,
   isCpamInformationLine,
 } from '@/domain/cpam/cpamLineRole';
+import { isCpamPreleveeRetenue } from '@/domain/cpam/cpamRetenueMatching';
 import { mutuellePaymentMatchDate } from '@/domain/mutuelle/mutuelleDates';
 import type { ExtractedLine } from '@/types/preuve';
 import type {
@@ -85,14 +86,15 @@ function upsertCpam(
   if (isCpamInformationLine(line) || isCpamDestinatairePayment(line)) {
     return prev;
   }
-  const merged = mergeAttachedCpamLines({
-    careExpenseId,
-    existingLines: attachedLines,
-    attaching: [line],
-  });
-  const summed =
-    sumCpamAttachedAmountCents(careExpenseId, merged) ?? line.amountCents;
   const existing = prev.find((item) => item.careExpenseId === careExpenseId);
+  const summed =
+    previewCpamNetAmountCents({
+      careExpenseId,
+      existingLines: attachedLines,
+      attaching: [line],
+      existingReimbursement: existing,
+    }) ?? line.amountCents;
+  const isRetenue = isCpamPreleveeRetenue(line);
   // Date de versement Ameli seulement : une ligne sans lot ne reprend pas
   // la date d’acte, pour ne pas confondre les deux dates.
   const paymentDate = line.paymentDate;
@@ -107,7 +109,9 @@ function upsertCpam(
               item.status === 'recu' || item.status === 'partiel'
                 ? item.status
                 : ('attendu' as ReimbursementStatus),
-            reference: line.reference ?? item.reference,
+            reference: isRetenue
+              ? (item.reference ?? line.reference)
+              : (line.reference ?? item.reference),
           }
         : item,
     );
@@ -373,17 +377,18 @@ export function applyProofSideEffectsForLines(params: {
     attaching: [],
   });
   return params.lines.reduce((state, line) => {
-    attached = mergeAttachedCpamLines({
-      careExpenseId: params.careExpenseId,
-      existingLines: attached,
-      attaching: [line],
-    });
-    return applyProofSideEffects({
+    const nextState = applyProofSideEffects({
       line,
       careExpenseId: params.careExpenseId,
       state,
       createId: params.createId,
       attachedLines: attached,
     });
+    attached = mergeAttachedCpamLines({
+      careExpenseId: params.careExpenseId,
+      existingLines: attached,
+      attaching: [line],
+    });
+    return nextState;
   }, params.state);
 }
