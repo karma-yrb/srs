@@ -1,3 +1,7 @@
+import {
+  sortLinesByQueuePriority,
+  type QueuePriorityContext,
+} from '@/domain/preuves/queuePriority';
 import type { ExtractedLine } from '@/types/preuve';
 
 /** Ids de toutes les lignes d’un lot (pour abandon d’import). */
@@ -11,20 +15,36 @@ export function lineIdsInBatch(
 }
 
 /**
+ * Lignes d’un lot encore en `a_valider`, triées par priorité de validation et
+ * de rattachement quand le contexte métier est fourni (ordre du lot sinon).
+ */
+export function orderedPendingValidationInBatch(
+  lines: ExtractedLine[],
+  batchId: string,
+  context?: QueuePriorityContext,
+): ExtractedLine[] {
+  const pending = lines.filter(
+    (line) =>
+      line.batchId === batchId && line.validationStatus === 'a_valider',
+  );
+  if (!context || pending.length <= 1) {
+    return pending;
+  }
+  return sortLinesByQueuePriority(pending, context);
+}
+
+/**
  * Prochaine ligne du même lot encore en `a_valider` (hors la ligne courante).
- * L’ordre suit celui du store (lot créé dans l’ordre d’extraction).
+ * Avec `context`, suit l’ordre de priorité (1 → 4) au lieu de l’ordre brut du lot.
  */
 export function nextPendingValidationInBatch(
   lines: ExtractedLine[],
   batchId: string,
   excludeLineId?: string,
+  context?: QueuePriorityContext,
 ): ExtractedLine | undefined {
-  return lines.find(
-    (line) =>
-      line.batchId === batchId &&
-      line.validationStatus === 'a_valider' &&
-      line.id !== excludeLineId,
-  );
+  const ordered = orderedPendingValidationInBatch(lines, batchId, context);
+  return ordered.find((line) => line.id !== excludeLineId);
 }
 
 export type BatchValidationProgress = {
@@ -40,20 +60,45 @@ export type BatchValidationProgress = {
 export function batchValidationProgress(
   lines: ExtractedLine[],
   current: ExtractedLine,
+  context?: QueuePriorityContext,
 ): BatchValidationProgress {
   const batchLines = lines.filter(
     (line) =>
       line.batchId === current.batchId &&
       line.validationStatus !== 'ignoree',
   );
-  const index = batchLines.findIndex((line) => line.id === current.id);
-  const remainingToValidate = batchLines.filter(
-    (line) => line.validationStatus === 'a_valider',
-  ).length;
+  const total = Math.max(batchLines.length, 1);
+  const pendingOrdered = orderedPendingValidationInBatch(
+    lines,
+    current.batchId,
+    context,
+  );
+  const remainingToValidate = pendingOrdered.length;
+
+  if (!context) {
+    const index = batchLines.findIndex((line) => line.id === current.id);
+    return {
+      current: index >= 0 ? index + 1 : 1,
+      total,
+      remainingToValidate,
+    };
+  }
+
+  const doneCount = Math.max(0, batchLines.length - remainingToValidate);
+  if (current.validationStatus === 'a_valider') {
+    const pendingIndex = pendingOrdered.findIndex(
+      (line) => line.id === current.id,
+    );
+    return {
+      current: Math.min(total, doneCount + (pendingIndex >= 0 ? pendingIndex : 0) + 1),
+      total,
+      remainingToValidate,
+    };
+  }
 
   return {
-    current: index >= 0 ? index + 1 : 1,
-    total: Math.max(batchLines.length, 1),
+    current: Math.min(total, Math.max(1, doneCount)),
+    total,
     remainingToValidate,
   };
 }

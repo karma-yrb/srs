@@ -3,14 +3,27 @@ import {
   matchingKeyFromReference,
   type CpamRefGroup,
 } from '@/domain/cpam/cpamMatching';
+import {
+  bestPriorityForLineGroup,
+  classifyLineQueuePriority,
+  compareQueuePriorityEntries,
+  type QueuePriorityContext,
+  type QueuePriorityResult,
+} from '@/domain/preuves/queuePriority';
 import type { ExtractedLine } from '@/types/preuve';
 
 export type ClassifyRow =
-  | { kind: 'group'; group: CpamRefGroup }
-  | { kind: 'line'; line: ExtractedLine };
+  | { kind: 'group'; group: CpamRefGroup; priority?: QueuePriorityResult }
+  | { kind: 'line'; line: ExtractedLine; priority?: QueuePriorityResult };
 
-/** Agrège les lignes à classer par réf CPAM (carte unique si ≥ 2 sœurs). */
-export function buildClassifyRows(lines: ExtractedLine[]): ClassifyRow[] {
+/**
+ * Agrège les lignes à classer par réf CPAM (carte unique si ≥ 2 sœurs).
+ * Avec `context`, trie toute la file de rattachement par priorité (1 → 4).
+ */
+export function buildClassifyRows(
+  lines: ExtractedLine[],
+  context?: QueuePriorityContext,
+): ClassifyRow[] {
   const groupedIds = new Set<string>();
   const rows: ClassifyRow[] = [];
   const cpamWithRef = lines.filter(
@@ -34,5 +47,28 @@ export function buildClassifyRows(lines: ExtractedLine[]): ClassifyRow[] {
       rows.push({ kind: 'line', line });
     }
   }
-  return rows;
+
+  if (!context) {
+    return rows;
+  }
+
+  return rows
+    .map((row, index) => {
+      const priority =
+        row.kind === 'group'
+          ? bestPriorityForLineGroup(row.group.lines, context)
+          : classifyLineQueuePriority(row.line, context);
+      const amountCents =
+        row.kind === 'group'
+          ? row.group.totalVersedCents
+          : row.line.amountCents;
+      return {
+        row: { ...row, priority },
+        priority,
+        amountCents,
+        index,
+      };
+    })
+    .sort(compareQueuePriorityEntries)
+    .map((entry) => entry.row);
 }
