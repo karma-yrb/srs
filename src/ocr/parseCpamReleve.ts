@@ -87,9 +87,10 @@ const TAUX_RE = /(\d+)\s*%/;
  * Franchise / participation différée sous « vos remboursements de soins » :
  * `24/09/2026 PHARMACIE pour ALPHA né(e) le 01/01/90 (2614464117) -1,00`
  * Toute nature avant « pour … né(e) le » est lue (G, C GENERALISTE, PHARMACIE 15%…).
+ * Le prénom sert uniquement au filtre bénéficiaire actif ; il n’est jamais stocké.
  */
 const DEFERRED_FRANCHISE_RE =
-  /^(?<date>\d{2}\/\d{2}\/\d{4})?\s*(?<kind>\S(?:.*?\S)?)\s+pour\s+\S+\s+n[eé](?:\(e\)|e)?\s+le\b[^]*?\((?<opid>\d{6,})\)\s*(?<verse>-?\d+[.,]\d{2})\s*$/i;
+  /^(?<date>\d{2}\/\d{2}\/\d{4})?\s*(?<kind>\S(?:.*?\S)?)\s+pour\s+(?<prenom>\S+)\s+n[eé](?:\(e\)|e)?\s+le\b[^]*?\((?<opid>\d{6,})\)\s*(?<verse>-?\s*\d+[.,]\d{2})\s*(?:€|euros?)?\s*$/i;
 
 const DATE_FR_RE = /\b(\d{2})\/(\d{2})\/(\d{4})\b/;
 const AMOUNT_TOKEN_RE = /-?\d{1,3}(?:[\s\u00a0]\d{3})*[.,]\d{2}/g;
@@ -100,7 +101,7 @@ const ACTE_LINE_RE = new RegExp(
 );
 
 const RETENUE_LINE_RE = new RegExp(
-  `^(?:franchise\\s+[aà]\\s+retenir|participation\\s+forfaitaire(?:\\s+[aà]\\s+retenir|\\s+retenue)?)\\s*(?:\\([^)]{0,4}\\))?\\s*${CODE_IN_PARENS}\\s*(?:\\([^)]{0,4}\\))?\\s*(?<verse>-?\\d+[.,]\\d{2})\\s*$`,
+  `^(?:(?<date>\\d{2}\\/\\d{2}\\/\\d{4})\\s+)?(?:franchise(?:\\s+[aà]\\s+retenir|\\s+m[eé]dicale|\\s+retenue)?|participation\\s+forfaitaire(?:\\s+[aà]\\s+retenir|\\s+retenue)?)\\s*(?:\\([^)]{0,4}\\))?\\s*${CODE_IN_PARENS}\\s*(?:\\([^)]{0,4}\\))?\\s*(?<verse>-?\\s*\\d+[.,]\\d{2})\\s*(?:€|euros?)?\\s*$`,
   'i',
 );
 
@@ -475,14 +476,51 @@ function deferredDateFromLine(line: string): string | undefined {
   );
 }
 
+function deferredPrenomFromLine(line: string): string | undefined {
+  const match = line.match(DEFERRED_FRANCHISE_RE);
+  const prenom = match?.groups?.prenom?.trim();
+  if (!prenom || !/[A-Za-zÀ-ÖØ-öø-ÿ]/.test(prenom)) {
+    return undefined;
+  }
+  return prenom;
+}
+
 function deferredNatureCode(kind: string): 'FRT' | 'PFT' {
-  return /pharmacie/i.test(kind) ? 'FRT' : 'PFT';
+  return /pharmacie|infirmier|auxiliaire|kin[eé]|transport|taxi|ambulance|vsl/i.test(
+    kind,
+  )
+    ? 'FRT'
+    : 'PFT';
+}
+
+function cleanDeferredKind(raw: string | undefined): string | undefined {
+  const cleaned = (raw ?? '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+pour\b.*$/i, '')
+    .trim()
+    .slice(0, 60);
+  return cleaned || undefined;
+}
+
+function deferredLabel(
+  natureCode: 'FRT' | 'PFT',
+  kind: string | undefined,
+): string {
+  const cleanKind = cleanDeferredKind(kind);
+  if (natureCode === 'PFT') {
+    return cleanKind
+      ? `participation forfaitaire différée · ${cleanKind} (PFT)`
+      : 'participation forfaitaire différée (PFT)';
+  }
+  return cleanKind
+    ? `franchise différée · ${cleanKind} (FRT)`
+    : 'franchise différée pharmacie (FRT)';
 }
 
 function parseDeferredFranchise(
   line: string,
   currentRef: string | undefined,
-  lastActeDate: string | undefined,
+  lastDeferredDate: string | undefined,
 ): CpamParsedRow | null {
   const match = line.match(DEFERRED_FRANCHISE_RE);
   if (!match?.groups?.verse) {
@@ -492,7 +530,7 @@ function parseDeferredFranchise(
   if (paidOut == null) {
     return null;
   }
-  let date = lastActeDate;
+  let date = lastDeferredDate;
   if (match.groups.date) {
     date = toIsoDate(
       match.groups.date.slice(0, 2),
@@ -505,10 +543,7 @@ function parseDeferredFranchise(
   const operationNumber = normalizeCpamOperationNumber(match.groups.opid);
   return rowWithCode({
     date,
-    label:
-      natureCode === 'PFT'
-        ? 'participation forfaitaire différée (PFT)'
-        : 'franchise différée pharmacie (FRT)',
+    label: deferredLabel(natureCode, kind),
     amountCents: paidOut,
     reference: currentRef,
     natureCode,
@@ -520,9 +555,10 @@ function parseDeferredFranchise(
 function parseLine(
   line: string,
   currentRef: string | undefined,
-  lastActeDate: string | undefined,
+  sameRefActeDate: string | undefined,
+  lastDeferredDate: string | undefined,
 ): CpamParsedRow | null {
-  const deferred = parseDeferredFranchise(line, currentRef, lastActeDate);
+  const deferred = parseDeferredFranchise(line, currentRef, lastDeferredDate);
   if (deferred) {
     return deferred;
   }
@@ -534,13 +570,21 @@ function parseLine(
     if (paidOut == null) {
       return null;
     }
+    const explicitDate = retenue.groups.date
+      ? toIsoDate(
+          retenue.groups.date.slice(0, 2),
+          retenue.groups.date.slice(3, 5),
+          retenue.groups.date.slice(6, 10),
+        )
+      : undefined;
+    const resolvedDate = explicitDate ?? sameRefActeDate;
     return rowWithCode({
-      date: lastActeDate,
+      date: resolvedDate,
       label: retenueLabel(natureCode),
       amountCents: paidOut,
       reference: currentRef,
       natureCode,
-      confidence: lastActeDate ? 0.92 : 0.7,
+      confidence: resolvedDate ? 0.92 : 0.7,
     });
   }
 
@@ -592,12 +636,12 @@ function parseLine(
           ? 'PFR'
           : 'FRT';
     return rowWithCode({
-      date: lastActeDate,
+      date: sameRefActeDate,
       label: retenueLabel(natureCode),
       amountCents: paidOut,
       reference: currentRef,
       natureCode,
-      confidence: 0.8,
+      confidence: sameRefActeDate ? 0.85 : 0.7,
     });
   }
 
@@ -704,7 +748,9 @@ function parseCpamReleveCore(
   const referenceActs: CpamReferenceAct[] = [];
   let excludedCount = 0;
   let currentRef: string | undefined;
-  let lastActeDate: string | undefined;
+  const lastActeDateByRef = new Map<string, string>();
+  let lastBlockActeDate: string | undefined;
+  let lastDeferredDate: string | undefined;
   let pastHeader = false;
   let currentSection: CpamReleveSection = 'remboursements';
   /** Index de début du groupe courant (depuis la dernière `réf` / dernier règlement). */
@@ -716,11 +762,19 @@ function parseCpamReleveCore(
       continue;
     }
     if (SECTION_REMBOURSEMENTS_RE.test(line)) {
+      if (currentSection !== 'remboursements') {
+        lastBlockActeDate = undefined;
+        lastDeferredDate = undefined;
+      }
       currentSection = 'remboursements';
       pastHeader = true;
       continue;
     }
     if (SECTION_POUR_INFORMATION_RE.test(line)) {
+      if (currentSection !== 'pour_information') {
+        lastBlockActeDate = undefined;
+        lastDeferredDate = undefined;
+      }
       currentSection = 'pour_information';
       pastHeader = true;
       continue;
@@ -748,6 +802,7 @@ function parseCpamReleveCore(
       // Jamais une ligne à valider, jamais un virement.
       paymentTotals.push(paymentTotal);
       stampLotPaymentDate(rows, paymentTotal.date);
+      lastDeferredDate = undefined;
       continue;
     }
 
@@ -762,18 +817,36 @@ function parseCpamReleveCore(
         acceptingBeneficiary = true;
       }
       currentRef = undefined;
+      lastBlockActeDate = undefined;
+      lastDeferredDate = undefined;
       groupStartIndex = rows.length;
-      continue;
-    }
-
-    if (!acceptingBeneficiary) {
       continue;
     }
 
     const refMatch = line.match(REF_RE);
     if (refMatch) {
       currentRef = formatRef(refMatch[1], refMatch[2]);
+      lastBlockActeDate = undefined;
+      lastDeferredDate = undefined;
       groupStartIndex = rows.length;
+      continue;
+    }
+
+    const isDeferredLine = DEFERRED_FRANCHISE_RE.test(line);
+    const deferredDate = isDeferredLine ? deferredDateFromLine(line) : undefined;
+    if (deferredDate) {
+      lastDeferredDate = deferredDate;
+    }
+    if (isDeferredLine) {
+      const deferredPrenom = deferredPrenomFromLine(line);
+      if (activeFirstName && deferredPrenom) {
+        if (!matchesCpamPourPrenom(deferredPrenom, activeFirstName)) {
+          continue;
+        }
+      } else if (!acceptingBeneficiary) {
+        continue;
+      }
+    } else if (!acceptingBeneficiary) {
       continue;
     }
 
@@ -788,6 +861,7 @@ function parseCpamReleveCore(
         }
         rows.length = groupStartIndex;
       }
+      lastBlockActeDate = undefined;
       groupStartIndex = rows.length;
       continue;
     }
@@ -796,25 +870,53 @@ function parseCpamReleveCore(
       continue;
     }
 
-    const parsed = parseLine(line, currentRef, lastActeDate);
-    const deferredDate = deferredDateFromLine(line);
+    const sameRefActeDate = currentRef
+      ? lastActeDateByRef.get(currentRef)
+      : lastBlockActeDate;
+    const parsed = parseLine(line, currentRef, sameRefActeDate, lastDeferredDate);
     if (!parsed) {
-      // Date d’une retenue différée, même si la nature n’a pas produit de ligne.
-      if (deferredDate) {
-        lastActeDate = deferredDate;
-      }
       continue;
     }
     parsed.section = currentSection;
     parsed.role = inferLineRole(line, parsed.amountCents, currentSection);
-    // Toute ligne datée (acte ou franchise différée) sert de report de date
-    // pour les wraps suivants (FRT sans date, PHARMACIE pour … sans date).
     if (parsed.date) {
-      lastActeDate = parsed.date;
-    } else if (deferredDate) {
-      lastActeDate = deferredDate;
+      if (isDeferredLine) {
+        lastDeferredDate = parsed.date;
+      } else if (
+        parsed.role === 'versement_assure' ||
+        parsed.role === 'acte_information'
+      ) {
+        if (currentRef) {
+          lastActeDateByRef.set(currentRef, parsed.date);
+        }
+        lastBlockActeDate = parsed.date;
+      }
     }
     rows.push(parsed);
+  }
+
+  // Règle 1 : si une retenue immédiate sans date partage la même référence
+  // qu’un acte daté du relevé (même si l’acte est lu après), reprendre sa date.
+  const actDateByRef = new Map<string, string>();
+  for (const row of rows) {
+    if (
+      row.reference &&
+      row.date &&
+      (row.role === 'versement_assure' || row.role === 'acte_information')
+    ) {
+      if (!actDateByRef.has(row.reference)) {
+        actDateByRef.set(row.reference, row.date);
+      }
+    }
+  }
+  for (const row of rows) {
+    if (!row.date && row.reference && !row.operationNumber) {
+      const refDate = actDateByRef.get(row.reference);
+      if (refDate) {
+        row.date = refDate;
+        row.confidence = Math.max(row.confidence, 0.9);
+      }
+    }
   }
 
   return { rows, paymentTotals, referenceActs, excludedCount };

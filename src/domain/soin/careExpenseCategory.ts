@@ -75,9 +75,10 @@ const ANALYSE_RE =
   /\b(analyse|analyses|biologie|labo|laboratoire|bilan\s+sanguin|pr[eé]l[eè]vement)\b/i;
 const IMAGERIE_RE =
   /\b(radio(?:logie)?|\birm\b|scanner|imagerie|échographie|echographie|radiographie)\b/i;
-const SPECIALISTE_RE = /\bsp[eé]cialistes?\b/i;
+const SPECIALISTE_RE =
+  /\b(sp[eé]cialistes?|consultation\s+spe\.?|c\.?\s*sp[eé]cifique)\b/i;
 const GENERALISTE_RE =
-  /\b(g[eé]n[eé]ralistes?|m[eé]decin[\s-]?traitant|\bmg\b)\b/i;
+  /\b(g[eé]n[eé]ralistes?|m[eé]decin[\s-]?traitant|\bmg\b)\b|(?:diff[eé]r[eé]e\s*[·:-]\s*g\b)/i;
 
 /**
  * Suggestion soft de catégorie depuis nature CPAM, intitulé, et/ou

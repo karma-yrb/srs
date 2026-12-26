@@ -665,6 +665,56 @@ réf 0010 2630110008254
     assert.equal(phn?.date, '2026-10-24');
     assert.equal(phn?.role, 'acte_information');
   });
+
+  it('retenue immédiate sans date reprend la date de l’acte de la même réf, pas d’un autre bloc', () => {
+    const text = `
+Nature des prestations montant payé base du rembours. taux montant versé
+vos remboursements de soins
+le 18/04/2026 : 19,00 euro(s)
+pour ALPHA né(e) le 01/01/90
+réf 0010 2610010000001
+05/04/2026 pharmacie (PH7) 10,00 10,00 65 % 6,50
+réf 0051 2610020000002
+12/04/2026 consultation généraliste (G) 30,00 30,00 70 % 21,00
+Participation forfaitaire (PFH) -2,00
+`;
+    const imported = parseCpamReleveForImport(text, {
+      activeFirstName: 'Alpha',
+    });
+    const pfh = imported.rows.find((row) => row.natureCode === 'PFH');
+    assert.ok(pfh);
+    assert.equal(pfh?.date, '2026-04-12');
+    assert.equal(pfh?.reference, '0051-2610020000002');
+    assert.equal(pfh?.amountCents, -200);
+    assert.equal(pfh?.role, 'retenue_prelevee');
+  });
+
+  it('retenues différées : conserve la nature écrite et le numéro sans stocker aucun prénom, filtre par bénéficiaire', () => {
+    const text = `
+Nature des prestations montant payé base du rembours. taux montant versé
+vos remboursements de soins
+le 04/11/2026 : 9,00 euro(s)
+réf 8954 2630810000001
+06/02/2026 PHARMACIE 15% pour ALPHA né(e) le 01/01/90 (2614464117) -1,00
+07/02/2026 C GENERALISTE pour ALPHA né(e) le 01/01/90 (2614464118) -2,00
+07/02/2026 ACTE D IMAGERIE pour BETA né(e) le 02/02/92 (2614464119) -2,00
+14/02/2026 CONSULTATION SPE. pour ALPHA né(e) le 01/01/90 (2614464120) -2,00
+`;
+    const imported = parseCpamReleveForImport(text, {
+      activeFirstName: 'Alpha',
+    });
+    assert.equal(imported.rows.length, 3);
+    assert.equal(imported.rows[0].date, '2026-02-06');
+    assert.equal(imported.rows[0].label, 'franchise différée · PHARMACIE 15 % (FRT)');
+    assert.equal(imported.rows[0].operationNumber, '2614464117');
+    assert.equal(imported.rows[1].label, 'participation forfaitaire différée · C GENERALISTE (PFT)');
+    assert.equal(imported.rows[1].operationNumber, '2614464118');
+    assert.equal(imported.rows[2].label, 'participation forfaitaire différée · CONSULTATION SPE. (PFT)');
+    assert.equal(imported.rows[2].operationNumber, '2614464120');
+    for (const row of imported.rows) {
+      assert.doesNotMatch(JSON.stringify(row), /alpha|beta|01\/01\/90|02\/02\/92/i);
+    }
+  });
 });
 
 describe('shouldDropCpamBlockClosedByTiersPayant', () => {

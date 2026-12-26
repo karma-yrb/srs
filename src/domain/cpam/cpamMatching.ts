@@ -9,6 +9,7 @@ import {
   normalizeNatureCode,
   natureFamily,
 } from '@/domain/cpam/cpamNatureCodes';
+import { isDeferredCpamRetenue } from '@/domain/cpam/cpamRetenueMatching';
 import type { ExtractedLine } from '@/types/preuve';
 import type { CareExpense, CpamReimbursement } from '@/types/remboursement';
 import { daysBetweenIso } from '@/utils/date';
@@ -122,8 +123,11 @@ export function groupLinesByReference(lines: ExtractedLine[]): CpamRefGroup[] {
   const buckets = new Map<string, ExtractedLine[]>();
 
   for (const line of lines) {
-    const key =
-      matchingKeyFromReference(line.reference) ?? `__line:${line.id}`;
+    // Une retenue différée porte la réf du bloc de prélèvement, pas celle de
+    // l’acte d’origine : elle reste isolée pour se rattacher à son propre soin.
+    const key = isDeferredCpamRetenue(line)
+      ? `__line:${line.id}`
+      : (matchingKeyFromReference(line.reference) ?? `__line:${line.id}`);
     const list = buckets.get(key);
     if (list) {
       list.push(line);
@@ -185,6 +189,9 @@ export function findSiblingLinesByReference(
   line: ExtractedLine,
   allLines: ExtractedLine[],
 ): ExtractedLine[] {
+  if (isDeferredCpamRetenue(line)) {
+    return [];
+  }
   const key = matchingKeyFromReference(line.reference);
   if (!key) {
     return [];
@@ -193,6 +200,7 @@ export function findSiblingLinesByReference(
     (item) =>
       item.id !== line.id &&
       item.proofType === line.proofType &&
+      !isDeferredCpamRetenue(item) &&
       matchingKeyFromReference(item.reference) === key,
   );
 }

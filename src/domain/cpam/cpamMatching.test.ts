@@ -88,6 +88,35 @@ describe('groupLinesByReference / groupComparableAmountCents', () => {
     assert.equal(groups[0].totalVersedCents, 1850);
     assert.equal(groupComparableAmountCents(groups[0]), 1900);
   });
+
+  it('isole les retenues différées : la réf du bloc de prélèvement ne regroupe pas plusieurs dates d’actes', () => {
+    const lines = [
+      line({
+        id: 'def-1',
+        reference: '8954-2630810000001',
+        natureCode: 'FRT',
+        role: 'retenue_prelevee',
+        label: 'franchise différée · PHARMACIE (FRT)',
+        operationNumber: '2614464117',
+        amountCents: -100,
+        date: '2026-02-06',
+      }),
+      line({
+        id: 'def-2',
+        reference: '8954-2630810000001',
+        natureCode: 'PFT',
+        role: 'retenue_prelevee',
+        label: 'participation forfaitaire différée · C GENERALISTE (PFT)',
+        operationNumber: '2614464118',
+        amountCents: -200,
+        date: '2026-03-10',
+      }),
+    ];
+    const groups = groupLinesByReference(lines);
+    assert.equal(groups.length, 2);
+    assert.equal(groups[0].lines.length, 1);
+    assert.equal(groups[1].lines.length, 1);
+  });
 });
 
 describe('fuzzyAmountBand / scoreCareAgainstCpamRefGroup', () => {
