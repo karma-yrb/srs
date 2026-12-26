@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.52.0",
+    "date": "2026-12-26",
+    "summary": "Fonctionnalités : proposer le soin des retenues à la validation et liste complète sur demande · calcul du net CPAM après rattachement confirmé d’une retenue · rapprochement déterministe des retenues immédiates et différées.",
+    "sections": [
+      {
+        "heading": "Fonctionnalités",
+        "items": [
+          "preuves: proposer le soin des retenues à la validation et liste complète sur demande",
+          "cpam: calcul du net CPAM après rattachement confirmé d’une retenue",
+          "cpam: rapprochement déterministe des retenues immédiates et différées"
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.51.5",
     "date": "2026-12-25",
     "summary": "ne pas traiter comme doublons les lignes d’un même relevé.",

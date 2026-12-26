@@ -9,6 +9,16 @@ La source de vérité du numéro est `package.json` (alignée avec `app.json` et
 `src/version.ts`). L’UI lit `APP_VERSION` + `src/release-notes.json`
 (généré depuis ce fichier via `scripts/generate-release-notes.mjs`).
 
+## [0.52.0] — 2026-12-26
+
+Fonctionnalités : proposer le soin des retenues à la validation et liste complète sur demande · calcul du net CPAM après rattachement confirmé d’une retenue · rapprochement déterministe des retenues immédiates et différées.
+
+### Fonctionnalités
+
+- preuves: proposer le soin des retenues à la validation et liste complète sur demande
+- cpam: calcul du net CPAM après rattachement confirmé d’une retenue
+- cpam: rapprochement déterministe des retenues immédiates et différées
+
 ## [0.51.5] — 2026-12-25
 
 ne pas traiter comme doublons les lignes d’un même relevé.
@@ -951,3 +961,4 @@ déploiement GitHub Pages.
 [0.51.3]: https://github.com/karma-yrb/srs/releases/tag/v0.51.3
 [0.51.4]: https://github.com/karma-yrb/srs/releases/tag/v0.51.4
 [0.51.5]: https://github.com/karma-yrb/srs/releases/tag/v0.51.5
+[0.52.0]: https://github.com/karma-yrb/srs/releases/tag/v0.52.0
